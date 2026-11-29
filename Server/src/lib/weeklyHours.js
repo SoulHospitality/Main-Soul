@@ -45,9 +45,11 @@ function weekBounds(isoDate) {
 
 /**
  * Minutes inside clock-in sessions: each 'in' paired with the next 'out' on the same work day.
- * An open session counts up to `openUntil` (a Date) when given, otherwise not at all.
+ * A session still open counts up to `openUntil` (a Date) only on openUntil's own Cairo day: a day nobody clocked out
+ * of counts no hours, because hours-per-week staff are never clocked out by the clock (HR can enter the real time).
  */
 function clockedMinutes(events, openUntil = null) {
+  const openDay = openUntil ? cairoParts(openUntil).date : null;
   const byDay = new Map();
   for (const e of events || []) {
     const day = String(e.work_date).slice(0, 10);
@@ -55,7 +57,7 @@ function clockedMinutes(events, openUntil = null) {
     byDay.get(day).push(e);
   }
   let total = 0;
-  for (const list of byDay.values()) {
+  for (const [day, list] of byDay) {
     list.sort((a, b) => new Date(a.at) - new Date(b.at));
     let openAt = null;
     for (const e of list) {
@@ -66,7 +68,7 @@ function clockedMinutes(events, openUntil = null) {
         openAt = null;
       }
     }
-    if (openAt != null && openUntil) total += Math.max(0, (openUntil - openAt) / 60000);
+    if (openAt != null && openUntil && day === openDay) total += Math.max(0, (openUntil - openAt) / 60000);
   }
   return Math.round(total);
 }

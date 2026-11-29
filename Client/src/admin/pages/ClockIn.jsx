@@ -523,10 +523,18 @@ function PhoneClock() {
         </section>
       ) : null}
 
-      <p className="text-center text-[11px] text-soul-muted">
-        You can clock in before your shift starts. You’re clocked out automatically when your shift ends ({data.shift.end}) if you
-        forget, and as soon as you leave the {site.radius_m} m office area while this page or the PMS is open on your phone.
-      </p>
+      {data.pay_basis === 'weekly_hours' ? (
+        <p className="text-center text-[11px] text-soul-muted">
+          You’re paid by hours per week, so only the time between your clock-in and clock-out counts. Clock out yourself when you
+          finish, or you’re clocked out as soon as you leave the {site.radius_m} m office area while this page or the PMS is open on
+          your phone. A day you never clock out of counts no hours until HR corrects it.
+        </p>
+      ) : (
+        <p className="text-center text-[11px] text-soul-muted">
+          You can clock in before your shift starts. You’re clocked out automatically when your shift ends ({data.shift.end}) if you
+          forget, and as soon as you leave the {site.radius_m} m office area while this page or the PMS is open on your phone.
+        </p>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
  * Cairo time; 19:00 unless HR set another) of the day they clocked in, or at the moment they clocked in if that
  * was after the shift had ended.
  * Days left open from before today are closed the same way. Clocking in early is never affected.
+ * Hours-per-week staff are left out: they clock out themselves or by leaving the area.
  */
 const { query } = require('../config/db');
 const {
@@ -42,7 +43,10 @@ async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
        ORDER BY staff_user_id, work_date, at DESC, id DESC
      ) l
      JOIN staff_users su ON su.id = l.staff_user_id
-     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)`,
+     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)
+       -- Hours-per-week staff are paid for the time they actually clock: they clock out themselves or by
+       -- leaving the area, never by the clock (a day left open counts no hours; see weeklyHours.clockedMinutes).
+       AND NOT (su.pay_basis = 'weekly_hours' AND su.weekly_hours IS NOT NULL)`,
     params
   );
   for (const row of open) {

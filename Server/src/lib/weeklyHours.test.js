@@ -74,6 +74,8 @@ describe('Hours per week', () => {
     ];
     assert.equal(clockedMinutes(events), 270); // the open session doesn't count yet
     assert.equal(clockedMinutes(events, new Date('2026-11-23T10:00:00Z')), 330);
+    // Never clocked out on the 23rd: on later days that session counts nothing (no clock-out by time).
+    assert.equal(clockedMinutes(events, new Date('2026-11-25T10:00:00Z')), 270);
   });
 
   it('lowers the target for approved leave, WFH, timed excuses and the first partial week', () => {
