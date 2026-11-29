@@ -3,6 +3,8 @@
 **Updated:** 2026-11-25 · **Branch:** `feature/finance-ledger`. **Deployed:** GitHub `main` `81ae640` is live on Railway and Vercel (deployment record below).
 **Status: LIVE, posting ON (2026-11-25).** The fixes, security and finance are live. Migrations 175–179 are applied, the accountant's settings are in place, the CEOs and a financial manager completed the go-live in the app (policy 2026.11 approved, posting switched on), and the opening treasury balances are entered. Reports stay on the live calculation until a clean December.
 
+**2026-11-29 · November import (owner's decision: books from 1 Nov).** `FINANCE_BOOKS_START=2026-11-01` (Railway and `Client/src/admin/utils/financialEpoch.js`); reservations still count from 25/11 (`books_reset_at` unchanged). 148 manual journals from the owner's sheets (Finance → Daily Cash, Petty Cash Sokhna): openings at 31 Oct (ADIB 1,426,849.49 · CIB 147,732.00 · Cash EGP 15,213.27 · Sokhna 3,697.00), 138 transactions, a carry-forward at the end of 24/11 into the posted 25/11 openings (MAN-33…36 stay; the ledger is untouched), and a 25/11 correction for sheet edits made after 25/11 (ADIB −514, Cash +1,042). Closing 28/11 = owner's balances: ADIB 368,061.71 · CIB 147,732.00 · Cash EGP 9,528.27 · Sokhna 1,684.00 · North Coast 0 · Gouna 0 (new drawer 108003). New accounts: 304000 partners' current accounts, 112000 staff advances. Owner payments (903,954) sit as a debit in 202000. Treasury transfers are transfers, not expenses. Record: `docs/finance/deployment/2026-11-29_november_import.sql` and `_build.js`; backup `Main-Soul-preserved/finance-before-nov-import-2026-11-29.json`. The second sheet the owner sent (`1X238C…`) was not shared, so it is not included.
+
 ## Start here
 | Reader | Document |
 |---|---|
