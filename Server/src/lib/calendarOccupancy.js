@@ -30,7 +30,7 @@ function occupancySql({ wpScoped }) {
     WHERE b.date >= $1 AND b.date < $2 ${blockFilter}
       AND COALESCE(b.source, 'manual') NOT IN ('reservation', 'reservation_import', 'booking')
     UNION ALL
-    SELECT u.id AS unit_id, u.wp_post_id, d::text AS date, 'reservation' AS source
+    SELECT u.id AS unit_id, u.wp_post_id, d::date::text AS date, 'reservation' AS source
     FROM reservations r
     JOIN units u ON u.id = r.unit_id
     , generate_series(r.check_in, r.check_out - 1, interval '1 day') d
@@ -38,7 +38,7 @@ function occupancySql({ wpScoped }) {
       AND d >= $1::date AND d < $2::date
       ${unitFilter}
     UNION ALL
-    SELECT u.id AS unit_id, u.wp_post_id, d::text AS date, 'booking' AS source
+    SELECT u.id AS unit_id, u.wp_post_id, d::date::text AS date, 'booking' AS source
     FROM bookings bk
     JOIN units u ON u.wp_post_id = bk.listing_wp_id
     , generate_series(bk.checkin, bk.checkout - 1, interval '1 day') d

@@ -37,7 +37,7 @@ async function assertNewUnitAvailable(unit, checkIn, checkOut, { excludeReservat
   let dates = blocked.map((b) => b.date);
   if (excludeReservationId) {
     const { rows } = await query(
-      `SELECT d::text AS date
+      `SELECT d::date::text AS date
        FROM reservations r,
             generate_series(r.check_in, r.check_out - 1, interval '1 day') d
        WHERE r.id = $1`,

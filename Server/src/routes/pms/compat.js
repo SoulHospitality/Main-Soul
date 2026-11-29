@@ -853,7 +853,7 @@ router.put('/blocked-dates/:unitId', requireRoles('admin'), async (req, res, nex
         [wp, rangeFrom, rangeTo]
       );
       const { rows: stillReserved } = await query(
-        `SELECT DISTINCT d::text AS date
+        `SELECT DISTINCT d::date::text AS date
          FROM reservations r
          JOIN units u ON u.id = r.unit_id
          , generate_series(r.check_in, r.check_out - 1, interval '1 day') d
