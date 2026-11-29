@@ -187,8 +187,10 @@ async function healthChecks() {
   // Books must balance: total debits equal total credits, and assets equal liabilities plus equity.
   try {
     const { buildFinancialPortal } = require('../../lib/finance/ledgerEngine');
-    const from = reset ? reset.slice(0, 10) : undefined;
-    const built = await buildFinancialPortal(from, today);
+    // Balances run from the books start (where the opening balances sit), not from the reservations restart:
+    // counting only the movements since the restart showed treasuries and owner trust on the wrong side.
+    const { FINANCE_BOOKS_START } = require('../../lib/financialEpoch');
+    const built = await buildFinancialPortal(FINANCE_BOOKS_START, today);
     const unbalanced = (built.journal || []).filter((e) => !e.balanced)
       .map((e) => ({ id: e.id, guest_name: e.description, check_in: e.date, amount: round2(Math.abs((e.debit || 0) - (e.credit || 0))) }));
     add({ id: 'unbalanced_entries', severity: 'high', count: unbalanced.length, amount: unbalanced.reduce((s, r) => s + r.amount, 0), rows: unbalanced, tool: 'accounts' });
