@@ -7,6 +7,8 @@
 
 **2026-11-29 · Permanent ledger off (owner's decision: not needed).** `ledger_posting` = off (logged in `ledger_control_log`), reports stay on the live calculation; the nightly sync and reconciliation skip themselves. With no stored ledger to match, November was simplified: the 25/11 openings, the 24/11 carry-forward and the 25/11 corrections were removed, so the books run from the 1 Nov openings (142 manual journals, balances unchanged). The 4 entries already in `ledger_entries` stay there unused. Checked with the app's own engine on production (read-only): trial balance nets to 0, no unknown accounts, balance sheet balances (assets 533,555.98). Backup: `Main-Soul-preserved/finance-before-ledger-off-2026-11-29.json`.
 
+**2026-11-29 · Owner trust payable = 17,360.00 (owner).** Everything else owed to owners is paid. One journal dated 1 Nov records what was owed at 31 Oct: 921,314.00 = 903,954.00 paid in November + 17,360.00 still owed (Dr 302000 / Cr 202000), so November's profit or loss is unchanged. Engine check: 143 journals, trial balance 0, 202000 = 17,360.00 credit, balance sheet balances (533,555.98). Record: `docs/finance/deployment/2026-11-29_owner_payable.sql`.
+
 ## Start here
 | Reader | Document |
 |---|---|
