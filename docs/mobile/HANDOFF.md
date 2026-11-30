@@ -285,3 +285,16 @@ Recommend `/clear` before starting Week 2.
   - no guest endpoints exist for editing the profile or cancelling a booking;
   - the Arabic copy needs review by a native speaker.
 - **Not yet tested on a phone:** image picker, Paymob browser and deep-link return, SecureStore, RTL, keyboard, gallery swipe, maps links, pull-to-refresh.
+
+## 20. Week 3 done (2026-11-30)
+- **Staff PMS:**
+  - Dashboard; Inbox (reply, take/leave, status, snooze, close, notes, guest stays).
+  - CRM (leads, stage changes); Inventory (units, publish/unpublish).
+  - Bookings (search, details, operations check-in/check-out).
+  - All on existing `/api/pms` endpoints; no server changes.
+- **Permissions:**
+  - The website's `canAccess` and per-user `page_access` rules decide menus, routes and buttons. Every route checks access itself.
+  - The profile reloads on focus and every 5 minutes, and after any 403.
+- **Live connection:** after a server refusal it retries 5 times with backoff, then shows "Reconnect". Lists poll while offline.
+- **On the website only:** editing or cancelling bookings (cancellation involves refunds), editing unit details, website booking requests, inbox analytics and settings.
+- **Not yet tested on a phone:** keyboard over the chat composer, pull-to-refresh, background/foreground reconnection, tel: links.
