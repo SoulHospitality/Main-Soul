@@ -7,7 +7,6 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-community/netinfo": "12.0.1",
     "@tanstack/react-query": "^5.108.4",
-    "@types/jest": "30.0.0",
     "axios": "^1.21.1",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
@@ -23,8 +22,6 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
-    "jest": "~30.5.2",
-    "jest-expo": "~58.0.16",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -39,10 +36,13 @@
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "axios-mock-adapter": "^2.1.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -53,7 +53,8 @@
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "doctor": "npx --yes expo-doctor"
+    "doctor": "npx --yes expo-doctor",
+    "test:integration": "jest --runInBand -c jest.integration.config.js"
   },
   "private": true,
   "jest": {
