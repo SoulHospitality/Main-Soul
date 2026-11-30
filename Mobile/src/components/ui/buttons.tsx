@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { PressScale } from '@/components/motion';
 import { colors, radii, sizes, spacing } from '@/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
@@ -19,21 +20,22 @@ function BaseButton({ title, onPress, disabled, loading, icon, style, testID, ki
   const inactive = !!(disabled || loading);
   const fg = kind === 'secondary' ? colors.primary : colors.onPrimary;
   return (
-    <Pressable
+    <PressScale
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.base,
-        kind === 'primary' && { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
-        kind === 'destructive' && { backgroundColor: colors.danger, opacity: pressed ? 0.85 : 1 },
-        kind === 'secondary' && [styles.secondary, pressed && { backgroundColor: colors.surfaceSelected }],
+        kind === 'primary' && { backgroundColor: colors.primary },
+        kind === 'destructive' && { backgroundColor: colors.danger },
+        kind === 'secondary' && styles.secondary,
         disabled && styles.disabled,
         style,
       ]}
+      pressedStyle={kind === 'primary' ? { backgroundColor: colors.primaryPressed } : kind === 'secondary' ? { backgroundColor: colors.surfaceSelected } : { opacity: 0.85 }}
     >
       {/* The label stays laid out (invisible) while loading, so the button keeps its width. */}
       <View style={styles.row}>
@@ -43,7 +45,7 @@ function BaseButton({ title, onPress, disabled, loading, icon, style, testID, ki
         </AppText>
       </View>
       {loading ? <ActivityIndicator style={StyleSheet.absoluteFill} color={fg} /> : null}
-    </Pressable>
+    </PressScale>
   );
 }
 
