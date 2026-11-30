@@ -66,3 +66,30 @@ test('customScope ignores the role-default scope', () => {
   assert.equal(customScope(agent({ reservations: { level: 'read', scope: 'team' } }), 'reservations'), 'team');
   assert.equal(customScope(agent(null), 'reservations'), null);
 });
+
+const { canOpenDashboard, canSeeDashboardFinance } = require('./pageAccess');
+
+test('dashboard: CEO yes; role-based staff no (the website hides the page from them too)', () => {
+  assert.equal(canOpenDashboard({ id: 1, role: 'admin', page_access: null }), true);
+  for (const role of ['reservations', 'reservations_manager', 'operations', 'operations_supervisor', 'finance', 'finance_manager', 'hr', 'marketing_pr']) {
+    assert.equal(canOpenDashboard({ id: 2, role, page_access: null }), false, role);
+  }
+});
+
+test('dashboard: a per-user grant opens it; a map without it does not', () => {
+  assert.equal(canOpenDashboard({ id: 3, role: 'operations', page_access: { dashboard: { level: 'read' } } }), true);
+  assert.equal(canOpenDashboard({ id: 3, role: 'operations', page_access: { reservations: { level: 'read' } } }), false);
+});
+
+test('dashboard: owners never, even with a stray grant; no user, no access', () => {
+  assert.equal(canOpenDashboard({ id: 4, role: 'owner', page_access: { dashboard: { level: 'read' } } }), false);
+  assert.equal(canOpenDashboard(null), false);
+});
+
+test('dashboard money is a separate check: CEO and finance roles only', () => {
+  assert.equal(canSeeDashboardFinance({ role: 'admin' }), true);
+  assert.equal(canSeeDashboardFinance({ role: 'finance', page_access: { dashboard: { level: 'read' } } }), true);
+  assert.equal(canSeeDashboardFinance({ role: 'finance_manager' }), true);
+  assert.equal(canSeeDashboardFinance({ role: 'operations', page_access: { dashboard: { level: 'read' } } }), false);
+  assert.equal(canSeeDashboardFinance(null), false);
+});

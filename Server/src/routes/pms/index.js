@@ -3409,8 +3409,10 @@ router.get('/commissions', requireRoles('admin'), async (_req, res, next) => {
 router.get('/dashboard/stats', async (req, res, next) => {
   try {
     const role = req.user?.role;
-    if (role === 'owner') return res.status(403).json({ error: 'Forbidden' });
-    const showFinance = role === 'admin' || role === 'finance' || role === 'finance_manager';
+    // Same rule as the website's Dashboard page: CEO or a per-user grant (lib/pageAccess.js canOpenDashboard).
+    const { canOpenDashboard, canSeeDashboardFinance } = require('../../lib/pageAccess');
+    if (!canOpenDashboard(req.user)) return res.status(403).json({ error: 'You do not have access to the dashboard.' });
+    const showFinance = canSeeDashboardFinance(req.user);
     const agentId = isReservationsAgent(req.user) ? req.user.id : null;
     const now = new Date();
     const { todayCairo, addCalendarDays, shiftMonth, adjustPayoutsDue } = require('../../lib/dates');

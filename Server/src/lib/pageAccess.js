@@ -220,7 +220,25 @@ function sanitizePageAccess(input) {
   return out;
 }
 
+/**
+ * The full PMS dashboard (GET /api/pms/dashboard/stats). Same rule as the website (permissions.js canAccess
+ * 'dashboard'): the CEO, or someone whose per-user access map grants the Dashboard page. No other role's page
+ * list includes it, so role-based staff are refused; owners never. Finance figures are a separate check.
+ */
+function canOpenDashboard(user) {
+  if (!user || user.role === 'owner') return false;
+  if (user.role === 'admin') return true;
+  return Boolean(pageGrant(user, 'dashboard'));
+}
+
+/** Money on the dashboard (revenue, ADR, payouts): CEO and finance roles only, on top of canOpenDashboard. */
+function canSeeDashboardFinance(user) {
+  return Boolean(user) && ['admin', 'finance', 'finance_manager'].includes(user.role);
+}
+
 module.exports = {
+  canOpenDashboard,
+  canSeeDashboardFinance,
   PAGES,
   PAGE_KEYS,
   pageForPath,
