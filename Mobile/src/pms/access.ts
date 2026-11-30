@@ -1,6 +1,7 @@
 // The web PMS's own permission rules, imported as-is so the app and the website can never disagree on who sees
 // which page. This file only decides what the app *shows*; every request is still authorised by the server.
-import { canAccess } from '@pms/permissions';
+import { customPageAccess } from '@pms/pageCatalog';
+import { canAccess, canManageUnits as webCanManageUnits } from '@pms/permissions';
 import type { StaffUser } from '@/api/endpoints/staff';
 import type { IconName } from '@/components/ui';
 
@@ -17,18 +18,17 @@ export interface MobileModule {
   always?: boolean;
 }
 
-/** The approved mobile scope (Week 1 brief): HR excludes HR rules and job offers; finance is not in the app. */
+/**
+ * The approved mobile scope (Week 1 brief): HR excludes HR rules and job offers; finance is not in the app.
+ * CRM, Inventory and Bookings list only the pages the app has screens for (leads, units, reservations), so a menu
+ * entry never leads to an empty "no access" page; add a page here when its screen is built.
+ */
 export const MOBILE_MODULES: readonly MobileModule[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid-outline', pages: ['dashboard'], always: true },
   { key: 'inbox', label: 'Inbox', icon: 'chatbubbles-outline', pages: ['inbox'] },
-  { key: 'crm', label: 'CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics', 'inbox_settings'] },
-  {
-    key: 'inventory',
-    label: 'Inventory',
-    icon: 'business-outline',
-    pages: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports'],
-  },
-  { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations', 'website_bookings', 'schedule'] },
+  { key: 'crm', label: 'CRM', icon: 'people-outline', pages: ['leads'] },
+  { key: 'inventory', label: 'Inventory', icon: 'business-outline', pages: ['units'] },
+  { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations'] },
   {
     key: 'operations',
     label: 'Operations',
@@ -76,4 +76,32 @@ export function staffTabs(user: StaffUser | null | undefined): StaffTabKey[] {
 /** Modules reached from "More": everything visible that isn't a tab. */
 export function moreModules(user: StaffUser | null | undefined): MobileModule[] {
   return visibleModules(user).filter((m) => !TAB_MODULES.includes(m.key));
+}
+
+/**
+ * May this person change things on a page (not just read it)? Same rule as the server's page guard:
+ * a per-user access map needs level 'write'; otherwise the role's page list decides (the route's own
+ * role check on the server still applies on top).
+ */
+export function canWritePage(user: StaffUser | null | undefined, page: string): boolean {
+  if (!canOpenPage(user, page)) return false;
+  const custom = customPageAccess(user) as Record<string, { level?: string }> | null;
+  if (custom) return custom[page]?.level === 'write';
+  return true;
+}
+
+/** Website listing on/off for units: the website's own rule (canManageUnits). */
+export function canPublishUnits(user: StaffUser | null | undefined): boolean {
+  return canOpenPage(user, 'units') && Boolean(webCanManageUnits(user));
+}
+
+/** Operations check-in and check-out (opsCheckins.js: OPS_ROLES = admin, operations, operations_supervisor). */
+export function canRunCheckins(user: StaffUser | null | undefined): boolean {
+  if (!canWritePage(user, 'ops_checkins')) return false;
+  return ['admin', 'operations', 'operations_supervisor'].includes(user!.role) || !!customPageAccess(user);
+}
+
+/** The full dashboard page (KPIs, today's arrivals and departures, units at risk). */
+export function canSeeDashboardStats(user: StaffUser | null | undefined): boolean {
+  return canOpenPage(user, 'dashboard');
 }

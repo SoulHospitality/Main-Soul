@@ -93,6 +93,19 @@ export async function changeStaffPassword(currentPassword: string, newPassword: 
   }
 }
 
+/**
+ * Reload the staff profile (role and per-user page access), so permission changes made on the website reach
+ * the app without a new build. A 401 ends the session through the API layer; other failures keep what we have.
+ */
+export async function refreshStaffUser(): Promise<void> {
+  if (useSession.getState().status !== 'staff') return;
+  const startedIn = epoch;
+  const user = await staffMe();
+  if (startedIn !== epoch || useSession.getState().status !== 'staff') return;
+  await rememberStaffUser(user);
+  set({ staffUser: user, offline: false });
+}
+
 /** ok: new tokens stored · rejected: the server refused the refresh token (session over) · unavailable: try later. */
 type RefreshOutcome = 'ok' | 'rejected' | 'unavailable';
 let refreshing: Promise<RefreshOutcome> | null = null;
