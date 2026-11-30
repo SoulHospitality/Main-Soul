@@ -126,6 +126,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   destination: { width: 140, gap: 2 },
   destinationPhoto: { width: 140, height: 104, borderRadius: radii.md, borderCurve: 'continuous', marginBottom: spacing.xxs, backgroundColor: colors.surfaceMuted },
-  seeAll: { minHeight: 36, paddingHorizontal: spacing.md },
+  seeAll: { paddingHorizontal: spacing.md },
   loading: { height: 200 },
 });
