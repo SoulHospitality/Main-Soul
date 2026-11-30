@@ -1,4 +1,4 @@
-import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
+import { create, type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { env } from '@/config/env';
 import { toApiError } from './errors';
 
@@ -43,7 +43,7 @@ interface Meta {
 }
 type ConfigWithMeta = InternalAxiosRequestConfig & { meta?: Meta };
 
-export const api = axios.create({
+export const api = create({
   baseURL: `${env.apiUrl}/api`,
   timeout: 20_000,
   headers: { Accept: 'application/json' },
