@@ -10,6 +10,7 @@ import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
 import { addDays, nightsBetween, stayProblem, todayInCairo } from '@/booking/stay';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { nativeOnly } from '@/components/motion';
 import { BookingSteps, DateRangeCalendar, PriceBreakdown, Section, Stepper } from '@/components/guest';
 import { AppHeader, AppText, Card, ErrorState, LoadingIndicator, PrimaryButton, SecondaryButton, TextInput } from '@/components/ui';
 import { useFormat, useT } from '@/i18n';
@@ -100,7 +101,7 @@ export function BookStay() {
                   {quote.data.reason || t('book.unavailable')}
                 </AppText>
               ) : quote.data ? (
-                <Animated.View key={String(draft.promo?.discounted_total ?? quote.data.total_egp)} entering={FadeIn.duration(220)}>
+                <Animated.View key={String(draft.promo?.discounted_total ?? quote.data.total_egp)} entering={nativeOnly(FadeIn.duration(220))}>
                 <PriceBreakdown
                   quote={quote.data}
                   discountedTotal={draft.promo?.discounted_total}

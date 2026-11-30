@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, SlideInDown, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { enter, EASE_OUT } from '@/components/motion';
+import { enter, EASE_OUT, nativeOnly } from '@/components/motion';
 import { env } from '@/config/env';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toApiError } from '@/api/errors';
@@ -175,7 +175,7 @@ export function UnitDetails() {
         </Pressable>
         <SaveButton unit={u} />
       </View>
-      <Animated.View entering={SlideInDown.duration(320).easing(EASE_OUT)} style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
+      <Animated.View entering={nativeOnly(SlideInDown.duration(320).easing(EASE_OUT))} style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
         <View style={styles.flex}>
           {u.from_price ? (
             <AppText variant="heading">
@@ -215,8 +215,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   body: { padding: screenPadding, gap: spacing.lg, backgroundColor: colors.page, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg, marginTop: -radii.lg },
-  topBar: { position: 'absolute', left: 0, right: 0, top: 0, justifyContent: 'center', backgroundColor: colors.surface, boxShadow: shadows.card, paddingHorizontal: 72 },
-  topTitle: { textAlign: 'center' },
+  topBar: { position: 'absolute', left: 0, right: 0, top: 0, justifyContent: 'center', backgroundColor: colors.surface, boxShadow: shadows.card, paddingLeft: 72, paddingRight: 128 },
+  topTitle: {},
   topActions: { position: 'absolute', right: spacing.md, flexDirection: 'row', gap: spacing.xs },
   roundBtn: { width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },

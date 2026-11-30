@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog, useFeatured, useOffers } from '@/api/guest-queries';
@@ -88,6 +88,7 @@ export function GuestHome() {
             <Section title={t('home.destinations')}>
               <FlatList
                 horizontal
+                style={styles.destinationList}
                 data={destinations}
                 keyExtractor={(d) => d.id}
                 showsHorizontalScrollIndicator={false}
@@ -122,7 +123,14 @@ export function GuestHome() {
         <Animated.View entering={enter(3)}>
           <Section
             title={featured.data?.featured === false ? t('explore.title') : t('home.featured')}
-            action={<SecondaryButton title={t('common.seeAll')} onPress={() => router.navigate('/guest/explore')} style={styles.seeAll} />}
+            action={
+              <Pressable accessibilityRole="link" accessibilityLabel={t('common.seeAll')} onPress={() => router.navigate('/guest/explore')} hitSlop={12} style={styles.seeAll}>
+                <AppText variant="label" style={{ color: colors.primary }}>
+                  {t('common.seeAll')}
+                </AppText>
+                <Icon name="chevron-forward" size={16} color={colors.primary} />
+              </Pressable>
+            }
           >
             {featured.data ? (
               <FlatList
@@ -224,13 +232,14 @@ const styles = StyleSheet.create({
     boxShadow: shadows.overlay,
   },
   searchIcon: { width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  sections: { padding: screenPadding, gap: spacing.xl },
+  sections: { paddingHorizontal: screenPadding, paddingTop: spacing.xl, paddingBottom: screenPadding, gap: spacing.xl },
   destination: { width: 150, height: 190, borderRadius: radii.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   destinationPhoto: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   destinationLabel: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: spacing.sm, backgroundColor: 'rgba(12, 36, 64, 0.45)' },
   destinationSkeleton: { width: 150, height: 190, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
   cardSkeleton: { width: 260, height: 290, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
-  seeAll: { paddingHorizontal: spacing.md },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  destinationList: { height: 190, flexGrow: 0 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   stepGap: { marginTop: spacing.md },
   stepIcon: { width: 36, height: 36, borderRadius: radii.full, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },

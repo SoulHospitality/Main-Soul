@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Keyframe, ReduceMotion } from 'react-native-reanimated';
-import { haptic } from '@/components/motion';
+import { haptic, nativeOnly } from '@/components/motion';
 import { useSession } from '@/auth/session-store';
 import { useToggleWishlist, useWishlist } from '@/api/guest-queries';
 import type { UnitSummary } from '@/api/endpoints/guest';
@@ -45,7 +45,7 @@ export function SaveButton({ unit, floating = true }: { unit: Pick<UnitSummary, 
       style={[styles.heart, floating && styles.heartFloating]}
     >
       {/* Saving pops the heart once (occasional action, delight tier); un-saving just swaps the icon. */}
-      <Animated.View key={saved ? 'on' : 'off'} entering={saved ? HEART_POP : undefined}>
+      <Animated.View key={saved ? 'on' : 'off'} entering={saved ? nativeOnly(HEART_POP) : undefined}>
         <Icon name={saved ? 'heart' : 'heart-outline'} color={saved ? colors.danger : floating ? colors.text : colors.primary} />
       </Animated.View>
     </Pressable>

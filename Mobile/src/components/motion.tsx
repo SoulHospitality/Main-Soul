@@ -14,8 +14,20 @@ import Animated, { cubicBezier, Easing, FadeInDown, ReduceMotion, useReducedMoti
 export const CSS_EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
+/**
+ * Entrances run on phones only. On the web preview, Reanimated's entering animation leaves the element
+ * absolutely positioned, which collapses the layout around it, so the web shows content without it.
+ */
+export function nativeOnly<T>(animation: T): T | undefined {
+  return Platform.OS === 'web' ? undefined : animation;
+}
+
 /** Staggered entrance for a section that mounts once (never on virtualized list rows). */
 export function enter(index = 0) {
+  return nativeOnly(enterAnimation(index));
+}
+
+function enterAnimation(index: number) {
   return FadeInDown.duration(380)
     .delay(Math.min(index, 6) * 60)
     .easing(EASE_OUT)

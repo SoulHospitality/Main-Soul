@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe, ReduceMotion } from 'react-native-reanimated';
-import { CSS_EASE_OUT, haptic } from '@/components/motion';
+import { CSS_EASE_OUT, haptic, nativeOnly } from '@/components/motion';
 import { AppText, Icon } from '@/components/ui';
 import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
@@ -53,7 +53,7 @@ export function SuccessMark() {
     haptic.success();
   }, []);
   return (
-    <Animated.View entering={POP} style={styles.mark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View entering={nativeOnly(POP)} style={styles.mark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Icon name="checkmark" size={44} color={colors.onPrimary} />
     </Animated.View>
   );
