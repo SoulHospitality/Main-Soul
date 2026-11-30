@@ -51,6 +51,6 @@ export function ScreenContainer({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
   fill: { flex: 1 },
-  padded: { paddingHorizontal: screenPadding, gap: spacing.md },
+  padded: { paddingHorizontal: screenPadding, paddingTop: spacing.md, gap: spacing.md },
   scrollContent: { flexGrow: 1, paddingBottom: spacing.xxl },
 });

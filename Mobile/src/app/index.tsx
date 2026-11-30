@@ -1,10 +1,11 @@
-import { Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { useSession } from '@/auth/session-store';
+import { Welcome } from '@/screens/welcome';
 
-// Temporary entry while the foundation is built (replaced by the Welcome screen in Task 6).
+/** Reopens the side the person last used; otherwise asks once. */
 export default function Index() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>Soul Hospitality</Text>
-    </View>
-  );
+  const { status, mode } = useSession();
+  if (status === 'staff') return <Redirect href="/staff" />;
+  if (status === 'guest' || mode === 'guest') return <Redirect href="/guest" />;
+  return <Welcome />;
 }
