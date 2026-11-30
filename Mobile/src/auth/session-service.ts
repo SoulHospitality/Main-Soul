@@ -17,6 +17,12 @@ export class OwnerAccountError extends Error {
 const isOwner = (user: StaffUser | null | undefined) => String(user?.role ?? '') === 'owner';
 const set = useSession.setState;
 
+/**
+ * Bumped whenever the signed-in identity changes (sign-in, sign-up, sign-out). Work started under an older epoch,
+ * such as a refresh still in flight, must not write tokens afterwards.
+ */
+let epoch = 0;
+
 async function rememberStaffUser(user: StaffUser): Promise<void> {
   await tokenStorage.set('staffUser', JSON.stringify(user));
 }
@@ -27,6 +33,7 @@ export async function chooseMode(mode: AppMode): Promise<void> {
 }
 
 export async function signOut(reason: Exclude<SignedOutReason, null> = 'manual'): Promise<void> {
+  epoch += 1;
   await tokenStorage.clearCredentials();
   queryClient.clear();
   set({ status: 'signedOut', staffUser: null, guestUser: null, mustChangePassword: false, signedOutReason: reason, offline: false });
@@ -38,6 +45,7 @@ export async function signInStaff(identity: string, password: string): Promise<v
     await signOut('owner'); // the owner's token is never stored
     throw new OwnerAccountError();
   }
+  epoch += 1;
   await tokenStorage.clearCredentials();
   queryClient.clear();
   await tokenStorage.set('staffToken', result.token);
@@ -47,10 +55,12 @@ export async function signInStaff(identity: string, password: string): Promise<v
 }
 
 async function enterGuest(session: GuestSession): Promise<void> {
+  epoch += 1;
   await tokenStorage.clearCredentials();
   queryClient.clear();
   await tokenStorage.set('guestAccess', session.accessToken);
   await tokenStorage.set('guestRefresh', session.refreshToken);
+  await tokenStorage.set('guestUser', JSON.stringify(session.user));
   await chooseMode('guest');
   set({ status: 'guest', guestUser: session.user, staffUser: null, mustChangePassword: false, signedOutReason: null, offline: false });
 }
@@ -63,29 +73,46 @@ export async function signUpGuest(input: { email: string; password: string; full
   await enterGuest(await guestSignUp({ ...input, email: input.email.trim() }));
 }
 
-/** The server invalidates the old token, so the returned one replaces it before /me reloads page access. */
+/**
+ * The server invalidates the old token, so the returned one replaces it at once and the person is unblocked even if
+ * the follow-up /me fails. /me then reloads page access, which the change-password response leaves out.
+ */
 export async function changeStaffPassword(currentPassword: string, newPassword: string): Promise<void> {
   const result = await staffChangePassword(currentPassword, newPassword);
   await tokenStorage.set('staffToken', result.token);
-  const user = await staffMe();
-  await rememberStaffUser(user);
-  set({ staffUser: user, mustChangePassword: false });
+  const previous = useSession.getState().staffUser;
+  const changed = { ...result.user, page_access: result.user.page_access ?? previous?.page_access ?? null };
+  await rememberStaffUser(changed);
+  set({ staffUser: changed, mustChangePassword: false });
+  try {
+    const user = await staffMe();
+    await rememberStaffUser(user);
+    set({ staffUser: user });
+  } catch {
+    // Kept as above; the next successful restore reloads the profile.
+  }
 }
 
-let refreshing: Promise<boolean> | null = null;
+/** ok: new tokens stored · rejected: the server refused the refresh token (session over) · unavailable: try later. */
+type RefreshOutcome = 'ok' | 'rejected' | 'unavailable';
+let refreshing: Promise<RefreshOutcome> | null = null;
 
 /** One refresh at a time: concurrent 401s all wait for the same call. */
-function refreshGuestTokens(): Promise<boolean> {
-  refreshing ??= (async () => {
+function refreshGuestTokens(): Promise<RefreshOutcome> {
+  refreshing ??= (async (): Promise<RefreshOutcome> => {
+    const startedIn = epoch;
     try {
       const refreshToken = await tokenStorage.get('guestRefresh');
-      if (!refreshToken) return false;
+      if (!refreshToken) return 'rejected';
       const next = await guestRefresh(refreshToken);
+      if (startedIn !== epoch) return 'unavailable'; // signed out or switched account meanwhile: discard
       await tokenStorage.set('guestAccess', next.accessToken);
       await tokenStorage.set('guestRefresh', next.refreshToken);
-      return true;
-    } catch {
-      return false;
+      return 'ok';
+    } catch (e) {
+      const { kind } = toApiError(e);
+      // Only a refused refresh token ends the session; network trouble, 5xx and 429 keep it for the next try.
+      return kind === 'auth' || kind === 'validation' ? 'rejected' : 'unavailable';
     }
   })().finally(() => {
     refreshing = null;
@@ -93,7 +120,7 @@ function refreshGuestTokens(): Promise<boolean> {
   return refreshing;
 }
 
-/** Re-check the stored session with the server. Network trouble keeps the session (offline); 401 ends it. */
+/** Re-check the stored session with the server. Only a 401 ends it; anything else keeps it (offline). */
 export async function restoreSession(): Promise<void> {
   const mode = (await tokenStorage.get('mode')) as AppMode | null;
   set({ mode: mode === 'guest' || mode === 'staff' ? mode : null });
@@ -110,18 +137,20 @@ export async function restoreSession(): Promise<void> {
       const err = toApiError(e);
       if (err.kind === 'passwordChange') {
         set({ status: 'staff', mustChangePassword: true, offline: false });
-      } else if (err.kind === 'network' || err.kind === 'timeout' || err.kind === 'server') {
+      } else if (err.kind === 'auth') {
+        if (useSession.getState().status !== 'signedOut') await signOut('expired');
+      } else {
+        // Offline, timeout, 5xx, rate limit…: keep the session with the last known profile; the next call decides.
         const cached = await tokenStorage.get('staffUser');
         set({ status: 'staff', staffUser: cached ? (JSON.parse(cached) as StaffUser) : null, offline: true });
-      } else if (useSession.getState().status !== 'signedOut') {
-        await signOut('expired');
       }
     }
     return;
   }
   if (guestToken) {
     // The guest token is checked on its first real request; refresh runs there if it has expired.
-    set({ status: 'guest', offline: false });
+    const cached = await tokenStorage.get('guestUser');
+    set({ status: 'guest', guestUser: cached ? (JSON.parse(cached) as GuestSession['user']) : null, offline: false });
     return;
   }
   set({ status: 'signedOut', signedOutReason: null });
@@ -139,8 +168,9 @@ export function installSession(): void {
     async onUnauthorized() {
       const { status } = useSession.getState();
       if (status === 'guest') {
-        if (await refreshGuestTokens()) return true;
-        await signOut('expired');
+        const outcome = await refreshGuestTokens();
+        if (outcome === 'ok') return true;
+        if (outcome === 'rejected') await signOut('expired');
         return false;
       }
       if (status === 'staff') await signOut('expired'); // staff tokens have no refresh: sign in again

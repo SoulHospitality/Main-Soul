@@ -217,3 +217,70 @@ describe('staff password change', () => {
     expect(useSession.getState()).toMatchObject({ mustChangePassword: false, staffUser: { page_access: { inbox: { level: 'read' } } } });
   });
 });
+
+describe('final review fixes', () => {
+  it('restores a guest with their profile, so Profile shows them signed in', async () => {
+    mockSecure.set(TOKEN_KEYS.mode, 'guest');
+    mockSecure.set(TOKEN_KEYS.guestAccess, 'ga');
+    mockSecure.set(TOKEN_KEYS.guestRefresh, 'gr');
+    mockSecure.set(TOKEN_KEYS.guestUser, JSON.stringify(guestSession.user));
+    await restoreSession();
+    expect(useSession.getState()).toMatchObject({ status: 'guest', guestUser: { email: 'g@x.co' } });
+  });
+
+  it('keeps the guest signed in when the refresh fails for network reasons', async () => {
+    mock.onPost('/auth/sign-in').reply(200, guestSession);
+    await signInGuest('g@x.co', 'pw');
+    mock.onPost('/auth/refresh').networkError();
+    mock.onGet('/bookings/mine').reply(401, { error: 'Invalid token' });
+    await expect(api.get('/bookings/mine')).rejects.toMatchObject({ kind: 'auth' });
+    expect(useSession.getState().status).toBe('guest');
+    expect(mockSecure.get(TOKEN_KEYS.guestRefresh)).toBe('gr-1');
+  });
+
+  it('keeps the guest signed in when the refresh is rate-limited', async () => {
+    mock.onPost('/auth/sign-in').reply(200, guestSession);
+    await signInGuest('g@x.co', 'pw');
+    mock.onPost('/auth/refresh').reply(429, { error: 'Too many session refreshes. Try again later.' });
+    mock.onGet('/bookings/mine').reply(401, { error: 'Invalid token' });
+    await expect(api.get('/bookings/mine')).rejects.toBeDefined();
+    expect(useSession.getState().status).toBe('guest');
+    expect(mockSecure.get(TOKEN_KEYS.guestRefresh)).toBe('gr-1');
+  });
+
+  it('keeps a staff session at launch when /me is rate-limited', async () => {
+    mockSecure.set(TOKEN_KEYS.mode, 'staff');
+    mockSecure.set(TOKEN_KEYS.staffToken, 's');
+    mockSecure.set(TOKEN_KEYS.staffUser, JSON.stringify(staff));
+    mock.onGet('/staff/auth/me').reply(429, { error: 'Too many requests' });
+    await restoreSession();
+    expect(useSession.getState()).toMatchObject({ status: 'staff', offline: true });
+    expect(mockSecure.get(TOKEN_KEYS.staffToken)).toBe('s');
+  });
+
+  it('a refresh that finishes after sign-out does not bring the tokens back', async () => {
+    mock.onPost('/auth/sign-in').reply(200, guestSession);
+    await signInGuest('g@x.co', 'pw');
+    let release!: () => void;
+    mock.onPost('/auth/refresh').reply(() => new Promise((r) => (release = () => r([200, { accessToken: 'late-a', refreshToken: 'late-r' }]))));
+    mock.onGet('/bookings/mine').reply(401, { error: 'Invalid token' });
+    const pending = api.get('/bookings/mine').catch(() => null);
+    await new Promise((r) => setTimeout(r, 10));
+    await signOut('manual');
+    release();
+    await pending;
+    expect(mockSecure.has(TOKEN_KEYS.guestAccess)).toBe(false);
+    expect(mockSecure.has(TOKEN_KEYS.guestRefresh)).toBe(false);
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
+  it('a successful password change unblocks the user even if the follow-up /me fails', async () => {
+    mock.onPost('/staff/auth/login').reply(200, { token: 'st-1', user: staff, forcePasswordChange: true });
+    await signInStaff('amira', 'pw');
+    mock.onPatch('/staff/auth/change-password').reply(200, { ok: true, user: staff, token: 'st-2' });
+    mock.onGet('/staff/auth/me').networkError();
+    await changeStaffPassword('pw', 'New-pass-123');
+    expect(mockSecure.get(TOKEN_KEYS.staffToken)).toBe('st-2');
+    expect(useSession.getState()).toMatchObject({ mustChangePassword: false, staffUser: { id: 7 } });
+  });
+});

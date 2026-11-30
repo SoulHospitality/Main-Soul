@@ -11,7 +11,8 @@ export const TOKEN_KEYS = {
   staffToken: 'soul.staff.token',
   guestAccess: 'soul.guest.access',
   guestRefresh: 'soul.guest.refresh',
-  staffUser: 'soul.staff.user', // last known staff profile, for showing the name while offline
+  staffUser: 'soul.staff.user', // last known staff profile (no token), for showing the name while offline
+  guestUser: 'soul.guest.user', // last known guest profile (no token), so a restored guest shows as signed in
   mode: 'soul.mode', // 'guest' | 'staff' chosen on the welcome screen (not secret)
 } as const;
 
@@ -43,6 +44,6 @@ export const tokenStorage = {
 
   /** Removes every credential and the cached profile; keeps only the chosen mode. */
   async clearCredentials(): Promise<void> {
-    await Promise.all((['staffToken', 'guestAccess', 'guestRefresh', 'staffUser'] as TokenKey[]).map((k) => tokenStorage.remove(k)));
+    await Promise.all((['staffToken', 'guestAccess', 'guestRefresh', 'staffUser', 'guestUser'] as TokenKey[]).map((k) => tokenStorage.remove(k)));
   },
 };
