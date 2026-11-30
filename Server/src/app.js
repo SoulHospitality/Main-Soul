@@ -93,6 +93,9 @@ function createApp() {
   app.use('/api/staff/auth/login', authLimiter);
   app.use('/api/auth/sign-in', authLimiter);
   app.use('/api/auth/login', authLimiter);
+  const { guestSignUpLimiter, guestRefreshLimiter } = require('./lib/authRateLimits');
+  app.use('/api/auth/sign-up', guestSignUpLimiter());
+  app.use('/api/auth/refresh', guestRefreshLimiter());
 
   app.get('/api/health', (_req, res) => {
     res.json({
