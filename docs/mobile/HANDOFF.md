@@ -1,0 +1,275 @@
+# Mobile app: Week 1 handoff
+
+**Branch:** `feature/mobile-app` (from `main` `365b6f0`), local only: not pushed, not merged, nothing deployed.
+**Date:** 2026-11-30. **Status:** Week 1 complete, waiting for the owner's review before Week 2.
+
+## 1. Summary
+- **`Mobile/` is a working Expo SDK 58 app:**
+  - guest and staff sign-in against the existing server;
+  - tokens kept only in the phone's secure storage;
+  - a central API layer with session recovery;
+  - permission-aware staff navigation that reuses the website's own rules;
+  - a staff-only real-time connection;
+  - a brand design system;
+  - the initial guest and staff screens.
+- **Database and backend:** no new database. The one backend change is the approved rate limit on guest sign-up and session refresh.
+- **Tests:**
+  - 124 unit and component tests;
+  - 8 integration tests against a local copy of the real server;
+  - 3 read-only production checks;
+  - the server suite and the website build are unchanged.
+- **Not done:** nothing was tested on a physical phone or simulator (see §10).
+
+## 2. Completed tasks
+| # | Task | Commit(s) |
+|---|---|---|
+| 1 | Scaffold `Mobile/` (Expo SDK 58, TypeScript strict, Expo Router, config, lint, Jest) | `beb6d62` |
+| 2 | Design tokens and 15 UI components | `8400fb2` |
+| 3 | API layer and `API_AUDIT.md` | `e777b47` |
+| 4 | Secure sessions (guest and staff) | `0d20ec7` |
+| 5 | PMS modules and tabs from the shared permissions | `4ee0149` |
+| 6 | Navigation and initial screens | `1d6cc3c` |
+| 7 | Staff Socket.IO foundation | `d6a3795` |
+| 8 | Verification: integration, production smoke, regression, security | `dcb2c18` |
+| 9 | Server: guest sign-up and refresh rate limits (approved) | `2b0ae26` |
+| 10 | Root `CLAUDE.md` (approved) | `a615c35` |
+| — | Fixes from the independent final review | `5fd4ddc` |
+
+The planning docs are in `28bf884`.
+
+## 3. Incomplete or deferred
+- **Push notifications:** deferred by decision. The server has no push-token registration yet.
+- **Native device testing:** not possible on this machine (§10).
+- **Placeholders:**
+  - every guest and PMS module screen says which week fills it (guest booking flow: Week 2; staff Inbox, CRM and Bookings: Week 3; Inventory, Operations, Promo Codes and HR: Week 4);
+  - the staff Dashboard shows the user, their role and live status, and its data arrives in Week 3.
+- **App icon:** still the template's placeholder. A 1024 px brand icon is needed; the existing logo is only 300 px.
+
+## 4. Files created
+- **`Mobile/`** (about 100 files):
+  - config: `app.config.ts`, `metro.config.js`, `tsconfig.json`, `eslint.config.js`, `jest.setup.ts`, `jest.integration.config.js`, `.env.example`, `README.md`;
+  - `assets/fonts` (General Sans with its licence) and `assets/images/brand` (logo, photo);
+  - app code in `src/`:
+    - `app/`: routes;
+    - `screens/`;
+    - `components/ui/`;
+    - `theme/`;
+    - `api/`;
+    - `auth/`;
+    - `pms/`;
+    - `realtime/`;
+    - `config/`;
+    - `providers.tsx`;
+  - `integration/`.
+- **`Server/`:** `src/lib/authRateLimits.js` and its test.
+- **`docs/mobile/`:** `INITIAL_AUDIT.md`, `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md`, `API_AUDIT.md`, `HANDOFF.md`, `week1-screens/*.png`.
+- **Root:** `CLAUDE.md`.
+
+## 5. Existing files modified
+- `Server/src/app.js`: three lines mount the new limiters.
+- `Server/package.json`: the new test file is added to `npm test`.
+
+Nothing in `Client/` changed; the app imports `Client/src/admin/utils/permissions.js` and `pageCatalog.js` read-only.
+
+## 6. Dependencies installed (Mobile only)
+- **From the Expo template:**
+  - `expo` 58.1, `expo-router`, `react` 19.3, `react-native` 0.88.1, `react-native-web`, `react-native-reanimated`, `react-native-gesture-handler`, `react-native-screens`, `react-native-safe-area-context`;
+  - `expo-font`, `expo-image`, `expo-splash-screen`, `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `expo-device`, `expo-glass-effect`, `@expo/ui`;
+  - `typescript` 6.0, `eslint` with `eslint-config-expo`.
+- **Added (all through `npx @expo/agent-cli install`, SDK-matched):**
+  - runtime: `axios` 1.21, `@tanstack/react-query` 5.108, `zustand` 5.1, `socket.io-client` 4.8, `expo-secure-store`, `@react-native-community/netinfo`, `@expo/vector-icons`;
+  - development: `jest` 30, `jest-expo`, `@testing-library/react-native` 14, `axios-mock-adapter`, `@types/jest`.
+- **Not installed:** `expo-notifications` (deferred).
+
+## 7. Backend modifications
+- **Change:** `POST /api/auth/sign-up` is limited to 10 per hour per IP, and `POST /api/auth/refresh` to 60 per 15 minutes per IP. Each has its own budget and answers `429 { error }`.
+- **Unchanged:** the login limiter and every other route.
+- **Tests:**
+  - legitimate requests pass up to the limit;
+  - the next request gets 429;
+  - visitors are counted separately;
+  - a blocked sign-up doesn't block refresh or sign-in.
+
+The change is not deployed.
+
+## 8. Tests executed (actual results)
+| Suite | Command | Result |
+|---|---|---|
+| Mobile unit and component | `cd Mobile && npm test` | **124 / 124 pass** (env 5, theme 15, UI 25, API 29, sessions 26, permissions 7, socket 7, navigation 10) |
+| Mobile integration (local server, synthetic accounts) | `npm run test:integration` with `EXPO_PUBLIC_API_URL=http://127.0.0.1:5055` | **8 / 8 pass** |
+| Production smoke (read-only) | `PRODUCTION_SMOKE=1 npm run test:integration -- production-smoke` | **3 / 3 pass** |
+| Typecheck / lint / doctor | `npm run typecheck`, `npm run lint`, `npm run doctor` | 0 errors · 0 problems · 20/20 checks |
+| Web build | `npx expo export -p web` | builds; 7 screens checked in the web preview, no runtime errors |
+| Server regression | `cd Server && npm test` | **187 / 188**. The 1 failure is the known `hrRules.test.js` attendance rule (waiting on HR); it was failing before this branch |
+| Server rate limits | `node --test src/lib/authRateLimits.test.js` | 4 / 4 |
+| Website regression | `cd Client && npx vite build` | builds |
+
+**Local integration set-up:** a disposable embedded Postgres, the server's own migrations, the real Express app and Socket.IO, no background jobs, and every outside integration (WhatsApp, Gemini, email and others) blanked.
+
+## 9. Security review
+- **Tokens:**
+  - stored only in `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`: not backed up, not moved to another device), under fixed keys;
+  - empty values are refused;
+  - memory only on the web preview;
+  - no AsyncStorage or localStorage use (grep-verified);
+  - never in logs: the logger prints method, path, status and time only, which is tested.
+- **Sign-out:** clears every credential and the query cache.
+- **Owners:** refused at sign-in before anything is stored, and excluded again in the permission wrapper. Tested at unit, navigation and integration level.
+- **Server authority:** the app's permission checks only hide screens; every call is authorised by the server. Integration tests confirm a guest token can't call staff endpoints and a staff token can't call guest ones.
+- **Secrets:**
+  - the only bundled settings are `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_APP_ENV`;
+  - no secret patterns in tracked files;
+  - only `.env.example` is committed.
+- **Permissions requested:** none (Android `permissions: []`).
+- **Dependencies:**
+  - supply-chain audit (trailofbits) on the lockfile: no advisory on any of the 39 direct dependencies;
+  - 4 transitive advisories (`glob`, `minimatch`, moderate) in build tooling (Expo CLI, Jest), with no fix short of downgrading to old major versions;
+  - `npm audit`: 22 moderate, all from those two packages;
+  - one publisher-concentration note on `@types/jest` (development only).
+- **Fixed during review:** `jest`, `jest-expo` and `@types/jest` had been installed as runtime dependencies; they're now development dependencies.
+- **Not run:** the trailofbits insecure-defaults pipeline needs a `Workflow` tool this session doesn't have. Its checks were applied by hand.
+
+## 9b. Independent final review
+- **Reviewer:** a fresh agent on the most capable model, reading the whole branch.
+- **Result:** 0 Critical, 3 Important, 10 Minor. I promoted 2 Minors to Important because of their effect on real users.
+- **All 5 fixed test-first** (`5fd4ddc`), each with a failing test first:
+  - a guest who restarts the app now keeps their profile and still shows as signed in;
+  - only a refused refresh token signs a guest out; network trouble, server errors and rate limits keep the session;
+  - at launch, only a 401 ends a staff session;
+  - a refresh that finishes after sign-out can no longer write the tokens back;
+  - a successful password change unblocks the user even if the follow-up profile load fails.
+- **After the fixes:** 124/124 unit tests and 8/8 integration tests pass again.
+- **Deferred minors** (left for you to decide):
+  1. A 401 that arrives after a refresh has finished starts a second refresh. It still works, but wastes a call.
+  2. The socket doesn't reconnect by itself after the server refuses its handshake or disconnects it. This matters for the Week 3 inbox.
+  3. The "Offline" badge clears only when the network status changes, not when the app returns to the foreground.
+  4. A hidden tab still opens by deep link. The screen shows "No access", and the server enforces access anyway.
+  5. An offline launch with no saved staff profile shows no tabs.
+  6. The sign-up limit (10 per hour per IP) will also apply to the website once merged, and it counts failed attempts.
+  7. Development builds default to the production API, and plain `http` addresses are accepted.
+  8. The server answers 401, not 503, when its database is down, so app users would be signed out during a database outage. This server behaviour predates the branch and needs a later server task.
+
+## 10. Known issues and limits
+- **No native run:** nothing ran on a physical phone, emulator or simulator; there's no Android SDK or Xcode here. Expo Go on a team phone is the next check. Not verified on device:
+  - the SecureStore Keychain/Keystore behaviour;
+  - fonts, safe areas and the keyboard;
+  - the splash screen;
+  - the real WebSocket connection to production.
+- **Live server not exercised:** the live staff socket hasn't been tested against production. Locally the handshake works, and staff tokens are accepted while guest tokens are refused.
+- **Payments:** Paymob returns guests to a web URL (Week 2), and Paymob isn't configured in production.
+- **Low memory:** this machine has little free memory, so `npm test` runs Jest in one process.
+- **App icon:** still the template's (see §3).
+
+## 11. Architectural decisions
+- **One backend and database;** no business logic in the app.
+- **Permissions:**
+  - the website's `permissions.js` is imported, not copied, so a role change applies to both;
+  - owners are excluded explicitly;
+  - the Dashboard is every staff member's home.
+- **Navigation:**
+  - guest routes live under `/guest/*` and staff routes under `/staff/*`, protected by `Stack.Protected`;
+  - five staff tabs, filtered by role: Dashboard · Inbox · Bookings · Operations · More;
+  - guests browse without an account.
+- **Sessions:**
+  - guest tokens refresh one at a time, with a single retry;
+  - staff tokens have no refresh (the server has none), so a 401 means signing in again;
+  - after a password change, the server's new token replaces the old one and `/me` reloads page access.
+- **Real-time:** the socket is staff only and reads the token on each connect, so it reconnects after a password change.
+- **Offline launch:** the stored session is kept (with the last known profile) and re-checked when the connection returns.
+
+## 11b. Rulings made during execution
+1. **Template plugin setting removed.** I deleted `Mobile/.claude/settings.json` from the template, because it switched on an Expo plugin for Claude that nobody asked for.
+2. **Tests run in one process** (`jest --runInBand`), because parallel workers ran out of memory on this machine.
+3. **Design interview skipped.** impeccable's product interview was skipped; the website's brand and your brief set the direction.
+4. **Icon set:** `@expo/vector-icons` (Ionicons) is the single icon set.
+5. **API audit depth:** `API_AUDIT.md` documents request and response bodies for the Weeks 1–2 endpoints. The 470 PMS routes are listed with their method, path and guard; their bodies get documented in the week that uses them.
+6. **Inbox for operations staff.** The website's role rules let operations staff use the Inbox, so the app does too. The plan had guessed otherwise.
+7. **Dashboard for everyone.** Every staff member's home is the Dashboard, although only admins have the website's `dashboard` page.
+8. **Owners blocked twice.** The permission wrapper excludes owners explicitly, because their portal role lists two inventory pages.
+9. **Clock-in under HR.** The HR module includes clock-in, which every non-owner staff member can use.
+10. **Route paths:** `/guest/*` and `/staff/*`.
+11. **Tab bar:** JS tabs with the design-system `BottomNavigation` instead of NativeTabs.
+12. **Navigation tests:** they pass the real route modules inline, because the router helper's folder loader gave routes their own React copy under Jest.
+13. **Integration test config:** the integration tests use a separate `jest-expo/node` configuration.
+14. **Guest tokens at launch:** a guest's token isn't re-checked at launch; it's checked on the first real request, where a refresh runs if needed.
+15. **Socket before screens:** Task 7 was done before Task 6, so the Dashboard could show the connection status.
+
+The progress ledger was a git-ignored scratch file; everything it recorded is in this file and in the commit messages.
+
+## 12. Remaining risks
+- **Long-lived guest tokens:** the 30-day guest refresh token is stateless on the server, so a stolen one can't be cancelled before it expires. It stays only in secure storage; server-side rotation is a possible later hardening.
+- **Shared permissions file:** a future edit to the website's `permissions.js` that adds browser-only imports would break the app's build. The app's permission tests would catch it.
+- **Single server instance:** Socket.IO rooms are held in one server's memory; scaling Railway to more than one instance would break real-time for both website and app.
+
+## 13. Starting the app
+```bash
+cd Mobile
+npm install
+npm start            # scan the QR code with Expo Go (iOS/Android), or press w for the web preview
+```
+- **Default server:** production `https://soulhospitality.co`.
+- **Local server:** copy `.env.example` to `.env`, set `EXPO_PUBLIC_API_URL=http://<computer LAN IP>:5000`, and run `npm run dev` in `Server/`.
+
+## 14. Environment variables
+| Variable | Default | Notes |
+|---|---|---|
+| `EXPO_PUBLIC_API_URL` | `https://soulhospitality.co` | Server address without `/api`; validated at start-up |
+| `EXPO_PUBLIC_APP_ENV` | `development` | `development` \| `preview` \| `production`; development logs requests (no headers or bodies) |
+
+Both are bundled into the app, so never put secrets in them.
+
+## 15. Skill usage report
+| Skill | Discovered | Loaded | Applied to | Result |
+|---|---|---|---|---|
+| brainstorming | Yes | Yes | Architecture | Audit first, then the approach and design presented for approval |
+| writing-plans | Yes | Yes | Planning | `IMPLEMENTATION_PLAN.md` with interfaces, review focus and tasks |
+| expo (as `expo-overview`, `expo-project-structure`, `expo-router`, `expo-native-ui`, `expo-design-system`) | Yes | Yes | Mobile development | SDK 58 scaffold via the agent CLI, `src/app` routes-only layout, Stack.Protected, tokens, native styling rules |
+| react-best-practices (as `vercel-react-best-practices` / `vercel-react-native-skills`) | Yes | No | — | Not loaded; the Expo skills covered React Native specifics |
+| composition-patterns (as `vercel-composition-patterns`) | Yes | Yes | Components | Children over content props (Card, Modal), explicit variants instead of boolean modes |
+| frontend-design | Yes | Yes | UI/UX | Brand-led palette and type, real copy, no template chrome |
+| impeccable | Yes | Yes | Design quality | Craft-floor checks (contrast, touch size, states); its interview step skipped, see below |
+| insecure-defaults | Yes | Yes | Security | Pipeline not runnable (no Workflow tool); checks applied by hand |
+| sharp-edges | Yes | Yes | Security | Fixed token keys, empty token refused, no auth-bypass flag, owner refused before storage |
+| supply-chain-risk-auditor | Yes | Yes | Dependencies | Pre-install and lockfile audits; found test tools in runtime dependencies (fixed) |
+| test-driven-development | Yes | Yes | Testing | Every test watched failing first; real defects caught (owner state, refs-in-render) |
+| executing-plans | Yes | Yes | Execution | Ledger, per-task verification, final review |
+| webapp-testing | Yes | No | — | Not loaded; Playwright web screenshots ran with an existing script |
+
+- **Other relevant skills not used:**
+  - `expo-ui`: no native controls needed yet;
+  - `expo-data-fetching`: Week 2;
+  - `eas-*`: no store builds yet;
+  - `expo-animation`.
+- **Unavailable:** none of the named skills was missing. The insecure-defaults pipeline needs a `Workflow` tool this session doesn't have.
+- **Conflicting recommendations:**
+  - `expo-native-ui` prefers NativeTabs and platform semantic colours, but the brief asked for a `BottomNavigation` component and the brand palette, so the brief won.
+  - impeccable wanted a product interview, but the brief and the website's brand already set the direction, so I skipped it.
+- **Decisions from skills:**
+  - routes only in `src/app`;
+  - tokens are the single visual source;
+  - `boxShadow`, not the legacy shadow props;
+  - the token is read on every socket connect;
+  - test tools moved out of the runtime dependencies.
+
+## 16. Git
+- **Branch:** `feature/mobile-app`, 13 commits on top of `main` `365b6f0`, listed in §2, plus this handoff. Not pushed and not merged.
+- **Merging would deploy** the server rate-limit change (`main` auto-deploys).
+
+## 17. Production status
+- Nothing deployed and no production settings changed.
+- The only production contact was read-only: an audit query of roles and row-level security settings in the database, and the smoke test (a public catalogue read and one sign-in attempt for a username that doesn't exist).
+
+## 18. Week 2 starting point
+- **Guest booking flow on the existing endpoints** (all listed in `API_AUDIT.md` §B):
+  - search: `GET /api/units`;
+  - unit details, availability and quote: `GET /api/units/:slug`, `/availability`, `/quote`;
+  - promo codes: `POST /api/promo-codes/validate`;
+  - checkout: `POST /api/bookings/checkout`, multipart with ID photos;
+  - my bookings: `GET /api/bookings/mine`;
+  - support chat: `/api/chat/*`.
+- **Decide first:**
+  - how payment returns to the app: a Paymob return URL plus an in-app browser session (`expo-web-browser`). This needs a small server change;
+  - whether Week 2 adds Arabic.
+- **Data fetching:** load the `expo-data-fetching` skill for the screens' loading, error, empty and content states.
+
+Recommend `/clear` before starting Week 2.
