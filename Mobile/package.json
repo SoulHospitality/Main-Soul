@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.30",
+    "@expo/vector-icons": "^15.0.2",
     "@react-native-community/netinfo": "12.0.1",
     "@tanstack/react-query": "^5.108.4",
     "@types/jest": "30.0.0",
@@ -49,7 +50,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "jest",
+    "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "doctor": "npx --yes expo-doctor"
