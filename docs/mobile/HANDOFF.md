@@ -273,3 +273,15 @@ Both are bundled into the app, so never put secrets in them.
 - **Data fetching:** load the `expo-data-fetching` skill for the screens' loading, error, empty and content states.
 
 Recommend `/clear` before starting Week 2.
+
+## 19. Week 2 done (2026-11-30)
+- **Built:** the guest app.
+  - Screens: home, explore (search, destination, project and guest filters), stay details, dates and guests with a server quote, promo codes, checkout (InstaPay/cash request with an ID photo), payment result (status read from the server), my bookings, wishlist, profile and support/chat.
+  - Languages: English and Arabic; right-to-left layout applies after an app restart.
+- **Server** (`a177e9d`): a card checkout started in the app returns to `soulhospitality://payment-result?order=…`, and `GET /api/bookings/card-sessions/:id` lets only the paying guest read its status. The webhook is unchanged.
+- **Blocked:**
+  - Paymob isn't configured in production, so card payment is hidden behind `EXPO_PUBLIC_CARD_PAYMENTS=on`;
+  - chat is disabled in production, so Support shows WhatsApp, email and phone;
+  - no guest endpoints exist for editing the profile or cancelling a booking;
+  - the Arabic copy needs review by a native speaker.
+- **Not yet tested on a phone:** image picker, Paymob browser and deep-link return, SecureStore, RTL, keyboard, gallery swipe, maps links, pull-to-refresh.
