@@ -7,29 +7,17 @@ import { AppHeader, AppText, Card, ConfirmationDialog, EmptyState, Icon, ScreenC
 import { MOBILE_MODULES, modulePages, moreModules, type ModuleKey } from '@/pms/access';
 import { colors, radii, sizes, spacing } from '@/theme';
 
-function ModulePlaceholder({ module, week }: { module: ModuleKey; week: number }) {
-  const user = useSession((s) => s.staffUser);
-  const mod = MOBILE_MODULES.find((m) => m.key === module)!;
-  const allowed = mod.always || modulePages(user, module).length > 0;
-  return (
-    <ScreenContainer>
-      <AppText variant="title" accessibilityRole="header">
-        {mod.label}
-      </AppText>
-      {allowed ? (
-        <EmptyState icon={mod.icon} title={`${mod.label} arrives in Week ${week}`} message="It will use the same records as the website PMS." />
-      ) : (
-        <EmptyState icon="lock-closed-outline" title="No access" message={`Your account doesn't have access to ${mod.label}. Ask your manager if you need it.`} />
-      )}
-    </ScreenContainer>
-  );
-}
-
-const MODULE_WEEK: Record<ModuleKey, number> = { dashboard: 3, inbox: 3, crm: 3, inventory: 3, bookings: 3, operations: 4, promo_codes: 4, hr: 4 };
-
-/** Modules with their own screens; the rest still open the placeholder below. */
-const MODULE_SCREENS: Partial<Record<ModuleKey, Href>> = { crm: '/staff/crm', inventory: '/staff/inventory' };
-export const StaffOperations = () => <ModulePlaceholder module="operations" week={MODULE_WEEK.operations} />;
+/** Every module's screen; old /staff/module/<key> links redirect here. */
+const MODULE_SCREENS: Record<ModuleKey, Href> = {
+  dashboard: '/staff',
+  inbox: '/staff/inbox',
+  bookings: '/staff/bookings',
+  operations: '/staff/operations',
+  crm: '/staff/crm',
+  inventory: '/staff/inventory',
+  promo_codes: '/staff/promo',
+  hr: '/staff/hr',
+};
 
 export function StaffMore() {
   const router = useRouter();
@@ -48,7 +36,7 @@ export function StaffMore() {
               key={m.key}
               accessibilityRole="button"
               accessibilityLabel={m.label}
-              onPress={() => router.push(MODULE_SCREENS[m.key] ?? { pathname: '/staff/module/[key]', params: { key: m.key } })}
+              onPress={() => router.push(MODULE_SCREENS[m.key])}
               style={({ pressed }) => [styles.item, i > 0 && styles.divider, pressed && styles.pressed]}
             >
               <Icon name={m.icon} color={colors.primary} />
@@ -94,15 +82,13 @@ export function StaffModule() {
   const user = useSession((s) => s.staffUser);
   const mod = MOBILE_MODULES.find((m) => m.key === key);
   const allowed = !!mod && modulePages(user, mod.key).length > 0;
-  if (mod && allowed && MODULE_SCREENS[mod.key]) return <Redirect href={MODULE_SCREENS[mod.key]!} />;
+  if (mod && allowed) return <Redirect href={MODULE_SCREENS[mod.key]} />;
   return (
     <>
       <AppHeader title={mod?.label ?? 'Not found'} onBack={() => (router.canGoBack() ? router.back() : router.replace('/staff/more'))} />
       <ScreenContainer edges={['left', 'right', 'bottom']}>
         {!mod ? (
           <EmptyState icon="help-circle-outline" title="This page doesn't exist" />
-        ) : allowed ? (
-          <EmptyState icon={mod.icon} title={`${mod.label} arrives in Week ${MODULE_WEEK[mod.key]}`} message="It will use the same records as the website PMS." />
         ) : (
           <EmptyState icon="lock-closed-outline" title="No access" message={`Your account doesn't have access to ${mod.label}. Ask your manager if you need it.`} />
         )}
@@ -125,4 +111,7 @@ export { StaffCrm, StaffLead } from './crm';
 export { StaffDashboard } from './dashboard';
 export { StaffConversation, StaffInbox } from './inbox';
 export { StaffInventory, StaffUnit } from './inventory';
+export { StaffEmployee, StaffHr, StaffHrSection } from './hr';
+export { StaffOperations, StaffOpsItem } from './operations';
+export { StaffPromoCode, StaffPromoCodes } from './promo';
 export { useStaffProfileRefresh } from './shared';

@@ -3,7 +3,7 @@
  * server (synthetic accounts: mobile.admin, mobile.reservations, mobile.ops, mobile.marketing, mobile.readonly):
  *   EXPO_PUBLIC_API_URL=http://127.0.0.1:5055 npm run test:integration -- staff-pms
  */
-import { setRequestLogger } from '@/api/client';
+import { api, setRequestLogger } from '@/api/client';
 import { addChatNote, dashboardStats, handOverStay, listLeads, listPmsUnits, listReservations, sendChatReply, setUnitPublished } from '@/api/endpoints/pms';
 import { installSession, signInStaff, signOut } from '@/auth/session-service';
 import { env } from '@/config/env';
@@ -41,11 +41,30 @@ describe('server-side authorisation of the staff PMS', () => {
     expect(units.map((u) => u.slug)).toContain('test-stay');
   });
 
-  it('operations never receive finance figures from the dashboard', async () => {
-    await as('mobile.ops');
+  it('dashboard: role-based staff without the Dashboard page are refused by the server', async () => {
+    for (const u of ['mobile.ops', 'mobile.reservations', 'mobile.marketing', 'mobile.readonly']) {
+      await signOut('manual');
+      await as(u);
+      await expect(dashboardStats()).rejects.toMatchObject({ kind: 'forbidden' });
+    }
+  });
+
+  it('dashboard: an individual grant opens it, without money for non-finance roles', async () => {
+    await as('mobile.dashops');
     const stats = await dashboardStats();
     expect(stats.finance).toBeNull();
     expect(stats.kpis).not.toHaveProperty('adr');
+  });
+
+  it('dashboard: a finance role with the grant gets the finance KPIs', async () => {
+    await as('mobile.finance');
+    const stats = await dashboardStats();
+    expect(stats.kpis).toHaveProperty('adr');
+  });
+
+  it('dashboard: an owner token is refused by a direct request', async () => {
+    const { data } = await api.post('/staff/auth/login', { identity: 'mobile.owner', password: PASS });
+    await expect(api.get('/pms/dashboard/stats', { headers: { Authorization: `Bearer ${data.token}` } })).rejects.toMatchObject({ kind: 'forbidden' });
   });
 
   it('marketing may read units but the server refuses publishing', async () => {

@@ -20,6 +20,12 @@ export default function StaffLayout() {
       <Stack.Screen name="crm/[id]" />
       <Stack.Screen name="inventory/index" />
       <Stack.Screen name="inventory/[id]" />
+      <Stack.Screen name="ops/[kind]/[id]" />
+      <Stack.Screen name="hr/index" />
+      <Stack.Screen name="hr/[section]" />
+      <Stack.Screen name="hr/employee/[id]" />
+      <Stack.Screen name="promo/index" />
+      <Stack.Screen name="promo/[id]" />
       <Stack.Screen name="module/[key]" />
     </Stack>
   );

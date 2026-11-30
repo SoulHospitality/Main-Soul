@@ -1,7 +1,14 @@
 // The web PMS's own permission rules, imported as-is so the app and the website can never disagree on who sees
 // which page. This file only decides what the app *shows*; every request is still authorised by the server.
 import { customPageAccess } from '@pms/pageCatalog';
-import { canAccess, canManageUnits as webCanManageUnits } from '@pms/permissions';
+import {
+  canAccess,
+  canManageUnits as webCanManageUnits,
+  canRequestLoan as webCanRequestLoan,
+  canRequestStaffBenefits,
+  canRequestWfh as webCanRequestWfh,
+  hasPermission,
+} from '@pms/permissions';
 import type { StaffUser } from '@/api/endpoints/staff';
 import type { IconName } from '@/components/ui';
 
@@ -29,12 +36,7 @@ export const MOBILE_MODULES: readonly MobileModule[] = [
   { key: 'crm', label: 'CRM', icon: 'people-outline', pages: ['leads'] },
   { key: 'inventory', label: 'Inventory', icon: 'business-outline', pages: ['units'] },
   { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations'] },
-  {
-    key: 'operations',
-    label: 'Operations',
-    icon: 'construct-outline',
-    pages: ['operations', 'ops_checkins', 'ops_comments', 'hk_today', 'unit_inspections', 'ops_team', 'housekeeping', 'petty_cash'],
-  },
+  { key: 'operations', label: 'Operations', icon: 'construct-outline', pages: ['ops_checkins', 'hk_today', 'ops_comments'] },
   { key: 'promo_codes', label: 'Promo codes', icon: 'pricetag-outline', pages: ['promo_codes'] },
   {
     key: 'hr',
@@ -104,4 +106,26 @@ export function canRunCheckins(user: StaffUser | null | undefined): boolean {
 /** The full dashboard page (KPIs, today's arrivals and departures, units at risk). */
 export function canSeeDashboardStats(user: StaffUser | null | undefined): boolean {
   return canOpenPage(user, 'dashboard');
+}
+
+/**
+ * An action on an Operations page, by the website's own permission names (permissions.js hasPermission):
+ * 'ops_checkins:write' (collect, comment, hand over, check out), 'ops_checkins:assign' and 'hk_today:assign'
+ * (supervisors), 'hk_today:write' (start / finish a clean), 'ops_comments:write' (mark reviewed).
+ * Per-user maps need level 'write' for anything but reading.
+ */
+export function canOps(user: StaffUser | null | undefined, permission: string): boolean {
+  const page = permission.split(':')[0]!;
+  return canOpenPage(user, page) && Boolean(hasPermission(user, permission));
+}
+
+/** Leave and WFH / loan requests for oneself: the website's rules (no CEO or owner requests; WFH not for field roles). */
+export function canRequestLeave(user: StaffUser | null | undefined): boolean {
+  return canWritePage(user, 'requests') && Boolean(canRequestStaffBenefits(user));
+}
+export function canRequestLoan(user: StaffUser | null | undefined): boolean {
+  return canWritePage(user, 'requests') && Boolean(webCanRequestLoan(user));
+}
+export function canRequestWfh(user: StaffUser | null | undefined): boolean {
+  return canWritePage(user, 'requests') && Boolean(webCanRequestWfh(user));
 }
