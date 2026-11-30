@@ -1,0 +1,57 @@
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSession } from '@/auth/session-store';
+import { useToggleWishlist, useWishlist } from '@/api/guest-queries';
+import type { UnitSummary } from '@/api/endpoints/guest';
+import { EmptyState, Icon, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { useT } from '@/i18n';
+import { colors, radii, sizes, spacing } from '@/theme';
+
+/** Where an account is needed; browsing never asks for one. */
+export function SignInPrompt({ title, message }: { title: string; message: string }) {
+  const router = useRouter();
+  const t = useT();
+  return (
+    <View style={styles.center}>
+      <EmptyState icon="person-circle-outline" title={title} message={message} />
+      <PrimaryButton title={t('common.signIn')} onPress={() => router.push('/sign-in')} />
+      <SecondaryButton title={t('common.createAccount')} onPress={() => router.push('/sign-up')} />
+    </View>
+  );
+}
+
+/** Heart button that saves a stay on the server; signed-out guests are sent to sign in. */
+export function SaveButton({ unit, floating = true }: { unit: Pick<UnitSummary, 'wp_post_id' | 'slug' | 'title'>; floating?: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const signedIn = useSession((s) => s.status === 'guest');
+  const list = useWishlist();
+  const toggle = useToggleWishlist();
+  const saved = !!list.data?.some((w) => Number(w.listing_wp_id) === Number(unit.wp_post_id));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${saved ? t('unit.saved') : t('unit.save')}: ${unit.title}`}
+      accessibilityState={{ selected: saved, busy: toggle.isPending }}
+      disabled={toggle.isPending}
+      hitSlop={spacing.xs}
+      onPress={() => {
+        if (!signedIn) return router.push('/sign-in');
+        toggle.mutate({ wpPostId: unit.wp_post_id, slug: unit.slug, saved });
+      }}
+      style={[styles.heart, floating && styles.heartFloating]}
+    >
+      <Icon name={saved ? 'heart' : 'heart-outline'} color={saved ? colors.danger : floating ? colors.text : colors.primary} />
+    </Pressable>
+  );
+}
+
+export const guestStyles = StyleSheet.create({
+  hRow: { gap: spacing.sm, paddingRight: spacing.lg },
+});
+
+const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center', gap: spacing.sm },
+  heart: { width: sizes.touchTarget, height: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
+  heartFloating: { backgroundColor: 'rgba(255,255,255,0.92)' },
+});

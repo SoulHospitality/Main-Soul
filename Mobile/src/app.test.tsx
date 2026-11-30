@@ -4,6 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { api, setRequestLogger } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
+import { APP } from '@/test-utils/routes';
 
 const mockStore = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
@@ -30,32 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => http.restore());
 
-// The real route files, passed inline: renderRouter's appDir loader gives routes their own React copy in Jest.
-/* eslint-disable @typescript-eslint/no-require-imports */
-const ROUTES = {
-  _layout: require('./app/_layout').default,
-  index: require('./app/index').default,
-  '(auth)/sign-in': require('./app/(auth)/sign-in').default,
-  '(auth)/sign-up': require('./app/(auth)/sign-up').default,
-  '(auth)/staff-sign-in': require('./app/(auth)/staff-sign-in').default,
-  'change-password': require('./app/change-password').default,
-  'guest/_layout': require('./app/guest/_layout').default,
-  'guest/index': require('./app/guest/index').default,
-  'guest/explore': require('./app/guest/explore').default,
-  'guest/bookings': require('./app/guest/bookings').default,
-  'guest/support': require('./app/guest/support').default,
-  'guest/profile': require('./app/guest/profile').default,
-  'staff/_layout': require('./app/staff/_layout').default,
-  'staff/(tabs)/_layout': require('./app/staff/(tabs)/_layout').default,
-  'staff/(tabs)/index': require('./app/staff/(tabs)/index').default,
-  'staff/(tabs)/inbox': require('./app/staff/(tabs)/inbox').default,
-  'staff/(tabs)/bookings': require('./app/staff/(tabs)/bookings').default,
-  'staff/(tabs)/operations': require('./app/staff/(tabs)/operations').default,
-  'staff/(tabs)/more': require('./app/staff/(tabs)/more').default,
-  'staff/module/[key]': require('./app/staff/module/[key]').default,
-};
-/* eslint-enable @typescript-eslint/no-require-imports */
-const APP = ROUTES;
+
 
 async function startSignedInStaff(user: object = staff, initialUrl = '/staff') {
   mockStore.set('soul.mode', 'staff');
