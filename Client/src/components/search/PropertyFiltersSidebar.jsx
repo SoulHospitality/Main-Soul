@@ -14,6 +14,7 @@ export const RENTAL_TYPES = [
   'Chalet',
   'Villa',
   'Penthouse',
+  'Duplex',
 ];
 
 const RENTAL_TYPE_KEYS = {
@@ -22,6 +23,7 @@ const RENTAL_TYPE_KEYS = {
   Chalet: 'search.typeChalet',
   Villa: 'search.typeVilla',
   Penthouse: 'search.typePenthouse',
+  Duplex: 'search.typeDuplex',
 };
 
 const inputCls =

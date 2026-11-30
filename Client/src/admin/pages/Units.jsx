@@ -33,6 +33,7 @@ const VIEW_OPTIONS = [
   'Sea view',
   'Pool view',
   'Double View (Sea and Pool)',
+  'Double View (Sea and Lagoon)',
   'Side view',
   'Street view',
   'Back View',

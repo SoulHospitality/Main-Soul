@@ -72,7 +72,7 @@ export function reservationMoney(r, egpAmount) {
   }
   return `${currency(toReservationCurrency(r, egpAmount), 'USD')} (${currency(egpAmount)})`;
 }
-export const UNIT_TYPES = ['Apartment', 'Studio', 'Villa', 'Penthouse', 'Chalet', 'Hotel Room'];
+export const UNIT_TYPES = ['Apartment', 'Studio', 'Villa', 'Penthouse', 'Chalet', 'Duplex', 'Hotel Room'];
 
 
 export function normalizePropertyType(type) {

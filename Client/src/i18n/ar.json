@@ -207,6 +207,7 @@
     "typeChalet": "شاليه",
     "typeVilla": "فيلا",
     "typePenthouse": "بنتهاوس",
+    "typeDuplex": "دوبلكس",
     "priceRangeBoth": "{{min}} – {{max}} ج.م",
     "closeFilters": "إغلاق الفلاتر"
   },

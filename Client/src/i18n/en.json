@@ -207,6 +207,7 @@
     "typeChalet": "Chalet",
     "typeVilla": "Villa",
     "typePenthouse": "Penthouse",
+    "typeDuplex": "Duplex",
     "priceRangeBoth": "EGP {{min}} – {{max}}",
     "closeFilters": "Close filters"
   },
