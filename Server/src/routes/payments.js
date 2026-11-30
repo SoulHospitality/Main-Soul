@@ -168,10 +168,20 @@ router.post('/paymob-webhook', async (req, res, next) => {
 });
 
 router.get('/paymob-callback', async (req, res) => {
-  
+  const { callbackRedirect } = require('../lib/cardReturn');
   const success = req.query.success === 'true';
   const frontend = process.env.FRONTEND_URL || 'http://localhost:5173';
-  res.redirect(`${frontend}/checkout/payment/callback?status=${success ? 'success' : 'failed'}`);
+  let session = null;
+  const orderId = String(req.query.merchant_order_id || '');
+  if (orderId) {
+    try {
+      const { rows } = await pool.query('SELECT merchant_order_id, payload FROM card_checkout_sessions WHERE merchant_order_id = $1', [orderId]);
+      session = rows[0] || null;
+    } catch {
+      session = null; // fall back to the website redirect
+    }
+  }
+  res.redirect(callbackRedirect({ session, success, frontend }));
 });
 
 module.exports = router;

@@ -111,6 +111,8 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
         user_id: req.guest?.id || null,
         promo_code: promoApplied?.code || null,
         amount_before_promo: quote.total_egp,
+        // Card sessions started in the mobile app return there after Paymob (lib/cardReturn.js).
+        ...(req.body.return_to === 'app' ? { return_to: 'app' } : {}),
       };
 
       const paymob = await initializePaymobCheckout({
@@ -361,6 +363,21 @@ router.post('/:id/housekeeping-request', authGuest, async (req, res, next) => {
     );
 
     res.status(201).json({ ok: true, task: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** The real status of the signed-in guest's own card session; set only by the signed Paymob webhook. */
+router.get('/card-sessions/:merchantOrderId', authGuest, async (req, res, next) => {
+  try {
+    const { sessionStatusFor } = require('../lib/cardReturn');
+    const { rows } = await query('SELECT merchant_order_id, status, booking_id, payload FROM card_checkout_sessions WHERE merchant_order_id = $1', [
+      String(req.params.merchantOrderId),
+    ]);
+    const view = sessionStatusFor(rows[0], req.guest);
+    if (!view) return res.status(404).json({ error: 'Payment not found' });
+    res.json(view);
   } catch (err) {
     next(err);
   }
