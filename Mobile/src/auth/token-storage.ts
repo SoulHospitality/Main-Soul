@@ -14,6 +14,8 @@ export const TOKEN_KEYS = {
   staffUser: 'soul.staff.user', // last known staff profile (no token), for showing the name while offline
   guestUser: 'soul.guest.user', // last known guest profile (no token), so a restored guest shows as signed in
   mode: 'soul.mode', // 'guest' | 'staff' chosen on the welcome screen (not secret)
+  language: 'soul.language', // 'en' | 'ar' (not secret; kept on sign-out)
+  chatToken: 'soul.chat.token', // the visitor's website-chat session token
 } as const;
 
 export type TokenKey = keyof typeof TOKEN_KEYS;

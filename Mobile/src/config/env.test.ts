@@ -2,7 +2,7 @@ import { readEnv } from './env';
 
 describe('readEnv', () => {
   it('defaults to the production API when nothing is set', () => {
-    expect(readEnv({})).toEqual({ apiUrl: 'https://soulhospitality.co', appEnv: 'development' });
+    expect(readEnv({})).toEqual({ apiUrl: 'https://soulhospitality.co', appEnv: 'development', cardPayments: false });
   });
 
   it('removes a trailing slash from the API URL', () => {
@@ -16,6 +16,11 @@ describe('readEnv', () => {
 
   it('rejects an API URL that already ends in /api', () => {
     expect(() => readEnv({ EXPO_PUBLIC_API_URL: 'https://soulhospitality.co/api' })).toThrow(/without \/api/);
+  });
+
+  it('shows card payment only when the build turns it on', () => {
+    expect(readEnv({ EXPO_PUBLIC_CARD_PAYMENTS: 'on' }).cardPayments).toBe(true);
+    expect(readEnv({ EXPO_PUBLIC_CARD_PAYMENTS: 'yes' }).cardPayments).toBe(false);
   });
 
   it('accepts only the known app environments', () => {
