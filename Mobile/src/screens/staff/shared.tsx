@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { refreshStaffUser } from '@/auth/session-service';
@@ -47,13 +47,9 @@ export function useStaffProfileRefresh() {
   });
 }
 
-/** A 403 means access changed: reload the profile so menus match what the server now allows. */
+/** A 403 means access changed; the query cache reloads the profile (query-client.ts setForbiddenHandler). */
 export function useRefreshOnForbidden(error: unknown) {
-  const forbidden = error instanceof ApiError && error.kind === 'forbidden';
-  useEffect(() => {
-    if (forbidden) refreshStaffUser().catch(() => {});
-  }, [forbidden]);
-  return forbidden;
+  return error instanceof ApiError && error.kind === 'forbidden';
 }
 
 export function NoAccess({ what }: { what: string }) {

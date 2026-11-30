@@ -2,7 +2,7 @@ import { configureAuth } from '@/api/client';
 import { guestRefresh, guestSignIn, guestSignUp, type GuestSession } from '@/api/endpoints/auth';
 import { staffChangePassword, staffLogin, staffMe, type StaffUser } from '@/api/endpoints/staff';
 import { ApiError, toApiError } from '@/api/errors';
-import { queryClient } from '@/api/query-client';
+import { queryClient, setForbiddenHandler } from '@/api/query-client';
 import { useSession, type AppMode, type SignedOutReason } from './session-store';
 import { tokenStorage } from './token-storage';
 
@@ -171,6 +171,9 @@ export async function restoreSession(): Promise<void> {
 
 /** Connects the API client to the session. Call once at start-up (root layout). */
 export function installSession(): void {
+  setForbiddenHandler(() => {
+    if (useSession.getState().status === 'staff') refreshStaffUser().catch(() => {});
+  });
   configureAuth({
     async getAccessToken() {
       const { status } = useSession.getState();
