@@ -3,13 +3,16 @@ import MockAdapter from 'axios-mock-adapter';
 import { api, setRequestLogger } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { installSession } from '@/auth/session-service';
-import { bindSocketToSession, getSocketForTests, useSocketEvent, useSocketStatus } from './socket';
+import { RETRY_DELAYS_MS, bindSocketToSession, getSocketForTests, retrySocket, useInboxChannel, useSocketEvent, useSocketStatus } from './socket';
 
 type Handler = (...args: unknown[]) => void;
 interface FakeSocket {
   url: string;
   opts: { auth: (cb: (data: object) => void) => void; transports: string[] };
   connected: boolean;
+  active: boolean;
+  emitted: unknown[][];
+  connects: number;
   listeners(event: string): Handler[];
   fire(event: string, ...args: unknown[]): void;
 }
@@ -18,6 +21,9 @@ jest.mock('socket.io-client', () => {
   const created: unknown[] = [];
   class Fake {
     connected = false;
+    active = true;
+    connects = 0;
+    emitted: unknown[][] = [];
     handlers = new Map<string, Set<(...a: unknown[]) => void>>();
     url: string;
     opts: unknown;
@@ -41,7 +47,8 @@ jest.mock('socket.io-client', () => {
       for (const h of this.listeners(event)) h(...args);
     }
     connect() {
-      this.connected = true;
+      this.connects += 1;
+      this.active = true;
       return this;
     }
     disconnect() {
@@ -53,7 +60,8 @@ jest.mock('socket.io-client', () => {
       this.handlers.clear();
       return this;
     }
-    emit() {
+    emit(...args: unknown[]) {
+      this.emitted.push(args);
       return this;
     }
   }
@@ -170,5 +178,93 @@ describe('staff socket', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', signedOutReason: 'expired' });
+  });
+
+  describe('reconnection after the server refuses the connection', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const refuse = (s: FakeSocket) => {
+      s.active = false;
+      s.connected = false;
+      s.fire('connect_error', new Error('Unauthorized'));
+    };
+
+    it('retries with growing delays, then stops and reports failed', async () => {
+      http.onGet('/staff/auth/me').reply(200, { user: staff });
+      await enterStaff();
+      const s = mockSockets[0]!;
+      const { result } = await renderHook(() => useSocketStatus());
+      expect(s.connects).toBe(1);
+      for (const [i, delay] of RETRY_DELAYS_MS.entries()) {
+        await act(() => refuse(s));
+        expect(result.current).toBe('offline');
+        await act(() => jest.advanceTimersByTime(delay - 1));
+        expect(s.connects).toBe(i + 1);
+        await act(() => jest.advanceTimersByTime(1));
+        expect(s.connects).toBe(i + 2);
+      }
+      await act(() => refuse(s));
+      expect(result.current).toBe('failed');
+      await act(() => jest.advanceTimersByTime(60_000));
+      expect(s.connects).toBe(RETRY_DELAYS_MS.length + 1);
+      // A manual retry starts again, and a successful connection resets the count.
+      await act(() => retrySocket());
+      expect(s.connects).toBe(RETRY_DELAYS_MS.length + 2);
+      await act(() => {
+        s.connected = true;
+        s.fire('connect');
+      });
+      expect(result.current).toBe('live');
+    });
+
+    it('leaves network errors to Socket.IO itself (no extra retry loop)', async () => {
+      await enterStaff();
+      const s = mockSockets[0]!;
+      await act(() => s.fire('connect_error', new Error('websocket error')));
+      await act(() => jest.advanceTimersByTime(60_000));
+      expect(s.connects).toBe(1);
+    });
+
+    it('stops retrying after sign-out', async () => {
+      http.onGet('/staff/auth/me').reply(200, { user: staff });
+      await enterStaff();
+      const s = mockSockets[0]!;
+      await act(() => refuse(s));
+      await act(() => useSession.setState({ status: 'signedOut' }));
+      await act(() => jest.advanceTimersByTime(60_000));
+      expect(s.connects).toBe(1);
+    });
+  });
+
+  it('joins the inbox on every connection and asks the screen to reload after a reconnection', async () => {
+    await enterStaff();
+    const s = mockSockets[0]!;
+    const reload = jest.fn();
+    function Inbox() {
+      useInboxChannel(reload);
+      return null;
+    }
+    const view = await render(<Inbox />);
+    await act(() => {
+      s.connected = true;
+      s.fire('connect');
+    });
+    expect(s.emitted.filter((e) => e[0] === 'inbox:join')).toHaveLength(1);
+    expect(reload).not.toHaveBeenCalled();
+    await act(() => {
+      s.connected = false;
+      s.fire('disconnect', 'transport close');
+      s.connected = true;
+      s.fire('connect');
+    });
+    expect(s.emitted.filter((e) => e[0] === 'inbox:join')).toHaveLength(2);
+    expect(reload).toHaveBeenCalledTimes(1);
+    // A second inbox screen (an open chat over the list) closing must not cut the list off.
+    const chat = await render(<Inbox />);
+    await chat.unmount();
+    expect(s.emitted.some((e) => e[0] === 'inbox:leave')).toBe(false);
+    await view.unmount();
+    expect(s.emitted.at(-1)?.[0]).toBe('inbox:leave');
   });
 });
