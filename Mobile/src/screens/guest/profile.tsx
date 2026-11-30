@@ -32,11 +32,24 @@ export function GuestProfile() {
     </Card>
   );
 
+  const staffEntry = (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('profile.staff')} onPress={() => router.push('/staff-sign-in')} style={styles.staff}>
+      <Icon name="briefcase-outline" size={sizes.iconSm} color={colors.textSecondary} />
+      <AppText variant="secondary" style={styles.flex}>
+        {t('profile.team')}
+      </AppText>
+      <AppText variant="label" style={{ color: colors.primary }}>
+        {t('profile.staff')}
+      </AppText>
+    </Pressable>
+  );
+
   if (!signedIn) {
     return (
       <ScreenContainer scroll>
         <SignInPrompt title={t('profile.signInTitle')} message={t('profile.signInBody')} />
         {languageCard}
+        {staffEntry}
       </ScreenContainer>
     );
   }
@@ -71,7 +84,7 @@ export function GuestProfile() {
       </Pressable>
       {languageCard}
       <SecondaryButton title={t('common.signOut')} icon="log-out-outline" onPress={() => setConfirming(true)} />
-      <SecondaryButton title={t('profile.staff')} icon="briefcase-outline" onPress={() => router.push('/staff-sign-in')} />
+      {staffEntry}
       <ConfirmationDialog
         visible={confirming}
         title={t('profile.signOutTitle')}
@@ -105,5 +118,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   flex: { flex: 1 },
   field: { flexDirection: 'row', alignItems: 'center', paddingTop: spacing.xs },
+  staff: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: sizes.touchTarget, paddingVertical: spacing.xs, marginTop: spacing.md },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.controlHeight, paddingHorizontal: spacing.md, backgroundColor: colors.surface, borderRadius: 16 },
 });

@@ -41,11 +41,21 @@ async function startSignedInStaff(user: object = staff, initialUrl = '/staff') {
 }
 
 describe('navigation', () => {
-  it('first launch shows the welcome choice and leads to staff sign-in', async () => {
+  it('first launch opens straight into the guest home; staff sign-in is inside Profile', async () => {
     await renderRouter(APP, { initialUrl: '/' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Explore stays' })).toBeOnTheScreen());
-    await fireEvent.press(screen.getByRole('button', { name: 'Staff sign-in' }));
+    await waitFor(() => expect(screen).toHavePathname('/guest'));
+    expect(await screen.findByRole('search', { name: 'Where to?' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Profile' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Staff sign-in' }));
     await waitFor(() => expect(screen).toHavePathname('/staff-sign-in'));
+  });
+
+  it('a signed-in staff member still opens straight into the PMS', async () => {
+    mockStore.set('soul.mode', 'staff');
+    mockStore.set('soul.staff.token', 'st-1');
+    http.onGet('/staff/auth/me').reply(200, { user: staff });
+    await renderRouter(APP, { initialUrl: '/' });
+    await waitFor(() => expect(screen).toHavePathname('/staff'));
   });
 
   it('guests browse without signing in, and Bookings asks them to sign in', async () => {
