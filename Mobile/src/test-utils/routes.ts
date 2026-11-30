@@ -29,6 +29,12 @@ const ROUTES = {
   'staff/(tabs)/operations': require('../app/staff/(tabs)/operations').default,
   'staff/(tabs)/more': require('../app/staff/(tabs)/more').default,
   'staff/module/[key]': require('../app/staff/module/[key]').default,
+  'staff/inbox/[id]': require('../app/staff/inbox/[id]').default,
+  'staff/bookings/[id]': require('../app/staff/bookings/[id]').default,
+  'staff/crm/index': require('../app/staff/crm/index').default,
+  'staff/crm/[id]': require('../app/staff/crm/[id]').default,
+  'staff/inventory/index': require('../app/staff/inventory/index').default,
+  'staff/inventory/[id]': require('../app/staff/inventory/[id]').default,
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 export const APP = ROUTES;
