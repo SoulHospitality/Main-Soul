@@ -4,9 +4,10 @@ import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCatalog, useUnits } from '@/api/guest-queries';
 import { Chip, UnitCard } from '@/components/guest';
-import { AppText, EmptyState, ErrorState, LoadingIndicator, SearchInput, SecondaryButton } from '@/components/ui';
+import { Pulse } from '@/components/motion';
+import { AppText, EmptyState, ErrorState, SearchInput, SecondaryButton } from '@/components/ui';
 import { useT } from '@/i18n';
-import { colors, screenPadding, spacing } from '@/theme';
+import { colors, radii, screenPadding, spacing } from '@/theme';
 import { SaveButton } from './shared';
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -101,8 +102,9 @@ export function GuestExplore() {
         refreshControl={<RefreshControl refreshing={units.isRefetching && !units.isFetchingNextPage} onRefresh={() => void units.refetch()} tintColor={colors.primary} />}
         ListEmptyComponent={
           units.isLoading ? (
-            <View style={styles.state}>
-              <LoadingIndicator label={t('common.loading')} />
+            <View style={styles.state} accessibilityLabel={t('common.loading')} accessibilityRole="progressbar">
+              <Pulse style={styles.skeleton} />
+              <Pulse style={styles.skeleton} />
             </View>
           ) : units.error ? (
             <ErrorState title={t('explore.loadError')} message={(units.error as Error).message} onRetry={() => units.refetch()} />
@@ -126,4 +128,5 @@ const styles = StyleSheet.create({
   chips: { gap: spacing.xs, paddingRight: spacing.lg },
   state: { paddingVertical: spacing.xl, gap: spacing.sm },
   more: { marginVertical: spacing.lg },
+  skeleton: { height: 300, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
 });

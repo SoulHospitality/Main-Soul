@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { haptic } from '@/components/motion';
 import { AppText, Icon } from '@/components/ui';
 import { colors, radii, sizes, spacing } from '@/theme';
 
@@ -9,7 +10,10 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      onPress={onPress}
+      onPress={() => {
+        if (!selected) haptic.select();
+        onPress();
+      }}
       hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && !selected && styles.chipPressed]}
     >

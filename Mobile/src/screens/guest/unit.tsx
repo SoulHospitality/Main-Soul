@@ -1,5 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Extrapolation, interpolate, SlideInDown, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { enter, EASE_OUT } from '@/components/motion';
+import { env } from '@/config/env';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toApiError } from '@/api/errors';
 import { useUnit } from '@/api/guest-queries';
@@ -27,9 +30,30 @@ export function UnitDetails() {
   const insets = useSafeAreaInsets();
   const unit = useUnit(String(slug));
   const start = useBookingDraft((s) => s.start);
+  const { width } = useWindowDimensions();
+  const heroHeight = Math.round((width * 3) / 4);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.set(e.contentOffset.y);
+  });
+  // Photo: slower than the page while scrolling up (parallax), stretches when pulled down.
+  const heroStyle = useAnimatedStyle(() => {
+    const y = scrollY.get();
+    return {
+      transform: [
+        { translateY: y < 0 ? y / 2 : y * 0.35 },
+        { scale: y < 0 ? 1 + -y / heroHeight : 1 },
+      ],
+    };
+  });
+  // Title bar fades in once the photo has mostly scrolled away.
+  const barStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.get(), [heroHeight * 0.55, heroHeight * 0.8], [0, 1], Extrapolation.CLAMP),
+  }));
 
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/guest/explore'));
   const back = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/guest/explore'))} style={[styles.back, { top: insets.top + spacing.xs }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={[styles.back, { top: insets.top + spacing.xs }]}>
       <Icon name="chevron-back" />
     </Pressable>
   );
@@ -62,14 +86,15 @@ export function UnitDetails() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
-        <Gallery photos={photos} title={u.title} />
-        <View style={styles.body}>
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+        <Animated.View style={heroStyle}>
+          <Gallery photos={photos} title={u.title} />
+        </Animated.View>
+        <Animated.View entering={enter(1)} style={styles.body}>
           <View style={styles.titleRow}>
             <AppText variant="title" style={styles.flex}>
               {u.title}
             </AppText>
-            <SaveButton unit={u} floating={false} />
           </View>
           {place ? <Fact icon="location-outline" text={place} /> : null}
           <View style={styles.facts}>
@@ -131,10 +156,26 @@ export function UnitDetails() {
             </Section>
           ) : null}
           {u.beach_policy?.enabled ? <AppText variant="secondary">{t('unit.beachAccess')}</AppText> : null}
-        </View>
-      </ScrollView>
+        </Animated.View>
+      </Animated.ScrollView>
+      <Animated.View pointerEvents="none" style={[styles.topBar, { height: insets.top + sizes.headerHeight + spacing.xs, paddingTop: insets.top }, barStyle]}>
+        <AppText variant="bodyStrong" numberOfLines={1} style={styles.topTitle}>
+          {u.title}
+        </AppText>
+      </Animated.View>
       {back}
-      <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
+      <View style={[styles.topActions, { top: insets.top + spacing.xs }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('unit.share')}
+          onPress={() => Share.share({ message: `${t('unit.shareText', { title: u.title })}\n${env.apiUrl}/listings/${u.slug}` }).catch(() => {})}
+          style={styles.roundBtn}
+        >
+          <Icon name="share-outline" />
+        </Pressable>
+        <SaveButton unit={u} />
+      </View>
+      <Animated.View entering={SlideInDown.duration(320).easing(EASE_OUT)} style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
         <View style={styles.flex}>
           {u.from_price ? (
             <AppText variant="heading">
@@ -155,7 +196,7 @@ export function UnitDetails() {
         ) : (
           <PrimaryButton title={t('home.contact')} onPress={() => router.navigate('/guest/support')} />
         )}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -173,7 +214,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { padding: screenPadding, gap: spacing.lg },
+  body: { padding: screenPadding, gap: spacing.lg, backgroundColor: colors.page, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg, marginTop: -radii.lg },
+  topBar: { position: 'absolute', left: 0, right: 0, top: 0, justifyContent: 'center', backgroundColor: colors.surface, boxShadow: shadows.card, paddingHorizontal: 72 },
+  topTitle: { textAlign: 'center' },
+  topActions: { position: 'absolute', right: spacing.md, flexDirection: 'row', gap: spacing.xs },
+  roundBtn: { width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   flex: { flex: 1 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },

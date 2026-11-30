@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { PressScale } from '@/components/motion';
 import type { UnitSummary } from '@/api/endpoints/guest';
 import { AppText, Icon } from '@/components/ui';
 import { useFormat, useT } from '@/i18n';
@@ -26,11 +27,11 @@ export function UnitCard({
     unit.guests ? t('common.guests', { count: unit.guests }) : null,
   ].filter(Boolean);
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={[unit.title, place].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, compact && styles.compact, pressed && styles.pressed]}
+      style={[styles.card, compact && styles.compact]}
     >
       <View>
         {photo ? (
@@ -62,7 +63,7 @@ export function UnitCard({
           </AppText>
         ) : null}
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 

@@ -12,7 +12,7 @@ import { toApiError } from '@/api/errors';
 import { guestKeys, useQuote } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
-import { PriceBreakdown, Section } from '@/components/guest';
+import { BookingSteps, PriceBreakdown, Section, SuccessMark } from '@/components/guest';
 import { AppHeader, AppText, Card, EmptyState, Icon, PrimaryButton, SecondaryButton, TextInput } from '@/components/ui';
 import { env } from '@/config/env';
 import { useFormat, useT } from '@/i18n';
@@ -97,7 +97,14 @@ export function Checkout() {
       <View style={styles.root}>
         <AppHeader title={t('checkout.requestSent')} />
         <View style={styles.pad}>
-          <EmptyState icon="checkmark-circle-outline" title={t('checkout.requestSent')} message={t('checkout.requestBody')} />
+          <BookingSteps step={2} />
+          <SuccessMark />
+          <AppText variant="title" style={styles.center} accessibilityRole="header">
+            {t('checkout.requestSent')}
+          </AppText>
+          <AppText variant="secondary" style={styles.center}>
+            {t('checkout.requestBody')}
+          </AppText>
           <AppText variant="bodyStrong" style={styles.center} selectable>
             {t('checkout.reference', { ref: `#${result.booking.id}` })}
           </AppText>
@@ -158,6 +165,7 @@ export function Checkout() {
     <View style={styles.root}>
       <AppHeader title={t('checkout.title')} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <BookingSteps step={1} />
         <Card>
           <AppText variant="bodyStrong">{draft.title}</AppText>
           <AppText variant="secondary">

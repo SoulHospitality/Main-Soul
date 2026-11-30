@@ -16,6 +16,13 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async (k: string) => void mockStore.delete(k)),
 }));
 jest.mock('socket.io-client', () => ({ io: () => ({ on() { return this; }, off() { return this; }, connect() { return this; }, disconnect() { return this; }, removeAllListeners() { return this; } }) }));
+jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(async () => {}),
+  impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Error: 'error' },
+}));
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///id.jpg', fileName: 'id.jpg', mimeType: 'image/jpeg' }] })),
 }));
@@ -280,5 +287,47 @@ describe('payment return (status from the server only)', () => {
     http.onGet('/bookings/card-sessions/SOUL-2').reply(200, { status: 'failed', booking_id: null });
     await renderRouter(APP, { initialUrl: '/payment-result?order=SOUL-2&status=success' });
     expect(await screen.findByText("The payment didn't go through")).toBeOnTheScreen();
+  });
+});
+
+describe('guest experience', () => {
+  it('home greets a signed-in guest by name, explains booking in three steps, and the search opens Explore', async () => {
+    signedInGuest();
+    http.onGet('/units').reply(200, { items: [UNIT], total: 1 });
+    await renderRouter(APP, { initialUrl: '/guest' });
+    expect(await screen.findByText(/^Good (morning|afternoon|evening), Guest$/)).toBeOnTheScreen();
+    expect(screen.getByText('1. Pick your dates')).toBeOnTheScreen();
+    expect(screen.getByText('3. We confirm')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('search', { name: 'Where to?' }));
+    await waitFor(() => expect(screen).toHavePathname('/guest/explore'));
+  });
+
+  it('a stay can be shared with its website link', async () => {
+    const { Share } = jest.requireActual<typeof import('react-native')>('react-native');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never);
+    http.onGet('/units/gaia-1').reply(200, DETAIL);
+    await renderRouter(APP, { initialUrl: '/guest/unit/gaia-1' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('/listings/gaia-1') });
+    share.mockRestore();
+  });
+
+  it('saving a stay gives one light haptic', async () => {
+    const Haptics = jest.requireMock<{ impactAsync: jest.Mock; selectionAsync: jest.Mock }>('expo-haptics');
+    Haptics.impactAsync.mockClear();
+    signedInGuest();
+    http.onGet('/units/gaia-1').reply(200, DETAIL);
+    http.onPost('/wishlist').reply(200, { ok: true });
+    await renderRouter(APP, { initialUrl: '/guest/unit/gaia-1' });
+    await fireEvent.press(await screen.findByRole('button', { name: /^Save: / }));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('booking shows where the guest is: step 1 of 3', async () => {
+    http.onGet('/units/gaia-1').reply(200, DETAIL);
+    http.onGet('/units/gaia-1/availability').reply(200, { blocked: [], checkout_dates: [] });
+    useBookingDraft.getState().start('gaia-1', DETAIL.title);
+    await renderRouter(APP, { initialUrl: '/guest/book/gaia-1' });
+    expect(await screen.findByRole('progressbar', { name: '1 / 3: Dates' })).toBeOnTheScreen();
   });
 });

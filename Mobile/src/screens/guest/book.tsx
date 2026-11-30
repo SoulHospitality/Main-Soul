@@ -9,7 +9,8 @@ import { useAvailability, useQuote, useUnit } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
 import { addDays, nightsBetween, stayProblem, todayInCairo } from '@/booking/stay';
-import { DateRangeCalendar, PriceBreakdown, Section, Stepper } from '@/components/guest';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { BookingSteps, DateRangeCalendar, PriceBreakdown, Section, Stepper } from '@/components/guest';
 import { AppHeader, AppText, Card, ErrorState, LoadingIndicator, PrimaryButton, SecondaryButton, TextInput } from '@/components/ui';
 import { useFormat, useT } from '@/i18n';
 import { colors, screenPadding, shadows, spacing } from '@/theme';
@@ -56,6 +57,7 @@ export function BookStay() {
     <View style={styles.root}>
       <AppHeader title={draft.title || t('book.title')} onBack={() => (router.canGoBack() ? router.back() : router.replace(`/guest/unit/${slug}`))} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+        <BookingSteps step={0} />
         <Section title={t('book.dates')}>
           <View style={styles.datesRow}>
             <DateChip label={t('book.checkIn')} value={draft.checkin ? f.date(draft.checkin) : '—'} />
@@ -98,11 +100,13 @@ export function BookStay() {
                   {quote.data.reason || t('book.unavailable')}
                 </AppText>
               ) : quote.data ? (
+                <Animated.View key={String(draft.promo?.discounted_total ?? quote.data.total_egp)} entering={FadeIn.duration(220)}>
                 <PriceBreakdown
                   quote={quote.data}
                   discountedTotal={draft.promo?.discounted_total}
                   promoLine={draft.promo ? t('book.promoApplied', { code: draft.promo.code, amount: f.money(draft.promo.discount_amount_applied ?? quote.data.total_egp - draft.promo.discounted_total, quote.data.currency) }) : undefined}
                 />
+                </Animated.View>
               ) : null}
             </Card>
             {quote.data?.available ? (
