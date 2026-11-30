@@ -298,3 +298,21 @@ Recommend `/clear` before starting Week 2.
 - **Live connection:** after a server refusal it retries 5 times with backoff, then shows "Reconnect". Lists poll while offline.
 - **On the website only:** editing or cancelling bookings (cancellation involves refunds), editing unit details, website booking requests, inbox analytics and settings.
 - **Not yet tested on a phone:** keyboard over the chat composer, pull-to-refresh, background/foreground reconnection, tel: links.
+
+## 21. Week 4 done (2026-11-30): final state
+- **Security fix (`fe33e3b`):** `GET /api/pms/dashboard/stats` now follows the website Dashboard rule: the CEO, or a per-user grant; anyone else gets a 403. Finance figures are a separate check.
+- **Operations (native):**
+  - Check-ins: assign with a reason, collect the full balance, comment, hand over.
+  - Check-outs and cleaning; comment review.
+- **HR (native):** requests and review queue, leave balances, payslip, staff directory (no pay shown), attendance.
+- **Promo codes:** create, edit, turn on and off.
+- **Every other website page in these sections:** a list and full record with the website's main actions (see `src/pms/records.ts`).
+- **Website only:** owner statement, the full reservation form (edit, move, cancel with refund), passkey clock-in, chatbot test; also split or custom bills at check-in, deposit refunds, inspection uploads and payroll mark-paid.
+- **Permissions:**
+  - Every route and action uses the website's own permission functions.
+  - Any 403 reloads the profile, at most once every 10 seconds.
+- **Tests:**
+  - App: 238 unit, 21 integration (local server).
+  - Server: 196/197 (the known HR test).
+  - Checks: tsc, lint, doctor 20/20; Android and iOS release bundles compile.
+- **Not checked:** native builds (no SDK or Xcode on this machine) and on a phone.
