@@ -9,9 +9,10 @@ import { useSession } from '@/auth/session-store';
 import { todayInCairo } from '@/booking/stay';
 import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton, StatusBadge } from '@/components/ui';
-import { canRunCheckins } from '@/pms/access';
+import { canOpenPage, canRunCheckins } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
 import { day, Field, fullDay, label, ListRow, LoadError, money, PageGate, PAYMENT_TONE, RESERVATION_TONE, SkeletonRows, StackScreen } from './shared';
+import { SectionLinks } from './records';
 
 type Filter = 'upcoming' | 'arriving' | 'leaving' | 'in_house' | 'pending' | 'cancelled' | 'all';
 const FILTERS: { key: Filter; text: string }[] = [
@@ -53,10 +54,24 @@ export function filterReservations(rows: Reservation[], filter: Filter, search: 
 export function StaffBookings() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
-      <PageGate pages={['reservations']} what="Bookings">
-        <BookingList />
+      <PageGate pages={['reservations', 'website_bookings', 'schedule']} what="Bookings">
+        <BookingsHome />
       </PageGate>
     </SafeAreaView>
+  );
+}
+
+/** Reservations when the person has them; otherwise the other Bookings pages they may open. */
+function BookingsHome() {
+  const reservations = useSession((s) => canOpenPage(s.staffUser, 'reservations'));
+  if (reservations) return <BookingList />;
+  return (
+    <View style={styles.pad}>
+      <AppText variant="title" accessibilityRole="header">
+        Bookings
+      </AppText>
+      <SectionLinks module="bookings" embedded />
+    </View>
   );
 }
 
@@ -90,6 +105,7 @@ function BookingList() {
           {list.data ? <AppText variant="secondary">{items.length === 1 ? '1 booking' : `${items.length} bookings`}</AppText> : null}
         </View>
       }
+      ListFooterComponent={<SectionLinks module="bookings" exclude="/staff/bookings" embedded />}
       ListEmptyComponent={
         list.isLoading ? (
           <SkeletonRows />
@@ -244,6 +260,7 @@ function BookingDetail({ id }: { id: number }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
+  pad: { flex: 1, padding: screenPadding },
   list: { paddingHorizontal: screenPadding, paddingBottom: spacing.xxxl },
   header: { gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.md },
   chips: { gap: spacing.xs, paddingRight: spacing.lg },

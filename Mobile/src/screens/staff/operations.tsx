@@ -12,8 +12,10 @@ import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, 
 import { canOpenPage, canOps } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
 import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen } from './shared';
+import { SectionLinks } from './records';
 
-type OpsSection = 'checkins' | 'checkouts' | 'cleans' | 'comments';
+type OpsSection = 'checkins' | 'checkouts' | 'cleans' | 'comments' | 'more';
+const OPS_PAGES = ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'];
 const SECTIONS: { key: OpsSection; text: string; page: string }[] = [
   { key: 'checkins', text: 'Check-ins', page: 'ops_checkins' },
   { key: 'checkouts', text: 'Check-outs', page: 'ops_checkins' },
@@ -49,7 +51,7 @@ export function cleanStage(t: CleanTask): { tone: Tone; label: string } {
 export function StaffOperations() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
-      <PageGate pages={SECTIONS.map((s) => s.page)} what="Operations">
+      <PageGate pages={OPS_PAGES} what="Operations">
         <OperationsHub />
       </PageGate>
     </SafeAreaView>
@@ -58,7 +60,7 @@ export function StaffOperations() {
 
 function OperationsHub() {
   const user = useSession((s) => s.staffUser);
-  const sections = SECTIONS.filter((s) => canOpenPage(user, s.page));
+  const sections = [...SECTIONS.filter((s) => canOpenPage(user, s.page)), { key: 'more' as const, text: 'More pages', page: '' }];
   const [section, setSection] = useState<OpsSection>(sections[0]!.key);
   const [range, setRange] = useState<OpsRange>('today');
   return (
@@ -72,7 +74,7 @@ function OperationsHub() {
             <Chip key={s.key} label={s.text} selected={section === s.key} onPress={() => setSection(s.key)} />
           ))}
         </ScrollView>
-        {section !== 'comments' ? (
+        {section !== 'comments' && section !== 'more' ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {RANGES.map((r) => (
               <Chip key={r.key} label={r.text} selected={range === r.key} onPress={() => setRange(r.key)} />
@@ -84,6 +86,11 @@ function OperationsHub() {
       {section === 'checkouts' ? <CheckoutList range={range} /> : null}
       {section === 'cleans' ? <CleanList range={range} /> : null}
       {section === 'comments' ? <CommentList /> : null}
+      {section === 'more' ? (
+        <ScrollView contentContainerStyle={styles.list}>
+          <SectionLinks module="operations" exclude="/staff/operations" embedded />
+        </ScrollView>
+      ) : null}
     </View>
   );
 }

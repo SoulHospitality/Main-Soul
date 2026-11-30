@@ -76,10 +76,11 @@ describe('mobile PMS modules from the shared web permissions', () => {
     expect(canSeeDashboardStats(user('owner'))).toBe(false);
   });
 
-  it('module menus list only pages the app has screens for', () => {
-    expect(modulePages(user('admin'), 'crm')).toEqual(['leads']);
-    expect(modulePages(user('admin'), 'inventory')).toEqual(['units']);
-    expect(modulePages(user('admin'), 'bookings')).toEqual(['reservations']);
+  it('modules follow the website sidebar sections (HR without HR rules / job offers)', () => {
+    expect(modulePages(user('admin'), 'crm')).toEqual(['leads', 'inbox_analytics', 'inbox_settings']);
+    expect(modulePages(user('admin'), 'inventory')).toEqual(['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports']);
+    expect(modulePages(user('admin'), 'bookings')).toEqual(['reservations', 'website_bookings', 'schedule']);
+    expect(modulePages(user('owners_relations'), 'inventory')).toEqual(['units', 'owner_statement', 'owner_blocks', 'owner_comments', 'damage_reports']);
     expect(keys(user('reservations_manager'))).toContain('crm');
     expect(keys(user('reservations'))).not.toContain('crm');
   });

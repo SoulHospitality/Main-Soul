@@ -27,16 +27,26 @@ export interface MobileModule {
 
 /**
  * The approved mobile scope (Week 1 brief): HR excludes HR rules and job offers; finance is not in the app.
- * CRM, Inventory and Bookings list only the pages the app has screens for (leads, units, reservations), so a menu
- * entry never leads to an empty "no access" page; add a page here when its screen is built.
+ * Each module lists the website pages of its sidebar section; every one has a screen (native, record list,
+ * or a website link for desktop-only tools).
  */
 export const MOBILE_MODULES: readonly MobileModule[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid-outline', pages: ['dashboard'], always: true },
   { key: 'inbox', label: 'Inbox', icon: 'chatbubbles-outline', pages: ['inbox'] },
-  { key: 'crm', label: 'CRM', icon: 'people-outline', pages: ['leads'] },
-  { key: 'inventory', label: 'Inventory', icon: 'business-outline', pages: ['units'] },
-  { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations'] },
-  { key: 'operations', label: 'Operations', icon: 'construct-outline', pages: ['ops_checkins', 'hk_today', 'ops_comments'] },
+  { key: 'crm', label: 'Inbox & CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics', 'inbox_settings'] },
+  {
+    key: 'inventory',
+    label: 'Inventory',
+    icon: 'business-outline',
+    pages: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports'],
+  },
+  { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations', 'website_bookings', 'schedule'] },
+  {
+    key: 'operations',
+    label: 'Operations',
+    icon: 'construct-outline',
+    pages: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'],
+  },
   { key: 'promo_codes', label: 'Promo codes', icon: 'pricetag-outline', pages: ['promo_codes'] },
   {
     key: 'hr',

@@ -36,8 +36,10 @@ const MODULE_ROUTES: Partial<Record<ModuleKey, Href>> = {
   inbox: '/staff/inbox',
   bookings: '/staff/bookings',
   operations: '/staff/operations',
-  crm: '/staff/crm',
-  inventory: '/staff/inventory',
+  promo_codes: '/staff/promo',
+  hr: '/staff/hr',
+  crm: '/staff/section/crm',
+  inventory: '/staff/section/inventory',
 };
 
 /**

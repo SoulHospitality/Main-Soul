@@ -1,4 +1,3 @@
-import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,25 +8,15 @@ import { useSession } from '@/auth/session-store';
 import { addDays, todayInCairo } from '@/booking/stay';
 import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
-import { env } from '@/config/env';
 import { canOpenPage, canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
 import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen } from './shared';
+import { SectionLinks } from './records';
 
 const HR_PAGES = ['clock_in', 'requests', 'payslip', 'users', 'attendance', 'holiday_access', 'deductions', 'payroll'];
 const STATUS_TONE: Record<string, Tone> = { approved: 'success', rejected: 'danger', pending: 'warning', cancelled: 'neutral' };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-/** Pages that stay on the website PMS (desktop tables and payroll tools), opened in the browser. */
-const ON_WEBSITE: { page: string; text: string; path: string; icon: IconName }[] = [
-  { page: 'clock_in', text: 'Clock in / out', path: 'clock', icon: 'finger-print-outline' },
-  { page: 'holiday_access', text: 'Holiday access', path: 'holiday-access', icon: 'airplane-outline' },
-  { page: 'deductions', text: 'Deductions & bonuses', path: 'deductions', icon: 'remove-circle-outline' },
-  { page: 'payroll', text: 'Payroll', path: 'payroll', icon: 'cash-outline' },
-];
-
-const openWebsite = (path: string) => WebBrowser.openBrowserAsync(`${env.apiUrl}/admin/${path}`).catch(() => {});
 
 export function requestSummary(r: StaffRequest): string {
   if (r.request_kind === 'loan') return `Loan ${money(r.amount)}`;
@@ -69,16 +58,7 @@ function HrHub() {
             <HubRow key={r.text} first={i === 0} icon={r.icon} text={r.text} onPress={() => router.push(r.href)} />
           ))}
       </View>
-      {ON_WEBSITE.some((w) => can(w.page)) ? (
-        <Section title="On the website">
-          <View style={styles.group}>
-            {ON_WEBSITE.filter((w) => can(w.page)).map((w, i) => (
-              <HubRow key={w.page} first={i === 0} icon={w.icon} text={w.text} external onPress={() => void openWebsite(w.path)} />
-            ))}
-          </View>
-          <AppText variant="caption">Clock-in uses your passkey and location in the browser; payroll tools stay on the website.</AppText>
-        </Section>
-      ) : null}
+      <SectionLinks module="hr" embedded />
     </ScrollView>
   );
 }

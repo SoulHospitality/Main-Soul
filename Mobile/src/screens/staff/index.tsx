@@ -13,8 +13,8 @@ const MODULE_SCREENS: Record<ModuleKey, Href> = {
   inbox: '/staff/inbox',
   bookings: '/staff/bookings',
   operations: '/staff/operations',
-  crm: '/staff/crm',
-  inventory: '/staff/inventory',
+  crm: '/staff/section/crm',
+  inventory: '/staff/section/inventory',
   promo_codes: '/staff/promo',
   hr: '/staff/hr',
 };
@@ -114,4 +114,5 @@ export { StaffInventory, StaffUnit } from './inventory';
 export { StaffEmployee, StaffHr, StaffHrSection } from './hr';
 export { StaffOperations, StaffOpsItem } from './operations';
 export { StaffPromoCode, StaffPromoCodes } from './promo';
+export { StaffRecord, StaffRecords, StaffSchedule, StaffSection } from './records';
 export { useStaffProfileRefresh } from './shared';

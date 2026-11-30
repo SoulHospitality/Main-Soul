@@ -64,7 +64,9 @@ describe('server-side authorisation of the staff PMS', () => {
 
   it('dashboard: an owner token is refused by a direct request', async () => {
     const { data } = await api.post('/staff/auth/login', { identity: 'mobile.owner', password: PASS });
-    await expect(api.get('/pms/dashboard/stats', { headers: { Authorization: `Bearer ${data.token}` } })).rejects.toMatchObject({ kind: 'forbidden' });
+    // Plain fetch: the app's API client would replace the header with its own (signed-out) session.
+    const res = await fetch(`${env.apiUrl}/api/pms/dashboard/stats`, { headers: { Authorization: `Bearer ${data.token}` } });
+    expect(res.status).toBe(403);
   });
 
   it('marketing may read units but the server refuses publishing', async () => {

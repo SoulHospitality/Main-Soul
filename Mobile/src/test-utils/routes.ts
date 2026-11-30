@@ -41,6 +41,10 @@ const ROUTES = {
   'staff/hr/employee/[id]': require('../app/staff/hr/employee/[id]').default,
   'staff/promo/index': require('../app/staff/promo/index').default,
   'staff/promo/[id]': require('../app/staff/promo/[id]').default,
+  'staff/section/[module]': require('../app/staff/section/[module]').default,
+  'staff/records/[key]/index': require('../app/staff/records/[key]/index').default,
+  'staff/records/[key]/[id]': require('../app/staff/records/[key]/[id]').default,
+  'staff/schedule': require('../app/staff/schedule').default,
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 export const APP = ROUTES;

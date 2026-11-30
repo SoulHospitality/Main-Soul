@@ -119,6 +119,7 @@ function InboxList() {
             Inbox
           </AppText>
           <LiveStatus />
+          <SecondaryButton title="Urgent calls" icon="call-outline" onPress={() => router.push('/staff/records/urgent-calls')} />
           <SearchInput value={search} onChangeText={setSearch} placeholder="Search name or phone" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {QUEUES.map((x) => (
