@@ -6,6 +6,8 @@ const {
   UNIT_ORDER_KEY,
   SITE_CONTENT_KEY,
   HERO_MAX_SLIDES,
+  APP_MAX_SLIDES,
+  APP_SECTIONS,
   setSetting,
   getUnitOrder,
   getSiteContent,
@@ -69,6 +71,20 @@ function sanitizePortfolio(raw) {
   return out;
 }
 
+/** One slideshow slide (website hero or app hero): a photo, how long it shows, and its bilingual text. */
+function sanitizeSlide(s) {
+  return {
+    src: cleanUrl(s?.src),
+    seconds: Math.min(60, Math.max(2, Math.round(Number(s?.seconds) || 7))),
+    title_light_en: cleanText(s?.title_light_en, 80),
+    title_light_ar: cleanText(s?.title_light_ar, 80),
+    title_em_en: cleanText(s?.title_em_en, 80),
+    title_em_ar: cleanText(s?.title_em_ar, 80),
+    subtitle_en: cleanText(s?.subtitle_en ?? s?.caption_en, 400),
+    subtitle_ar: cleanText(s?.subtitle_ar ?? s?.caption_ar, 400),
+  };
+}
+
 function sanitizeContent(body) {
   const merged = mergeContent(body);
   return {
@@ -76,16 +92,7 @@ function sanitizeContent(body) {
       mode: merged.hero.mode,
       video_url: cleanUrl(merged.hero.video_url),
       slides: merged.hero.slides
-        .map((s) => ({
-          src: cleanUrl(s?.src),
-          seconds: Math.min(60, Math.max(2, Math.round(Number(s?.seconds) || 7))),
-          title_light_en: cleanText(s?.title_light_en, 80),
-          title_light_ar: cleanText(s?.title_light_ar, 80),
-          title_em_en: cleanText(s?.title_em_en, 80),
-          title_em_ar: cleanText(s?.title_em_ar, 80),
-          subtitle_en: cleanText(s?.subtitle_en ?? s?.caption_en, 400),
-          subtitle_ar: cleanText(s?.subtitle_ar ?? s?.caption_ar, 400),
-        }))
+        .map(sanitizeSlide)
         .filter((s) => s.src)
         .slice(0, HERO_MAX_SLIDES),
       title_light_en: cleanText(merged.hero.title_light_en, 80),
@@ -113,6 +120,13 @@ function sanitizeContent(body) {
       title_ar: cleanText(merged.host.title_ar, 120),
     },
     portfolio: sanitizePortfolio(merged.portfolio),
+    app: {
+      hero: {
+        source: merged.app.hero.source,
+        slides: merged.app.hero.slides.map(sanitizeSlide).filter((s) => s.src).slice(0, APP_MAX_SLIDES),
+      },
+      sections: Object.fromEntries(APP_SECTIONS.map((k) => [k, merged.app.sections[k] !== false])),
+    },
   };
 }
 
@@ -214,3 +228,4 @@ router.post('/site-settings/unit-order/reset-random', requireRoles(...WEBSITE_RO
 });
 
 module.exports = router;
+module.exports.sanitizeContent = sanitizeContent;

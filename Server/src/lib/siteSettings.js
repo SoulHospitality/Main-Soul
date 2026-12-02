@@ -12,6 +12,15 @@ const HOME_SECTIONS = ['compounds', 'marquee', 'featured', 'trust', 'interlude',
 
 const HERO_MAX_SLIDES = 4;
 
+/** The mobile app's home screen, controlled from the same PMS page as the website. */
+const APP_MAX_SLIDES = 6;
+const APP_SECTIONS = ['destinations', 'featured', 'how', 'offers', 'help'];
+const DEFAULT_APP_CONTENT = {
+  // 'website' = show the website's slideshow photos; 'custom' = the app's own slides below.
+  hero: { source: 'website', slides: [] },
+  sections: Object.fromEntries(APP_SECTIONS.map((s) => [s, true])),
+};
+
 const DEFAULT_SITE_CONTENT = {
   hero: {
     mode: 'video',
@@ -30,6 +39,7 @@ const DEFAULT_SITE_CONTENT = {
   host: { image: '', title_en: '', title_ar: '' },
   // Brand portfolio page (/portfolio). Empty text or lists keep the built-in copy.
   portfolio: {},
+  app: DEFAULT_APP_CONTENT,
 };
 
 let tableChecked = false;
@@ -117,6 +127,18 @@ function mergeContent(raw) {
     interlude: { ...DEFAULT_SITE_CONTENT.interlude, ...(src.interlude || {}) },
     host: { ...DEFAULT_SITE_CONTENT.host, ...(src.host || {}) },
     portfolio: src.portfolio && typeof src.portfolio === 'object' && !Array.isArray(src.portfolio) ? src.portfolio : {},
+    app: mergeAppContent(src.app),
+  };
+}
+
+function mergeAppContent(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    hero: {
+      source: src.hero?.source === 'custom' ? 'custom' : 'website',
+      slides: Array.isArray(src.hero?.slides) ? src.hero.slides.slice(0, APP_MAX_SLIDES) : [],
+    },
+    sections: Object.fromEntries(APP_SECTIONS.map((k) => [k, src.sections?.[k] !== false])),
   };
 }
 
@@ -129,6 +151,9 @@ module.exports = {
   SITE_CONTENT_KEY,
   HOME_SECTIONS,
   HERO_MAX_SLIDES,
+  APP_MAX_SLIDES,
+  APP_SECTIONS,
+  mergeAppContent,
   getSetting,
   setSetting,
   getUnitOrder,
