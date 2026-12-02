@@ -40,7 +40,7 @@ export const NAV_SECTIONS = [
       { path: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, page: 'dashboard' },
       { path: '/admin/kpi', label: 'KPI', icon: Target, page: 'kpi' },
       { path: '/admin/audit', label: 'Audit Log', icon: ClipboardList, page: 'audit_log' },
-      { path: '/admin/website', label: 'Website', icon: Globe, page: 'website' },
+      { path: '/admin/website', label: 'Website & app', icon: Globe, page: 'website' },
     ],
   },
   {

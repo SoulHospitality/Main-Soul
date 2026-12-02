@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Film, ImagePlus, Images, Plus, RotateCcw, Save, Shuffle, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Film, Globe, ImagePlus, Images, Plus, Smartphone, RotateCcw, Save, Shuffle, Trash2, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
@@ -12,6 +12,7 @@ import { PROJECT_CATALOG_KEY } from '../../hooks/useProjectCatalog';
 
 const TABS = [
   { id: 'home', label: 'Homepage' },
+  { id: 'app', label: 'Mobile app' },
   { id: 'partners', label: 'Partners' },
   { id: 'order', label: 'Property order' },
   { id: 'popup', label: 'Entry popup' },
@@ -36,6 +37,7 @@ const EMPTY_CONTENT = {
   interlude: { image: '', lead_en: '', lead_ar: '', em_en: '', em_ar: '' },
   host: { image: '', title_en: '', title_ar: '' },
   portfolio: {},
+  app: { hero: { source: 'website', slides: [] }, sections: { destinations: true, featured: true, how: true, offers: true, help: true } },
 };
 
 function move(list, index, dir) {
@@ -233,6 +235,65 @@ function SaveBar({ onSave, saving }) {
   );
 }
 
+/** Slides of a slideshow (website hero or app home): photo, seconds on screen, bilingual headline and subtitle. */
+function SlidesEditor({ slides, setSlides, max }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="font-medium text-gray-800">
+          Slides <span className="text-sm font-normal text-gray-500">({slides.length}/{max})</span>
+        </p>
+        <button
+          type="button"
+          className="btn-secondary text-sm"
+          onClick={() => setSlides([...slides, { ...EMPTY_SLIDE }])}
+          disabled={slides.length >= max}
+        >
+          <Plus className="h-4 w-4" /> Add slide
+        </button>
+      </div>
+      {slides.length === 0 ? <p className="text-sm text-gray-500">Add at least one photo — until then the default coast photos are shown.</p> : null}
+      {slides.map((slide, i) => {
+        const setSlide = (key, value) => setSlides(slides.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
+        return (
+          <div key={i} className="rounded-xl border p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-gray-500">Slide {i + 1}</span>
+              <div className="flex gap-1">
+                <button type="button" className="p-1 text-gray-500 hover:text-gray-900" onClick={() => setSlides(move(slides, i, -1))} aria-label="Move up">
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <button type="button" className="p-1 text-gray-500 hover:text-gray-900" onClick={() => setSlides(move(slides, i, 1))} aria-label="Move down">
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+                <button type="button" className="p-1 text-rose-500 hover:text-rose-700" onClick={() => setSlides(slides.filter((_, j) => j !== i))} aria-label="Remove">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <ImageField label="Photo" value={slide.src} onChange={(v) => setSlide('src', v)} />
+            <label className="flex items-center gap-2 text-sm">
+              <span className="font-medium text-gray-700">Show for</span>
+              <input
+                type="number"
+                min={2}
+                max={60}
+                className="input-field w-20"
+                value={slide.seconds ?? 7}
+                onChange={(e) => setSlide('seconds', e.target.value === '' ? '' : Number(e.target.value))}
+              />
+              <span className="text-gray-500">seconds</span>
+            </label>
+            <BilingualField label="Headline (light)" obj={slide} base="title_light" onChange={setSlide} />
+            <BilingualField label="Headline (italic)" obj={slide} base="title_em" onChange={setSlide} />
+            <BilingualField label="Subtitle" obj={slide} base="subtitle" onChange={setSlide} textarea />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function HomepageTab({ editor }) {
   const { draft, setDraft, save } = editor;
   const setHero = (key, value) => setDraft((d) => ({ ...d, hero: { ...d.hero, [key]: value } }));
@@ -278,59 +339,7 @@ function HomepageTab({ editor }) {
             <BilingualField label="Subtitle" obj={draft.hero} base="subtitle" onChange={setHero} textarea />
           </>
         ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="font-medium text-gray-800">
-                Slides <span className="text-sm font-normal text-gray-500">({slides.length}/{HERO_MAX_SLIDES})</span>
-              </p>
-              <button
-                type="button"
-                className="btn-secondary text-sm"
-                onClick={() => setSlides([...slides, { ...EMPTY_SLIDE }])}
-                disabled={slides.length >= HERO_MAX_SLIDES}
-              >
-                <Plus className="h-4 w-4" /> Add slide
-              </button>
-            </div>
-            {slides.length === 0 ? <p className="text-sm text-gray-500">Add at least one photo — until then the default coast photos are shown.</p> : null}
-            {slides.map((slide, i) => {
-              const setSlide = (key, value) => setSlides(slides.map((s, j) => (j === i ? { ...s, [key]: value } : s)));
-              return (
-                <div key={i} className="rounded-xl border p-3 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-500">Slide {i + 1}</span>
-                    <div className="flex gap-1">
-                      <button type="button" className="p-1 text-gray-500 hover:text-gray-900" onClick={() => setSlides(move(slides, i, -1))} aria-label="Move up">
-                        <ArrowUp className="h-4 w-4" />
-                      </button>
-                      <button type="button" className="p-1 text-gray-500 hover:text-gray-900" onClick={() => setSlides(move(slides, i, 1))} aria-label="Move down">
-                        <ArrowDown className="h-4 w-4" />
-                      </button>
-                      <button type="button" className="p-1 text-rose-500 hover:text-rose-700" onClick={() => setSlides(slides.filter((_, j) => j !== i))} aria-label="Remove">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <ImageField label="Photo" value={slide.src} onChange={(v) => setSlide('src', v)} />
-                  <label className="flex items-center gap-2 text-sm">
-                    <span className="font-medium text-gray-700">Show for</span>
-                    <input
-                      type="number"
-                      min={2}
-                      max={60}
-                      className="input-field w-20"
-                      value={slide.seconds ?? 7}
-                      onChange={(e) => setSlide('seconds', e.target.value === '' ? '' : Number(e.target.value))}
-                    />
-                    <span className="text-gray-500">seconds</span>
-                  </label>
-                  <BilingualField label="Headline (light)" obj={slide} base="title_light" onChange={setSlide} />
-                  <BilingualField label="Headline (italic)" obj={slide} base="title_em" onChange={setSlide} />
-                  <BilingualField label="Subtitle" obj={slide} base="subtitle" onChange={setSlide} textarea />
-                </div>
-              );
-            })}
-          </div>
+          <SlidesEditor slides={slides} setSlides={setSlides} max={HERO_MAX_SLIDES} />
         )}
       </div>
 
@@ -366,6 +375,78 @@ function HomepageTab({ editor }) {
         <BilingualField label="Title" obj={draft.host} base="title" onChange={setPart('host')} />
       </div>
 
+      <SaveBar onSave={() => save.mutate(draft)} saving={save.isPending} />
+    </div>
+  );
+}
+
+const APP_MAX_SLIDES = 6;
+const APP_SECTION_LABELS = {
+  destinations: 'Destinations row',
+  featured: 'Featured stays',
+  how: 'How booking works',
+  offers: 'Current offers',
+  help: 'Questions? Contact us card',
+};
+
+/** The mobile app's home screen: its animated slideshow and which sections show. Same publish button as the website. */
+function AppTab({ editor }) {
+  const { draft, setDraft, save } = editor;
+  const app = draft.app || EMPTY_CONTENT.app;
+  const setApp = (next) => setDraft((d) => ({ ...d, app: { ...app, ...next } }));
+  const setHero = (key, value) => setApp({ hero: { ...app.hero, [key]: value } });
+  const source = app.hero?.source === 'custom' ? 'custom' : 'website';
+  const websiteSlides = (draft.hero?.slides || []).filter((x) => x.src).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="card space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">App slideshow</h2>
+          <p className="text-sm text-gray-500">
+            The animated photos at the top of the app's home screen. Each photo slowly zooms and fades into the next; guests can
+            also swipe. Text is shown in the guest's language (English or Arabic).
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            { id: 'website', label: 'Same as the website', hint: websiteSlides ? `Uses the website's ${websiteSlides} slideshow photo${websiteSlides === 1 ? '' : 's'}` : 'The website has no slideshow photos yet: the app shows the coast photo', Icon: Globe },
+            { id: 'custom', label: 'Its own slides', hint: `Up to ${APP_MAX_SLIDES} photos just for the app`, Icon: Smartphone },
+          ].map(({ id, label, hint, Icon }) => (
+            <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-sm ${source === id ? 'border-gray-900 bg-gray-50' : ''}`}>
+              <input type="radio" name="app-hero-source" className="mt-1" checked={source === id} onChange={() => setHero('source', id)} />
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
+              <span>
+                <span className="block font-medium text-gray-800">{label}</span>
+                <span className="block text-xs text-gray-500">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {source === 'custom' ? (
+          <SlidesEditor slides={app.hero?.slides || []} setSlides={(slides) => setHero('slides', slides)} max={APP_MAX_SLIDES} />
+        ) : null}
+        <p className="text-xs text-gray-500">Tall photos work best (the app shows them full width, about 3 : 4). Changes reach the app within a few minutes.</p>
+      </div>
+
+      <div className="card space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">App home sections</h2>
+          <p className="text-sm text-gray-500">Turn sections of the app's home screen on or off.</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {Object.entries(APP_SECTION_LABELS).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={app.sections?.[key] !== false}
+                onChange={(e) => setApp({ sections: { ...app.sections, [key]: e.target.checked } })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </div>
       <SaveBar onSave={() => save.mutate(draft)} saving={save.isPending} />
     </div>
   );
@@ -545,8 +626,8 @@ export default function WebsiteControl() {
   return (
     <div className="space-y-6">
       <div className="page-header mb-0">
-        <h1 className="page-title">Website</h1>
-        <p className="page-subtitle">Control what guests see on the website and the portfolio page — photos, text, sections, partners and property order.</p>
+        <h1 className="page-title">Website & app</h1>
+        <p className="page-subtitle">Control what guests see on the website, the mobile app and the portfolio page: slideshows, photos, text, sections, partners and property order.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -566,6 +647,8 @@ export default function WebsiteControl() {
         <WebsitePopupSection />
       ) : editor.isLoading ? (
         <LoadingSpinner />
+      ) : tab === 'app' ? (
+        <AppTab editor={editor} />
       ) : tab === 'partners' ? (
         <PartnersTab editor={editor} />
       ) : tab === 'portfolio' ? (
