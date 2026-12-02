@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
@@ -24,8 +25,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, []);
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

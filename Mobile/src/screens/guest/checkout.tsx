@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guestMe } from '@/api/endpoints/auth';
 import { createBooking, type BookingResult, type PaymentMethod } from '@/api/endpoints/guest';
 import { toApiError } from '@/api/errors';
-import { guestKeys, useQuote } from '@/api/guest-queries';
+import { guestKeys, useQuote, useUnit } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
-import { BookingSteps, PriceBreakdown, Section, SuccessMark } from '@/components/guest';
+import { BookingSteps, PriceBreakdown, Section, SuccessMark, TripSummary } from '@/components/guest';
 import { AppHeader, AppText, Card, EmptyState, Icon, PrimaryButton, SecondaryButton, TextInput } from '@/components/ui';
 import { env } from '@/config/env';
 import { useFormat, useT } from '@/i18n';
@@ -34,6 +34,7 @@ export function Checkout() {
   const signedIn = useSession((s) => s.status === 'guest');
   const draft = useBookingDraft();
   const ready = !!(draft.slug && draft.checkin && draft.checkout);
+  const unit = useUnit(draft.slug ?? '');
   const quote = useQuote(draft.slug ?? '', ready ? { checkin: draft.checkin!, checkout: draft.checkout!, adults: draft.adults, teens: draft.teens } : null);
   const me = useQuery({ queryKey: ['guest', 'me'], queryFn: guestMe, enabled: signedIn });
 
@@ -166,13 +167,17 @@ export function Checkout() {
       <AppHeader title={t('checkout.title')} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         <BookingSteps step={1} />
-        <Card>
-          <AppText variant="bodyStrong">{draft.title}</AppText>
-          <AppText variant="secondary">
-            {f.date(draft.checkin)} → {f.date(draft.checkout)} · {t('common.guests', { count: draft.adults + draft.teens })}
-          </AppText>
-          {quote.data?.available ? <PriceBreakdown quote={quote.data} discountedTotal={draft.promo?.discounted_total} promoLine={draft.promo ? draft.promo.code : undefined} /> : null}
-        </Card>
+        <TripSummary
+          photo={unit.data?.cover_url ?? unit.data?.photo_urls?.[0]}
+          title={draft.title || unit.data?.title || ''}
+          place={unit.data ? unit.data.project || unit.data.compound || unit.data.area : null}
+          dates={`${f.date(draft.checkin)} → ${f.date(draft.checkout)} · ${t('common.guests', { count: draft.adults + draft.teens })}`}
+        />
+        {quote.data?.available ? (
+          <Card>
+            <PriceBreakdown quote={quote.data} discountedTotal={draft.promo?.discounted_total} promoLine={draft.promo ? draft.promo.code : undefined} />
+          </Card>
+        ) : null}
 
         <Section title={t('checkout.details')}>
           <TextInput label={t('checkout.fullName')} value={values.name} onChangeText={edit('name')} autoComplete="name" error={tried ? errors.name : undefined} />

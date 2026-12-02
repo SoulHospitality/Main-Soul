@@ -7,7 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toApiError } from '@/api/errors';
 import { useUnit } from '@/api/guest-queries';
 import { useBookingDraft } from '@/booking/draft';
-import { Gallery, Section } from '@/components/guest';
+import { AmenityGrid, Gallery, Highlights, ManagedBy, Section } from '@/components/guest';
 import { AppText, EmptyState, ErrorState, Icon, LoadingIndicator, PrimaryButton } from '@/components/ui';
 import { useFormat, useT } from '@/i18n';
 import { colors, radii, screenPadding, shadows, sizes, spacing } from '@/theme';
@@ -83,6 +83,8 @@ export function UnitDetails() {
   const rules = f.language === 'ar' ? u.project_info?.rules_ar || u.project_info?.rules : u.project_info?.rules;
   const place = [u.project || u.compound, u.area !== (u.project || u.compound) ? u.area : null].filter(Boolean).join(', ');
   const bookable = !u.disable_automatic_reservations;
+  const ratingNumber = Number(u.average_rating);
+  const rating = u.average_rating != null && ratingNumber > 0 ? ratingNumber.toFixed(1) : null;
 
   return (
     <View style={styles.root}>
@@ -91,20 +93,33 @@ export function UnitDetails() {
           <Gallery photos={photos} title={u.title} />
         </Animated.View>
         <Animated.View entering={enter(1)} style={styles.body}>
-          <View style={styles.titleRow}>
-            <AppText variant="title" style={styles.flex}>
-              {u.title}
-            </AppText>
+          <View style={styles.titleBlock}>
+            {place ? (
+              <AppText variant="overline" numberOfLines={1}>
+                {place}
+              </AppText>
+            ) : null}
+            <AppText variant="title">{u.title}</AppText>
+            <View style={styles.facts}>
+              {rating ? (
+                <View style={styles.fact}>
+                  <Icon name="star" size={sizes.iconSm - 2} color={colors.accent} />
+                  <AppText variant="label">{rating}</AppText>
+                  {u.review_count ? <AppText variant="secondary">{`· ${t('unit.reviews', { count: u.review_count })}`}</AppText> : null}
+                </View>
+              ) : null}
+              {u.view ? <Fact icon="eye-outline" text={t('unit.view', { view: u.view })} /> : null}
+              {u.min_nights && u.min_nights > 1 ? <Fact icon="moon-outline" text={t('unit.minNights', { count: u.min_nights })} /> : null}
+            </View>
           </View>
-          {place ? <Fact icon="location-outline" text={place} /> : null}
-          <View style={styles.facts}>
-            {u.guests ? <Fact icon="people-outline" text={t('common.guests', { count: u.guests })} /> : null}
-            {u.beds ? <Fact icon="bed-outline" text={t('common.beds', { count: u.beds })} /> : null}
-            {u.baths ? <Fact icon="water-outline" text={t('common.baths', { count: u.baths })} /> : null}
-            {u.size_m2 ? <Fact icon="resize-outline" text={t('unit.size', { size: u.size_m2 })} /> : null}
-            {u.view ? <Fact icon="eye-outline" text={t('unit.view', { view: u.view })} /> : null}
-          </View>
-          {u.min_nights && u.min_nights > 1 ? <AppText variant="secondary">{t('unit.minNights', { count: u.min_nights })}</AppText> : null}
+          <Highlights
+            items={[
+              u.guests ? { icon: 'people-outline' as const, value: String(u.guests), label: t('unit.guestsLabel') } : null,
+              u.beds ? { icon: 'bed-outline' as const, value: String(u.beds), label: t('unit.bedrooms') } : null,
+              u.baths ? { icon: 'water-outline' as const, value: String(u.baths), label: t('unit.bathrooms') } : null,
+              u.size_m2 ? { icon: 'resize-outline' as const, value: String(u.size_m2), label: t('unit.sizeLabel') } : null,
+            ].filter((x) => x !== null)}
+          />
 
           {about ? (
             <Section title={t('unit.about')}>
@@ -116,21 +131,13 @@ export function UnitDetails() {
 
           {u.amenities?.length ? (
             <Section title={t('unit.amenities')}>
-              <View style={styles.tags}>
-                {u.amenities.map((a) => (
-                  <View key={a} style={styles.tag}>
-                    <AppText variant="secondary">{a}</AppText>
-                  </View>
-                ))}
-              </View>
+              <AmenityGrid amenities={u.amenities} />
             </Section>
           ) : null}
 
           {u.facilities?.length ? (
             <Section title={t('unit.compound')}>
-              {u.facilities.slice(0, 12).map((x) => (
-                <Fact key={x} icon="checkmark-circle-outline" text={x} />
-              ))}
+              <AmenityGrid amenities={u.facilities.slice(0, 16)} initial={6} />
             </Section>
           ) : null}
 
@@ -156,6 +163,8 @@ export function UnitDetails() {
             </Section>
           ) : null}
           {u.beach_policy?.enabled ? <AppText variant="secondary">{t('unit.beachAccess')}</AppText> : null}
+
+          <ManagedBy onMessage={() => router.navigate('/guest/support')} />
         </Animated.View>
       </Animated.ScrollView>
       <Animated.View pointerEvents="none" style={[styles.topBar, { height: insets.top + sizes.headerHeight + spacing.xs, paddingTop: insets.top }, barStyle]}>
@@ -219,12 +228,10 @@ const styles = StyleSheet.create({
   topTitle: {},
   topActions: { position: 'absolute', right: spacing.md, flexDirection: 'row', gap: spacing.xs },
   roundBtn: { width: sizes.touchTarget, height: sizes.touchTarget, borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  titleBlock: { gap: spacing.xxs },
   flex: { flex: 1 },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.xxs },
   fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  tag: { backgroundColor: colors.surface, borderRadius: radii.full, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderWidth: 1, borderColor: colors.border },
   link: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: sizes.touchTarget },
   bar: {
     position: 'absolute',

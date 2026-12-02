@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guestMe } from '@/api/endpoints/auth';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
 import { Chip } from '@/components/guest';
-import { AppText, Avatar, Card, ConfirmationDialog, Icon, ScreenContainer, SecondaryButton } from '@/components/ui';
+import { AppText, Avatar, ConfirmationDialog, Icon, ScreenContainer, SecondaryButton, type IconName } from '@/components/ui';
 import { useI18n, useT } from '@/i18n';
-import { colors, sizes, spacing } from '@/theme';
+import { colors, radii, shadows, sizes, spacing } from '@/theme';
 import { FormNotice } from '../auth/form';
-import { SignInPrompt } from './shared';
 
 export function GuestProfile() {
   const router = useRouter();
@@ -21,15 +21,27 @@ export function GuestProfile() {
   const signedIn = status === 'guest' && !!guestUser;
   const me = useQuery({ queryKey: ['guest', 'me'], queryFn: guestMe, enabled: signedIn });
 
-  const languageCard = (
-    <Card>
-      <AppText variant="bodyStrong">{t('profile.language')}</AppText>
-      <View style={styles.row}>
-        <Chip label="English" selected={language === 'en'} onPress={() => setLanguage('en')} />
-        <Chip label="العربية" selected={language === 'ar'} onPress={() => setLanguage('ar')} />
+  const settings = (
+    <MenuGroup title={t('profile.settings')}>
+      <View style={styles.langRow}>
+        <View style={styles.menuIcon}>
+          <Icon name="language-outline" size={sizes.iconSm} color={colors.primary} />
+        </View>
+        <AppText variant="bodyStrong" style={styles.flex}>
+          {t('profile.language')}
+        </AppText>
+        <View style={styles.chips}>
+          <Chip label="English" selected={language === 'en'} onPress={() => setLanguage('en')} />
+          <Chip label="العربية" selected={language === 'ar'} onPress={() => setLanguage('ar')} />
+        </View>
       </View>
-      {restartForDirection ? <FormNotice tone="info" text={t('profile.rtlNote')} /> : null}
-    </Card>
+      {restartForDirection ? (
+        <View style={styles.notice}>
+          <FormNotice tone="info" text={t('profile.rtlNote')} />
+        </View>
+      ) : null}
+      <MenuRow icon="help-buoy-outline" label={t('profile.help')} onPress={() => router.navigate('/guest/support')} />
+    </MenuGroup>
   );
 
   const staffEntry = (
@@ -47,8 +59,26 @@ export function GuestProfile() {
   if (!signedIn) {
     return (
       <ScreenContainer scroll>
-        <SignInPrompt title={t('profile.signInTitle')} message={t('profile.signInBody')} />
-        {languageCard}
+        <View style={styles.band}>
+          <View style={styles.logoBadge}>
+            <Image source={require('../../../assets/images/brand/soul-logo.png')} style={styles.logo} contentFit="contain" accessibilityLabel="Soul Hospitality" />
+          </View>
+          <AppText variant="title" accessibilityRole="header" style={styles.onBand}>
+            {t('profile.welcome')}
+          </AppText>
+          <AppText variant="body" style={styles.onBandSoft}>
+            {t('profile.welcomeBody')}
+          </AppText>
+          <View style={styles.bandActions}>
+            <SecondaryButton title={t('common.signIn')} onPress={() => router.push('/sign-in')} style={styles.bandPrimary} />
+            <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.bandLink}>
+              <AppText variant="label" style={styles.onBand}>
+                {t('common.createAccount')}
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+        {settings}
         {staffEntry}
       </ScreenContainer>
     );
@@ -61,28 +91,31 @@ export function GuestProfile() {
       <AppText variant="title" accessibilityRole="header">
         {t('profile.title')}
       </AppText>
-      <Card>
-        <View style={styles.row}>
-          <Avatar name={name} />
+      <View style={styles.band}>
+        <View style={styles.identity}>
+          <Avatar name={name} size={sizes.avatarLg} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">{name}</AppText>
-            <AppText variant="secondary" selectable>
+            <AppText variant="heading" style={styles.onBand} numberOfLines={2}>
+              {name}
+            </AppText>
+            <AppText variant="secondary" style={styles.onBandSoft} selectable numberOfLines={1}>
               {profile?.email || guestUser.email}
             </AppText>
           </View>
         </View>
-        {profile?.phone ? <Field label={t('profile.phone')} value={profile.phone} /> : null}
-        {profile?.soul_points ? <Field label={t('profile.points')} value={String(profile.soul_points)} /> : null}
-        <AppText variant="caption">{t('profile.editNote')}</AppText>
-      </Card>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('profile.wishlist')} onPress={() => router.push('/guest/wishlist')} style={styles.item}>
-        <Icon name="heart-outline" color={colors.primary} />
-        <AppText variant="bodyStrong" style={styles.flex}>
-          {t('profile.wishlist')}
-        </AppText>
-        <Icon name="chevron-forward" size={sizes.iconSm} color={colors.textSecondary} />
-      </Pressable>
-      {languageCard}
+        {profile?.phone || profile?.soul_points ? (
+          <View style={styles.bandStats}>
+            {profile?.phone ? <BandStat label={t('profile.phone')} value={profile.phone} /> : null}
+            {profile?.soul_points ? <BandStat label={t('profile.points')} value={String(profile.soul_points)} /> : null}
+          </View>
+        ) : null}
+      </View>
+      <MenuGroup title={t('profile.account')}>
+        <MenuRow icon="calendar-outline" label={t('profile.myBookings')} onPress={() => router.navigate('/guest/bookings')} />
+        <MenuRow icon="heart-outline" label={t('profile.wishlist')} onPress={() => router.push('/guest/wishlist')} />
+      </MenuGroup>
+      {settings}
+      <AppText variant="caption">{t('profile.editNote')}</AppText>
       <SecondaryButton title={t('common.signOut')} icon="log-out-outline" onPress={() => setConfirming(true)} />
       {staffEntry}
       <ConfirmationDialog
@@ -101,23 +134,65 @@ export function GuestProfile() {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function BandStat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.field}>
-      <AppText variant="secondary" style={styles.flex}>
+    <View style={styles.bandStat}>
+      <AppText variant="overline" style={styles.onBandSoft}>
         {label}
       </AppText>
-      <AppText variant="body" selectable>
+      <AppText variant="bodyStrong" style={styles.onBand} selectable>
         {value}
       </AppText>
     </View>
   );
 }
 
+function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <AppText variant="overline" style={styles.groupTitle}>
+        {title}
+      </AppText>
+      <View style={styles.groupCard}>{children}</View>
+    </View>
+  );
+}
+
+function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
+      <View style={styles.menuIcon}>
+        <Icon name={icon} size={sizes.iconSm} color={colors.primary} />
+      </View>
+      <AppText variant="bodyStrong" style={styles.flex}>
+        {label}
+      </AppText>
+      <Icon name="chevron-forward" size={sizes.iconSm} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   flex: { flex: 1 },
-  field: { flexDirection: 'row', alignItems: 'center', paddingTop: spacing.xs },
+  band: { backgroundColor: colors.band, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
+  onBand: { color: colors.onBand },
+  onBandSoft: { color: colors.onBandSoft },
+  logoBadge: { width: 56, height: 56, borderRadius: radii.full, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xxs },
+  logo: { width: 36, height: 36 },
+  bandActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xs },
+  bandPrimary: { flex: 1, borderWidth: 0 },
+  bandLink: { minHeight: sizes.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bandStats: { flexDirection: 'row', gap: spacing.xl, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.2)' },
+  bandStat: { gap: 2 },
+  group: { gap: spacing.xs },
+  groupTitle: { paddingHorizontal: spacing.xxs },
+  groupCard: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden', boxShadow: shadows.card },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.controlHeight + 4, paddingHorizontal: spacing.md },
+  langRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.controlHeight + 4, paddingHorizontal: spacing.md, flexWrap: 'wrap', paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  menuIcon: { width: 34, height: 34, borderRadius: radii.md, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', gap: spacing.xs },
+  notice: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  pressed: { backgroundColor: colors.surfaceMuted },
   staff: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: sizes.touchTarget, paddingVertical: spacing.xs, marginTop: spacing.md },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.controlHeight, paddingHorizontal: spacing.md, backgroundColor: colors.surface, borderRadius: 16 },
 });

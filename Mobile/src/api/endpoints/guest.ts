@@ -175,6 +175,52 @@ export async function getCatalog(): Promise<Catalog> {
   return data.data;
 }
 
+/** A slideshow slide from the PMS "Website & app" controller (Server/src/routes/pms/siteSettingsAdmin.js). */
+export interface SiteSlide {
+  src: string;
+  seconds: number;
+  title_light_en?: string;
+  title_light_ar?: string;
+  title_em_en?: string;
+  title_em_ar?: string;
+  subtitle_en?: string;
+  subtitle_ar?: string;
+}
+
+export type AppSection = 'destinations' | 'featured' | 'how' | 'offers' | 'help';
+
+export interface SiteContent {
+  hero: { mode: 'video' | 'slideshow'; slides: SiteSlide[] };
+  app: { hero: { source: 'website' | 'custom'; slides: SiteSlide[] }; sections: Record<AppSection, boolean> };
+}
+
+/** Public site content: the website's hero and the app's own part (slideshow source, home sections). */
+export async function getSiteContent(): Promise<SiteContent> {
+  const { data } = await api.get('/site-content');
+  const app = data?.app ?? {};
+  return {
+    hero: { mode: data?.hero?.mode === 'slideshow' ? 'slideshow' : 'video', slides: Array.isArray(data?.hero?.slides) ? data.hero.slides : [] },
+    app: {
+      hero: { source: app.hero?.source === 'custom' ? 'custom' : 'website', slides: Array.isArray(app.hero?.slides) ? app.hero.slides : [] },
+      sections: {
+        destinations: app.sections?.destinations !== false,
+        featured: app.sections?.featured !== false,
+        how: app.sections?.how !== false,
+        offers: app.sections?.offers !== false,
+        help: app.sections?.help !== false,
+      },
+    },
+  };
+}
+
+/** The slides the app shows: its own when set, else the website's, else none (the screen uses the brand photo). */
+export function appSlides(c: SiteContent | undefined): SiteSlide[] {
+  if (!c) return [];
+  const own = c.app.hero.slides.filter((s) => s.src);
+  if (c.app.hero.source === 'custom' && own.length) return own;
+  return c.hero.slides.filter((s) => s.src);
+}
+
 export async function listOffers(): Promise<{ id: string | number; title?: string; title_en?: string; description?: string; image_url?: string }[]> {
   const { data } = await api.get('/offers');
   return data.items ?? [];

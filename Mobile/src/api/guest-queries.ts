@@ -8,6 +8,7 @@ import {
   getQuote,
   getUnit,
   listOffers,
+  getSiteContent,
   listUnits,
   myBookings,
   removeFromWishlist,
@@ -29,6 +30,11 @@ export const guestKeys = {
   wishlist: ['wishlist'] as const,
   chatConfig: ['chat', 'config'] as const,
 };
+
+/** Slideshow and home sections from the PMS controller; refreshed every few minutes, cached between visits. */
+export function useSiteContent() {
+  return useQuery({ queryKey: ['site-content'], queryFn: getSiteContent, staleTime: 5 * 60_000 });
+}
 
 export function useUnits(filters: Omit<UnitListParams, 'limit' | 'offset'>) {
   return useInfiniteQuery({

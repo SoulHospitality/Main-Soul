@@ -11,7 +11,7 @@ import { useBookingDraft } from '@/booking/draft';
 import { addDays, nightsBetween, stayProblem, todayInCairo } from '@/booking/stay';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { nativeOnly } from '@/components/motion';
-import { BookingSteps, DateRangeCalendar, PriceBreakdown, Section, Stepper } from '@/components/guest';
+import { BookingSteps, DateRangeCalendar, PriceBreakdown, Section, Stepper, TripSummary } from '@/components/guest';
 import { AppHeader, AppText, Card, ErrorState, LoadingIndicator, PrimaryButton, SecondaryButton, TextInput } from '@/components/ui';
 import { useFormat, useT } from '@/i18n';
 import { colors, screenPadding, shadows, spacing } from '@/theme';
@@ -59,6 +59,12 @@ export function BookStay() {
       <AppHeader title={draft.title || t('book.title')} onBack={() => (router.canGoBack() ? router.back() : router.replace(`/guest/unit/${slug}`))} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <BookingSteps step={0} />
+        <TripSummary
+          photo={unit.data?.cover_url ?? unit.data?.photo_urls?.[0]}
+          title={unit.data?.title || draft.title || t('book.title')}
+          place={unit.data ? unit.data.project || unit.data.compound || unit.data.area : null}
+          dates={draft.checkin && draft.checkout ? `${f.date(draft.checkin)} → ${f.date(draft.checkout)}` : null}
+        />
         <Section title={t('book.dates')}>
           <View style={styles.datesRow}>
             <DateChip label={t('book.checkIn')} value={draft.checkin ? f.date(draft.checkin) : '—'} />

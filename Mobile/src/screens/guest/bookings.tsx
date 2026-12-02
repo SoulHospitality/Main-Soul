@@ -6,11 +6,12 @@ import type { GuestBooking } from '@/api/endpoints/guest';
 import { toApiError } from '@/api/errors';
 import { useMyBookings } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
-import { todayInCairo } from '@/booking/stay';
-import { Chip } from '@/components/guest';
-import { AppHeader, AppText, Card, EmptyState, ErrorState, LoadingIndicator, ScreenContainer, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
+import { nightsBetween, todayInCairo } from '@/booking/stay';
+import { DateBlock } from '@/components/guest';
+import { PressScale } from '@/components/motion';
+import { AppHeader, AppText, Card, EmptyState, ErrorState, Icon, LoadingIndicator, ScreenContainer, SecondaryButton, Segmented, StatusBadge, type Tone } from '@/components/ui';
 import { useFormat, useT, type TranslationKey } from '@/i18n';
-import { colors, screenPadding, spacing } from '@/theme';
+import { colors, radii, screenPadding, shadows, sizes, spacing } from '@/theme';
 import { SignInPrompt } from './shared';
 
 const STATUS_TONE: Record<string, Tone> = { confirmed: 'success', pending: 'warning', held: 'warning', cancelled: 'danger', completed: 'neutral' };
@@ -29,30 +30,37 @@ function useLabels() {
   };
 }
 
-function BookingCard({ b, onPress }: { b: GuestBooking; onPress: () => void }) {
+/** A trip: calendar leaf for the arrival day, the home, the dates and nights, status and total. */
+function BookingCard({ b, past, onPress }: { b: GuestBooking; past: boolean; onPress: () => void }) {
   const t = useT();
   const f = useFormat();
   const l = useLabels();
+  const title = b.unit_title || b.listing_title || '';
+  const nights = nightsBetween(String(b.checkin).slice(0, 10), String(b.checkout).slice(0, 10));
   return (
-    <Card onPress={onPress} accessibilityLabel={`${b.unit_title || b.listing_title}, ${f.date(b.checkin)}`}>
-      <View style={styles.badges}>
-        <StatusBadge tone={STATUS_TONE[b.status] ?? 'neutral'} label={l.status(b.status)} />
-        {b.payment_status ? <StatusBadge tone={PAYMENT_TONE[b.payment_status] ?? 'neutral'} label={l.payment(b.payment_status)} /> : null}
-        {b.is_current_stay ? <StatusBadge tone="info" label={t('bookings.current')} /> : null}
-      </View>
-      <AppText variant="bodyStrong" numberOfLines={2}>
-        {b.unit_title || b.listing_title}
-      </AppText>
-      <AppText variant="secondary">
-        {f.date(b.checkin)} → {f.date(b.checkout)}
-      </AppText>
-      <View style={styles.row}>
-        <AppText variant="caption" style={styles.flex}>
-          #{b.id}
+    <PressScale accessibilityRole="button" accessibilityLabel={`${title}, ${f.date(b.checkin)}`} onPress={onPress} style={styles.card}>
+      <DateBlock date={b.checkin} muted={past} />
+      <View style={styles.cardBody}>
+        <View style={styles.badges}>
+          {b.is_current_stay ? <StatusBadge tone="info" label={t('bookings.current')} /> : <StatusBadge tone={STATUS_TONE[b.status] ?? 'neutral'} label={l.status(b.status)} />}
+          {b.payment_status ? <StatusBadge tone={PAYMENT_TONE[b.payment_status] ?? 'neutral'} label={l.payment(b.payment_status)} /> : null}
+        </View>
+        <AppText variant="bodyStrong" numberOfLines={2}>
+          {title}
         </AppText>
-        {b.total_egp ? <AppText variant="label">{f.money(b.total_egp, b.currency)}</AppText> : null}
+        <AppText variant="secondary">
+          {f.date(b.checkin)} → {f.date(b.checkout)}
+          {nights > 0 ? ` · ${nights === 1 ? t('common.night') : t('common.nights', { count: nights })}` : ''}
+        </AppText>
+        <View style={styles.row}>
+          <AppText variant="meta" style={styles.flex}>
+            #{b.id}
+          </AppText>
+          {b.total_egp ? <AppText variant="label">{f.money(b.total_egp, b.currency)}</AppText> : null}
+        </View>
       </View>
-    </Card>
+      <Icon name="chevron-forward" size={sizes.iconSm} color={colors.textSecondary} />
+    </PressScale>
   );
 }
 
@@ -71,7 +79,9 @@ export function GuestBookings() {
   }
   const today = todayInCairo();
   const all = bookings.data ?? [];
-  const items = all.filter((b) => (tab === 'upcoming' ? String(b.checkout).slice(0, 10) >= today : String(b.checkout).slice(0, 10) < today));
+  const isPast = (b: GuestBooking) => String(b.checkout).slice(0, 10) < today;
+  const pastCount = all.filter(isPast).length;
+  const items = all.filter((b) => (tab === 'upcoming' ? !isPast(b) : isPast(b)));
   if (tab === 'upcoming') items.sort((a, b) => String(a.checkin).localeCompare(String(b.checkin)));
 
   return (
@@ -86,13 +96,17 @@ export function GuestBookings() {
             <AppText variant="title" accessibilityRole="header">
               {t('bookings.title')}
             </AppText>
-            <View style={styles.row}>
-              <Chip label={t('bookings.upcoming')} selected={tab === 'upcoming'} onPress={() => setTab('upcoming')} />
-              <Chip label={t('bookings.past')} selected={tab === 'past'} onPress={() => setTab('past')} />
-            </View>
+            <Segmented
+              items={[
+                { key: 'upcoming', label: t('bookings.upcoming'), count: bookings.data ? all.length - pastCount : undefined },
+                { key: 'past', label: t('bookings.past'), count: bookings.data ? pastCount : undefined },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
           </View>
         }
-        renderItem={({ item }) => <BookingCard b={item} onPress={() => router.push(`/guest/booking/${item.id}`)} />}
+        renderItem={({ item }) => <BookingCard b={item} past={tab === 'past'} onPress={() => router.push(`/guest/booking/${item.id}`)} />}
         refreshControl={<RefreshControl refreshing={bookings.isRefetching} onRefresh={() => void bookings.refetch()} tintColor={colors.primary} />}
         ListEmptyComponent={
           bookings.isLoading ? (
@@ -132,11 +146,16 @@ export function BookingDetails() {
           )
         ) : (
           <>
-            <View style={styles.badges}>
-              <StatusBadge tone={STATUS_TONE[b.status] ?? 'neutral'} label={l.status(b.status)} />
-              {b.payment_status ? <StatusBadge tone={PAYMENT_TONE[b.payment_status] ?? 'neutral'} label={l.payment(b.payment_status)} /> : null}
+            <View style={styles.detailHead}>
+              <DateBlock date={b.checkin} />
+              <View style={styles.cardBody}>
+                <View style={styles.badges}>
+                  <StatusBadge tone={STATUS_TONE[b.status] ?? 'neutral'} label={l.status(b.status)} />
+                  {b.payment_status ? <StatusBadge tone={PAYMENT_TONE[b.payment_status] ?? 'neutral'} label={l.payment(b.payment_status)} /> : null}
+                </View>
+                <AppText variant="title">{b.unit_title || b.listing_title}</AppText>
+              </View>
             </View>
-            <AppText variant="title">{b.unit_title || b.listing_title}</AppText>
             <Card>
               <Line label={t('bookings.reference')} value={`#${b.id}`} />
               <Line label={t('book.checkIn')} value={f.date(b.checkin, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} />
@@ -145,7 +164,7 @@ export function BookingDetails() {
               {b.total_egp ? <Line label={t('bookings.totalPaid')} value={f.money(b.total_egp, b.currency)} /> : null}
               {b.payment_method ? <Line label={t('bookings.method')} value={b.payment_method} /> : null}
             </Card>
-            {b.unit_slug || b.listing_slug ? <SecondaryButton title={t('unit.about')} onPress={() => router.push(`/guest/unit/${b.unit_slug || b.listing_slug}`)} /> : null}
+            {b.unit_slug || b.listing_slug ? <SecondaryButton title={t('bookings.viewHome')} icon="home-outline" onPress={() => router.push(`/guest/unit/${b.unit_slug || b.listing_slug}`)} /> : null}
             <AppText variant="secondary">{t('bookings.contactToChange')}</AppText>
             <SecondaryButton title={t('home.contact')} icon="chatbubble-ellipses-outline" onPress={() => router.navigate('/guest/support')} />
           </>
@@ -171,7 +190,10 @@ function Line({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
   list: { paddingHorizontal: screenPadding, paddingBottom: spacing.xxxl, flexGrow: 1 },
-  header: { gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.md },
+  header: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.md },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.sm, boxShadow: shadows.card },
+  cardBody: { flex: 1, gap: spacing.xxs },
+  detailHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flex: { flex: 1 },

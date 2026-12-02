@@ -216,7 +216,7 @@ describe('my bookings, wishlist, profile, support', () => {
     await renderRouter(APP, { initialUrl: '/guest/bookings' });
     expect(await screen.findByText('Upcoming stay')).toBeOnTheScreen();
     expect(screen.queryByText('Old stay')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Past' }));
+    await fireEvent.press(screen.getByRole('tab', { name: /^Past/ }));
     expect(await screen.findByText('Old stay')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /Old stay/ }));
     expect(await screen.findByText('#2')).toBeOnTheScreen();
@@ -296,8 +296,8 @@ describe('guest experience', () => {
     http.onGet('/units').reply(200, { items: [UNIT], total: 1 });
     await renderRouter(APP, { initialUrl: '/guest' });
     expect(await screen.findByText(/^Good (morning|afternoon|evening), Guest$/)).toBeOnTheScreen();
-    expect(screen.getByText('1. Pick your dates')).toBeOnTheScreen();
-    expect(screen.getByText('3. We confirm')).toBeOnTheScreen();
+    expect(screen.getByText('Pick your dates')).toBeOnTheScreen();
+    expect(screen.getByText('We confirm')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('search', { name: 'Where to?' }));
     await waitFor(() => expect(screen).toHavePathname('/guest/explore'));
   });
