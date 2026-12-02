@@ -63,6 +63,35 @@ export function hourlyRate(baseSalary) {
   return Math.round((dailyRate(baseSalary) / HOURS_IN_DAY + Number.EPSILON) * 100) / 100;
 }
 
+/** Minutes from check-in to check-out (HH:MM); a check-out earlier than the check-in is after midnight. Same rule as the server. */
+export function boxMinutes(checkIn, checkOut) {
+  const parse = (v) => {
+    const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    return hh > 23 || mm > 59 ? null : hh * 60 + mm;
+  };
+  const a = parse(checkIn);
+  const b = parse(checkOut);
+  if (a == null || b == null || a === b) return 0;
+  return b > a ? b - a : b + 24 * 60 - a;
+}
+
+/** 465 → "7h 45m", 480 → "8h", 0 → "0h". */
+export function formatMinutes(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
+}
+
+/** 465 → "7:45" (fits inside an attendance box). */
+export function shortMinutes(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export const LEAVE_TYPE_LABELS = {
   casual: 'Casual',
   annual: 'Annual',
@@ -76,6 +105,7 @@ export const LEAVE_TYPE_LABELS = {
   unpaid: 'Unpaid',
   mission: 'Mission',
   meeting: 'Meeting',
+  emergency: 'Emergency holiday (paid)',
 };
 
 export function formatUnpaidLeaveAvailable(leaveSnap) {

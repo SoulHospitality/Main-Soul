@@ -12,6 +12,9 @@ import {
   currentPayrollPeriod,
   formatCycleRange,
   LEAVE_TYPE_LABELS,
+  boxMinutes,
+  formatMinutes,
+  shortMinutes,
   payrollCycleBounds,
   payrollCycleForDate,
 } from '../utils/hrPolicy';
@@ -47,6 +50,7 @@ function normalizeHolidayType(type) {
 }
 
 function holidayTypeLabel(type) {
+  if (type === 'emergency') return 'Emergency holiday (paid)';
   if (type === 'paid_excuse' || type === 'early_leave' || type === 'excuse') return 'Excuse';
   if (type === 'wfh') return 'Work from home';
   return LEAVE_TYPE_LABELS[type] || type || 'Approved holiday';
@@ -117,6 +121,8 @@ export default function Attendance() {
   const days = data?.days || [];
   const staff = (data?.staff || []).filter((s) => hasOfficeAttendance(s.role, s));
   const cells = data?.cells || {};
+  // Paid by hours: minutes worked per day ({ minutes, source: 'box' | 'clock' }), from the server.
+  const worked = data?.worked || {};
   const today = currentMonthIso() === month
     ? `${year}-${String(monthNum).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`
     : '';
@@ -344,6 +350,12 @@ export default function Attendance() {
           <span className="h-3 w-3 rounded-sm bg-violet-500" /> Day off
         </span>
         <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-blue-500 ring-2 ring-inset ring-cyan-300" /> Emergency holiday (paid)
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-sky-700">
+          <span className="text-[10px] font-bold">7:30</span> Hours worked (paid by hours)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm border border-slate-200 bg-white" /> Empty
         </span>
       </div>
@@ -388,17 +400,25 @@ export default function Attendance() {
                         {ROLE_LABELS[person.role] ? ` · ${ROLE_LABELS[person.role]}` : person.role ? ` · ${person.role}` : ''}
                         {person.staff_code ? ` · ${person.staff_code}` : ''}
                       </div>
+                      {person.paid_by_hours ? (
+                        <div className="text-[10px] font-semibold text-sky-700 truncate">
+                          Paid by hours · {Number(person.weekly_hours)} h/week ·{' '}
+                          {formatMinutes(days.reduce((t, d) => t + (worked[cellKey(person.id, d)]?.minutes || 0), 0))} worked
+                        </div>
+                      ) : null}
                     </td>
                     {days.map((date) => {
                       const cell = cells[cellKey(person.id, date)];
                       const meta = cell ? STATUS_META[cell.status] : null;
+                      const hours = person.paid_by_hours ? worked[cellKey(person.id, date)] : null;
                       return (
                         <td key={date} className="border-b border-r border-slate-100 p-0.5" style={{ width: CELL_W }}>
                           <button
                             type="button"
-                            className={`block h-7 w-full rounded-sm ${
-                              meta ? meta.className : 'bg-slate-100 hover:bg-slate-200'
-                            }`}
+                            aria-label={`${person.full_name}, ${date}${hours ? `, worked ${formatMinutes(hours.minutes)}` : ''}`}
+                            className={`block h-7 w-full rounded-sm text-center text-[9px] font-bold leading-7 ${
+                              meta ? `${meta.className} text-white` : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            } ${cell?.emergency ? 'ring-2 ring-inset ring-cyan-300' : ''}`}
                             onClick={() => openCell(person, date)}
                             onMouseEnter={(e) => {
                               const box = e.currentTarget.getBoundingClientRect();
@@ -411,7 +431,9 @@ export default function Attendance() {
                               });
                             }}
                             onMouseLeave={() => setTip(null)}
-                          />
+                          >
+                            {hours ? shortMinutes(hours.minutes) : null}
+                          </button>
                         </td>
                       );
                     })}
@@ -430,6 +452,17 @@ export default function Attendance() {
         >
           <div className="font-semibold text-soul-blue">{tip.person.full_name}</div>
           <div className="text-soul-muted">{tip.date}</div>
+          {tip.person.paid_by_hours && worked[cellKey(tip.person.id, tip.date)] ? (
+            <div className="mt-1 font-semibold text-sky-700">
+              Worked {formatMinutes(worked[cellKey(tip.person.id, tip.date)].minutes)}
+              <span className="font-normal text-soul-muted">
+                {worked[cellKey(tip.person.id, tip.date)].source === 'box' ? ' · from the check-in and check-out here' : ' · from clock-in'}
+              </span>
+            </div>
+          ) : null}
+          {tip.cell?.emergency ? (
+            <div className="mt-1 text-cyan-800">Emergency paid holiday: {tip.cell.emergency}</div>
+          ) : null}
           {tip.cell ? (
             <div className="mt-2 space-y-1 text-soul-blue">
               <div>
@@ -632,6 +665,14 @@ export default function Attendance() {
                     />
                   </div>
                 </div>
+                {selectedStaff?.paid_by_hours ? (
+                  <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+                    {form.check_in && form.check_out
+                      ? <>Worked <strong>{formatMinutes(boxMinutes(form.check_in, form.check_out))}</strong> this day.</>
+                      : 'Enter both times to count this day’s hours.'}{' '}
+                    Paid by hours: these times count toward the week instead of the clock-in for this day.
+                  </p>
+                ) : null}
                 <div>
                   <label className="label">Deduction</label>
                   <input

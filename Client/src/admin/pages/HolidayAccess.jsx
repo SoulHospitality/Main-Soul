@@ -11,6 +11,7 @@ import { ROLE_LABELS, canEditStaffCompensation } from '../utils/permissions';
 import { formatDate } from '../utils/formatters';
 import { LEAVE_TYPE_LABELS } from '../utils/hrPolicy';
 import { usePermissions } from '../hooks/usePermissions';
+import EmergencyHolidays from '../components/hr/EmergencyHolidays';
 
 const ACCESS_LABELS = {
   auto: 'Auto (6 months)',
@@ -428,6 +429,8 @@ export default function HolidayAccess() {
           </button>
         ) : null}
       </div>
+
+      <EmergencyHolidays staff={rows} />
 
       {isLoading ? (
         <LoadingSpinner />
