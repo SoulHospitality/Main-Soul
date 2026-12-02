@@ -61,6 +61,17 @@ function parseHhMm(value) {
   return hh * 60 + mm;
 }
 
+/**
+ * Minutes in one attendance box: check-in to check-out (HH:MM or HH:MM:SS). A check-out earlier than the
+ * check-in is the next morning (a shift past midnight). A box without both times counts nothing.
+ */
+function boxMinutes(checkIn, checkOut) {
+  const a = parseHhMm(checkIn);
+  const b = parseHhMm(checkOut);
+  if (a == null || b == null || a === b) return 0;
+  return b > a ? b - a : b + 24 * 60 - a;
+}
+
 /** @returns {{ factor: number, band: string, label: string } | { factor: 0, band: 'grace', label: string }} */
 let liveDeductionRules = null;
 
@@ -1383,6 +1394,7 @@ function splitSalaryAdjustments(deductionRows = []) {
 }
 
 module.exports = {
+  boxMinutes,
   penaltyAmount,
   describePenalty,
   SHIFT_END_MINUTES,

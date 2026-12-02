@@ -2,9 +2,11 @@
  * Staff paid by hours per week (staff_users.pay_basis = 'weekly_hours').
  *
  * - The week runs Saturday to Friday (Cairo dates).
- * - Hours worked are the phone clock-in sessions (clock in → clock out) on the days of that week.
+ * - Hours worked, day by day: a day whose attendance box has both a check-in and a check-out counts that
+ *   box (HR's record wins); any other day counts the phone clock-in sessions (clock in → clock out).
  * - The required hours are the weekly hours, less one day's share (weekly hours ÷ working days a week)
- *   for each working day covered by approved full-day leave or approved work from home, and less the
+ *   for each working day covered by approved full-day leave, approved work from home or an emergency paid
+ *   holiday (lib/emergencyHolidays.js), and less the
  *   hours of approved timed excuses and missions. Weeks before weekly_hours_since don't count, and the
  *   first week is reduced the same way for the days before it.
  * - Covering the required hours costs nothing. Each hour short costs hourly rate × 2, where hourly
@@ -25,7 +27,9 @@ const {
   computeWeeklyHoursDeduction,
   isWeeklyHoursStaff,
   excuseHoursFromTimes,
+  boxMinutes,
 } = require('./hrRules');
+const { emergencyDates, listEmergencyHolidays } = require('./emergencyHolidays');
 
 const WEEK_START_DAY = 6; // Saturday (Date#getUTCDay)
 const RECHECK_WEEKS = 2;
@@ -44,11 +48,11 @@ function weekBounds(isoDate) {
 }
 
 /**
- * Minutes inside clock-in sessions: each 'in' paired with the next 'out' on the same work day.
+ * Minutes inside clock-in sessions, per work day: each 'in' paired with the next 'out' on the same day.
  * A session still open counts up to `openUntil` (a Date) only on openUntil's own Cairo day: a day nobody clocked out
  * of counts no hours, because hours-per-week staff are never clocked out by the clock (HR can enter the real time).
  */
-function clockedMinutes(events, openUntil = null) {
+function clockedMinutesByDay(events, openUntil = null) {
   const openDay = openUntil ? cairoParts(openUntil).date : null;
   const byDay = new Map();
   for (const e of events || []) {
@@ -56,9 +60,10 @@ function clockedMinutes(events, openUntil = null) {
     if (!byDay.has(day)) byDay.set(day, []);
     byDay.get(day).push(e);
   }
-  let total = 0;
+  const out = new Map();
   for (const [day, list] of byDay) {
     list.sort((a, b) => new Date(a.at) - new Date(b.at));
+    let total = 0;
     let openAt = null;
     for (const e of list) {
       if (e.kind === 'in') {
@@ -69,8 +74,30 @@ function clockedMinutes(events, openUntil = null) {
       }
     }
     if (openAt != null && openUntil && day === openDay) total += Math.max(0, (openUntil - openAt) / 60000);
+    if (total > 0) out.set(day, total);
   }
+  return out;
+}
+
+/** Total clock-in minutes (all days). */
+function clockedMinutes(events, openUntil = null) {
+  let total = 0;
+  for (const m of clockedMinutesByDay(events, openUntil).values()) total += m;
   return Math.round(total);
+}
+
+/**
+ * Minutes worked per day: an attendance box with both times wins for its day, otherwise the clock sessions.
+ * @returns {Map<string, { minutes: number, source: 'box' | 'clock' }>}
+ */
+function workedMinutesByDay(events, boxes = [], openUntil = null) {
+  const out = new Map();
+  for (const [day, minutes] of clockedMinutesByDay(events, openUntil)) out.set(day, { minutes: Math.round(minutes), source: 'clock' });
+  for (const b of boxes || []) {
+    const minutes = boxMinutes(b.check_in, b.check_out);
+    if (minutes > 0) out.set(String(b.work_date).slice(0, 10), { minutes, source: 'box' });
+  }
+  return out;
 }
 
 /**
@@ -114,7 +141,7 @@ function deductionReason(from, to, d) {
 
 /** Everything needed to work out one person's week, read from the database. */
 async function loadWeek(query, staff, from, to) {
-  const [events, leaves, wfh] = await Promise.all([
+  const [events, leaves, wfh, boxes, emergencies] = await Promise.all([
     query(
       `SELECT work_date::text AS work_date, kind, at FROM staff_clock_events
        WHERE staff_user_id = $1 AND work_date BETWEEN $2::date AND $3::date ORDER BY at, id`,
@@ -132,8 +159,16 @@ async function loadWeek(query, staff, from, to) {
        WHERE staff_user_id = $1 AND status = 'approved' AND work_date BETWEEN $2::date AND $3::date`,
       [staff.id, from, to]
     ),
+    query(
+      `SELECT work_date::text AS work_date, check_in::text AS check_in, check_out::text AS check_out FROM staff_attendance
+       WHERE staff_user_id = $1 AND work_date BETWEEN $2::date AND $3::date
+         AND check_in IS NOT NULL AND check_out IS NOT NULL`,
+      [staff.id, from, to]
+    ),
+    listEmergencyHolidays(query, from, to),
   ]);
   const awayDates = new Set(wfh.rows.map((r) => r.work_date));
+  for (const d of emergencyDates(emergencies, staff, from, to)) awayDates.add(d);
   let creditedHours = 0;
   for (const l of leaves.rows) {
     const timed = Boolean(l.start_time && l.end_time);
@@ -153,16 +188,17 @@ async function loadWeek(query, staff, from, to) {
       awayDates.add(date);
     }
   }
-  return { events: events.rows, awayDates, creditedHours };
+  return { events: events.rows, boxes: boxes.rows, awayDates, creditedHours };
 }
 
 /** One person's week: hours worked, hours required and the deduction (0 when covered). */
 async function weekSummary(query, staff, isoDate, { now = new Date() } = {}) {
   const { from, to } = weekBounds(isoDate);
   const since = staff.weekly_hours_since ? String(staff.weekly_hours_since).slice(0, 10) : null;
-  const { events, awayDates, creditedHours } = await loadWeek(query, staff, from, to);
+  const { events, boxes, awayDates, creditedHours } = await loadWeek(query, staff, from, to);
   const today = cairoParts(now).date;
-  const worked = clockedMinutes(events, to >= today ? now : null) / 60;
+  const days = workedMinutesByDay(events, boxes, to >= today ? now : null);
+  const worked = [...days.values()].reduce((t, d) => t + d.minutes, 0) / 60;
   const req = requiredHoursForWeek({ weeklyHours: staff.weekly_hours, daysOff: staff.days_off, from, to, since, awayDates, creditedHours });
   const d = computeWeeklyHoursDeduction(staff.base_salary, req.required_hours, worked);
   return {
@@ -178,6 +214,7 @@ async function weekSummary(query, staff, isoDate, { now = new Date() } = {}) {
     multiplier: d.multiplier,
     deduction: d.amount,
     reason: deductionReason(from, to, d),
+    days: [...days.entries()].sort().map(([date, v]) => ({ date, ...v })),
   };
 }
 
@@ -246,6 +283,8 @@ async function settleWeeklyHours({ query, now = new Date(), staffId = null } = {
 module.exports = {
   weekBounds,
   clockedMinutes,
+  clockedMinutesByDay,
+  workedMinutesByDay,
   requiredHoursForWeek,
   weekSummary,
   settleWeeklyHours,

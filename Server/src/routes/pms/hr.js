@@ -2,6 +2,8 @@ const express = require('express');
 const { readFirstSheetRows } = require('../../lib/attendanceWorkbook');
 const { query, pool } = require('../../config/db');
 const { applyPayrollRules } = require('../../lib/hrPayrollRules');
+const { cleanEmergencyHoliday, coversStaff, holidayFor, listEmergencyHolidays } = require('../../lib/emergencyHolidays');
+const { workedMinutesByDay, settleWeeklyHours } = require('../../lib/weeklyHours');
 const { requireRoles } = require('../../middleware/auth');
 const { excelUpload } = require('../../config/cloudinary');
 const {
@@ -800,7 +802,8 @@ async function upsertAttendanceRecord({
 
   let deductionAmount = amount;
   const shiftStart = shiftOf(staff).start;
-  if (st === 'day_off') deductionAmount = 0;
+  const emergency = holidayFor(await listEmergencyHolidays(query, date, date), staff, date);
+  if (st === 'day_off' || emergency) deductionAmount = 0;
   else if (deductionAmount == null || Number.isNaN(Number(deductionAmount))) {
     // Hours per week: no lateness or no-show deductions; the week's hours are settled instead.
     if (st === 'on_time' || isWeeklyHoursStaff(staff)) deductionAmount = 0;
@@ -2778,6 +2781,112 @@ async function holidayAccessRows(staffId = null) {
   };
 }
 
+/** Is any payroll month touched by these dates already paid? Returns its label, or null. */
+async function paidPayrollMonthIn(start, end) {
+  const cycles = new Map();
+  for (const d of [start, end]) {
+    const c = payrollCycleForDate(d);
+    cycles.set(`${c.year}-${c.month}`, c);
+  }
+  for (const c of cycles.values()) {
+    const { rows } = await query(
+      `SELECT 1 FROM staff_payroll_entries WHERE period_year = $1 AND period_month = $2 AND status = 'paid' LIMIT 1`,
+      [c.year, c.month]
+    );
+    if (rows[0]) return new Date(Date.UTC(c.year, c.month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+  return null;
+}
+
+router.get('/hr/emergency-holidays', requireRoles(...HR_ROLES), async (_req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT h.id, h.start_date::text AS start_date, h.end_date::text AS end_date, h.reason, h.applies_to,
+              COALESCE(h.roles, '{}') AS roles, COALESCE(h.staff_ids, '{}') AS staff_ids, h.created_at,
+              u.full_name AS created_by_name,
+              (SELECT array_agg(s.full_name ORDER BY s.full_name) FROM staff_users s WHERE s.id = ANY(h.staff_ids)) AS staff_names
+       FROM staff_emergency_holidays h
+       LEFT JOIN staff_users u ON u.id = h.created_by
+       ORDER BY h.start_date DESC, h.id DESC
+       LIMIT 200`
+    );
+    res.json({ items: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/hr/emergency-holidays', requireRoles(...HR_ROLES), async (req, res, next) => {
+  try {
+    const { rows: roleRows } = await query(`SELECT DISTINCT role FROM staff_users WHERE role <> 'owner'`);
+    const h = cleanEmergencyHoliday(req.body || {}, { knownRoles: roleRows.map((r) => r.role) });
+    if (h.applies_to === 'staff') {
+      const { rows } = await query(`SELECT id FROM staff_users WHERE id = ANY($1::int[]) AND role <> 'owner'`, [h.staff_ids]);
+      if (rows.length !== h.staff_ids.length) return res.status(400).json({ error: 'Some of the chosen people were not found' });
+    }
+    const paidMonth = await paidPayrollMonthIn(h.start_date, h.end_date);
+    if (paidMonth) return res.status(409).json({ error: `The ${paidMonth} payroll is already paid, so its days can't change` });
+
+    const client = await pool.connect();
+    let saved;
+    let affected = [];
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `INSERT INTO staff_emergency_holidays (start_date, end_date, reason, applies_to, roles, staff_ids, created_by)
+         VALUES ($1::date, $2::date, $3, $4, $5::text[], $6::int[], $7)
+         RETURNING id, start_date::text AS start_date, end_date::text AS end_date, reason, applies_to, roles, staff_ids`,
+        [h.start_date, h.end_date, h.reason, h.applies_to, h.roles, h.staff_ids, req.user.id]
+      );
+      saved = rows[0];
+      const { rows: staffRows } = await client.query(`SELECT id, role FROM staff_users WHERE role <> 'owner'`);
+      affected = staffRows.filter((s) => coversStaff(saved, s)).map((s) => s.id);
+      if (affected.length) {
+        // Paid days off: remove the lateness/no-show penalties already on those days, and zero them in attendance.
+        await client.query(
+          `DELETE FROM staff_salary_deductions
+           WHERE staff_user_id = ANY($1::int[]) AND deduction_date BETWEEN $2::date AND $3::date
+             AND category IN ('lateness', 'absence')`,
+          [affected, h.start_date, h.end_date]
+        );
+        await client.query(
+          `UPDATE staff_attendance SET deduction_amount = 0, updated_at = now()
+           WHERE staff_user_id = ANY($1::int[]) AND work_date BETWEEN $2::date AND $3::date
+             AND status IN ('late', 'no_show') AND COALESCE(deduction_amount, 0) <> 0`,
+          [affected, h.start_date, h.end_date]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+    // Hours-per-week staff owe less for those days: re-check their recent weeks.
+    settleWeeklyHours({ query }).catch((err) => console.warn('[hr] weekly hours re-check failed:', err.message));
+    res.status(201).json({ holiday: saved, affected_staff: affected.length });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.delete('/hr/emergency-holidays/:id', requireRoles(...HR_ROLES), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const { rows } = await query(`SELECT start_date::text AS start_date, end_date::text AS end_date FROM staff_emergency_holidays WHERE id = $1`, [id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Emergency holiday not found' });
+    const paidMonth = await paidPayrollMonthIn(rows[0].start_date, rows[0].end_date);
+    if (paidMonth) return res.status(409).json({ error: `The ${paidMonth} payroll is already paid, so its days can't change` });
+    await query(`DELETE FROM staff_emergency_holidays WHERE id = $1`, [id]);
+    settleWeeklyHours({ query }).catch((err) => console.warn('[hr] weekly hours re-check failed:', err.message));
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.get('/hr/holiday-access', requireRoles(...HR_ROLES), async (_req, res, next) => {
   try {
     const { rows, cycle, today } = await holidayAccessRows();
@@ -2935,7 +3044,8 @@ router.get('/hr/attendance', requireRoles(...HR_ROLES), async (req, res, next) =
       `SELECT id, full_name, role, staff_code, is_active,
               COALESCE(base_salary, 0)::float AS base_salary,
               COALESCE(office_attendance_exempt, false) AS office_attendance_exempt,
-              COALESCE(days_off, '{}') AS days_off
+              COALESCE(days_off, '{}') AS days_off,
+              pay_basis, weekly_hours::float AS weekly_hours
        FROM staff_users
        WHERE COALESCE(is_active, 1)::int = 1
        ORDER BY full_name ASC, id ASC`
@@ -3060,6 +3170,57 @@ router.get('/hr/attendance', requireRoles(...HR_ROLES), async (req, res, next) =
       }
     }
 
+    // Emergency paid holidays: an empty or no-show day becomes a paid holiday; a day someone still worked
+    // keeps its record (at no cost) and is marked.
+    const lastDay = days[days.length - 1] || from;
+    const emergencies = await listEmergencyHolidays(query, from, lastDay);
+    for (const person of staff) {
+      for (const date of days) {
+        const h = holidayFor(emergencies, person, date);
+        if (!h) continue;
+        const key = cellKey(person.id, date);
+        const existing = cells[key];
+        if (existing && existing.status === 'day_off') continue;
+        if (existing && existing.status !== 'no_show') {
+          cells[key] = { ...existing, emergency: h.reason, deduction_amount: existing.status === 'holiday' || existing.status === 'wfh' ? existing.deduction_amount : 0 };
+          continue;
+        }
+        cells[key] = {
+          staff_user_id: person.id,
+          work_date: date,
+          status: 'holiday',
+          leave_type: 'emergency',
+          emergency: h.reason,
+          check_in: null,
+          check_out: null,
+          deduction_amount: 0,
+          notified: false,
+          notes: h.reason,
+        };
+      }
+    }
+
+    // Paid by hours: minutes worked per day (the attendance box when it has both times, else the clock-in).
+    const worked = {};
+    const hourly = staff.filter((s) => isWeeklyHoursStaff(s));
+    if (hourly.length) {
+      const { rows: clockRows } = await query(
+        `SELECT staff_user_id, work_date::text AS work_date, kind, at FROM staff_clock_events
+         WHERE staff_user_id = ANY($1::int[]) AND work_date >= $2::date AND work_date < $3::date
+         ORDER BY at, id`,
+        [hourly.map((s) => s.id), from, to]
+      );
+      const now = new Date();
+      for (const person of hourly) {
+        const perDay = workedMinutesByDay(
+          clockRows.filter((e) => e.staff_user_id === person.id),
+          attendanceRows.filter((r) => r.staff_user_id === person.id),
+          now
+        );
+        for (const [date, v] of perDay) worked[cellKey(person.id, date)] = v;
+      }
+    }
+
     res.json({
       year,
       month,
@@ -3071,8 +3232,11 @@ router.get('/hr/attendance', requireRoles(...HR_ROLES), async (req, res, next) =
         daily_rate: dailyRate(s.base_salary),
         paid_excuse_used: excuseUsedByStaff.get(s.id) || 0,
         paid_excuse_max: PAID_EXCUSE_MAX_PER_MONTH + (excuseGrants.get(Number(s.id)) || 0),
+        paid_by_hours: isWeeklyHoursStaff(s),
       })),
       cells,
+      worked,
+      emergency_holidays: emergencies,
     });
   } catch (e) {
     next(e);
@@ -3316,6 +3480,10 @@ router.post(
       const skipped = [];
       const errors = [];
       const writesByKey = new Map();
+      const importDates = parsed.map((r) => r.date).filter(Boolean).sort();
+      const emergencies = importDates.length
+        ? await listEmergencyHolidays(query, importDates[0], importDates[importDates.length - 1])
+        : [];
 
       for (const row of parsed) {
         if (!row.date) {
@@ -3349,6 +3517,10 @@ router.post(
         }
         if ((wfhByStaff.get(staff.id) || new Set()).has(row.date)) {
           skipped.push({ row: row.row, staff_user_id: staff.id, reason: 'approved_wfh' });
+          continue;
+        }
+        if (holidayFor(emergencies, staff, row.date)) {
+          skipped.push({ row: row.row, staff_user_id: staff.id, reason: 'emergency_holiday' });
           continue;
         }
 

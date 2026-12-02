@@ -8,8 +8,9 @@ const {
   weeklyHourlyRate,
   isWeeklyHoursStaff,
   dailyRate,
+  boxMinutes,
 } = require('./hrRules');
-const { weekBounds, clockedMinutes, requiredHoursForWeek, weekSummary, settleWeeklyHours } = require('./weeklyHours');
+const { weekBounds, clockedMinutes, workedMinutesByDay, requiredHoursForWeek, weekSummary, settleWeeklyHours } = require('./weeklyHours');
 
 describe('Own shift per staff member', () => {
   it('falls back to 11:00–19:00 and reads HH:MM:SS from the database', () => {
@@ -78,6 +79,35 @@ describe('Hours per week', () => {
     assert.equal(clockedMinutes(events, new Date('2026-11-25T10:00:00Z')), 270);
   });
 
+  it('an attendance box counts its check-in to check-out, in hours and minutes', () => {
+    assert.equal(boxMinutes('09:00', '17:30'), 510); // 8h 30m
+    assert.equal(boxMinutes('09:15:00', '13:05:00'), 230); // database HH:MM:SS
+    assert.equal(boxMinutes('22:00', '02:00'), 240); // past midnight
+    assert.equal(boxMinutes('09:00', null), 0); // no check-out yet
+    assert.equal(boxMinutes('', '17:00'), 0);
+    assert.equal(boxMinutes('10:00', '10:00'), 0);
+  });
+
+  it('a day with a full attendance box counts the box; other days count the clock-in sessions', () => {
+    const events = [
+      { work_date: '2026-11-22', kind: 'in', at: '2026-11-22T08:00:00Z' },
+      { work_date: '2026-11-22', kind: 'out', at: '2026-11-22T10:00:00Z' }, // 2 h on the clock
+      { work_date: '2026-11-23', kind: 'in', at: '2026-11-23T09:00:00Z' },
+      { work_date: '2026-11-23', kind: 'out', at: '2026-11-23T12:00:00Z' }, // 3 h on the clock
+    ];
+    const boxes = [
+      { work_date: '2026-11-22', check_in: '09:00', check_out: '16:45' }, // HR entered 7h 45m: replaces the 2 h
+      { work_date: '2026-11-24', check_in: '10:00', check_out: '14:30' }, // 4h 30m, no clock-in that day
+      { work_date: '2026-11-25', check_in: '10:00', check_out: null }, // no check-out: not a full box
+    ];
+    const days = workedMinutesByDay(events, boxes);
+    assert.deepEqual(days.get('2026-11-22'), { minutes: 465, source: 'box' });
+    assert.deepEqual(days.get('2026-11-23'), { minutes: 180, source: 'clock' });
+    assert.deepEqual(days.get('2026-11-24'), { minutes: 270, source: 'box' });
+    assert.equal(days.has('2026-11-25'), false);
+    assert.equal([...days.values()].reduce((t, d) => t + d.minutes, 0), 915); // 15h 15m
+  });
+
   it('lowers the target for approved leave, WFH, timed excuses and the first partial week', () => {
     const base = { weeklyHours: 20, daysOff: ['fri', 'sat'], from: '2026-11-21', to: '2026-11-27' }; // 5 working days, 4 h each
     assert.equal(requiredHoursForWeek(base).required_hours, 20);
@@ -91,7 +121,7 @@ describe('Hours per week', () => {
 });
 
 /** A tiny in-memory stand-in for the queries weeklyHours runs. */
-function fakeDb({ staff, events = [], leaves = [], wfh = [], paid = [] }) {
+function fakeDb({ staff, events = [], leaves = [], wfh = [], paid = [], boxes = [], emergencies = [] }) {
   const deductions = [];
   let nextId = 1;
   const query = async (sql, params = []) => {
@@ -100,6 +130,8 @@ function fakeDb({ staff, events = [], leaves = [], wfh = [], paid = [] }) {
       return { rows: events.filter((e) => e.staff_user_id === params[0] && e.work_date >= params[1] && e.work_date <= params[2]) };
     }
     if (/FROM staff_leave_requests/.test(sql)) return { rows: leaves.filter((l) => l.staff_user_id === params[0]) };
+    if (/FROM staff_attendance/.test(sql)) return { rows: boxes.filter((b) => b.staff_user_id === params[0] && b.work_date >= params[1] && b.work_date <= params[2]) };
+    if (/FROM staff_emergency_holidays/.test(sql)) return { rows: emergencies.filter((e) => e.start_date <= params[1] && e.end_date >= params[0]) };
     if (/FROM staff_wfh_requests/.test(sql)) return { rows: wfh.filter((w) => w.staff_user_id === params[0]) };
     if (/FROM staff_payroll_entries/.test(sql)) {
       return { rows: paid.some((p) => p.staff_user_id === params[0] && p.year === params[1] && p.month === params[2]) ? [{}] : [] };
@@ -169,6 +201,31 @@ describe('Settling the week', () => {
     const summary = await weekSummary(again.query, { ...marketer, weekly_hours_since: '2026-11-14' }, '2026-11-20', { now });
     assert.equal(summary.required_hours, 10.67);
     assert.equal(summary.short_hours, 2.67);
+  });
+
+  it('hours HR types into the attendance boxes count toward the week', async () => {
+    // Only 6 h on the phone clock, but HR recorded 09:00–17:00 on two days: 16 h, covered.
+    const events = [...session(7, '2026-11-15', '08:00', '14:00')];
+    const boxes = [
+      { staff_user_id: 7, work_date: '2026-11-15', check_in: '09:00', check_out: '17:00' },
+      { staff_user_id: 7, work_date: '2026-11-17', check_in: '09:00', check_out: '17:00' },
+    ];
+    const staff = { ...marketer, weekly_hours_since: '2026-11-14' };
+    const db = fakeDb({ staff: [staff], events, boxes });
+    const summary = await weekSummary(db.query, staff, '2026-11-20', { now });
+    assert.equal(summary.worked_hours, 16);
+    assert.equal(summary.deduction, 0);
+  });
+
+  it('an emergency paid holiday lowers the hours owed like a day of leave', async () => {
+    const staff = { ...marketer, weekly_hours_since: '2026-11-14' };
+    const emergencies = [{ id: 1, start_date: '2026-11-17', end_date: '2026-11-18', applies_to: 'all', roles: [], staff_ids: [] }];
+    const db = fakeDb({ staff: [staff], events: session(7, '2026-11-15', '08:00', '16:00'), emergencies });
+    const summary = await weekSummary(db.query, staff, '2026-11-20', { now });
+    assert.equal(summary.required_hours, 10.67); // 16 − 2 × 16/6
+    // Someone outside its scope still owes the full week.
+    const other = fakeDb({ staff: [staff], events: session(7, '2026-11-15', '08:00', '16:00'), emergencies: [{ ...emergencies[0], applies_to: 'roles', roles: ['operations'] }] });
+    assert.equal((await weekSummary(other.query, staff, '2026-11-20', { now })).required_hours, 16);
   });
 
   it('leaves a paid payroll month alone, and skips staff paid by shifts', async () => {
