@@ -38,6 +38,11 @@ export const colors = {
   infoTint: '#edf1f7',
   neutral: '#52677e',
   neutralTint: '#eef0f2',
+
+  // Staff chrome: the deep-navy band behind dashboards and hero summaries.
+  band: '#0f2c4d',
+  onBand: '#ffffff',
+  onBandSoft: 'rgba(255, 255, 255, 0.72)',
 } as const;
 
 export type ColorToken = keyof typeof colors;

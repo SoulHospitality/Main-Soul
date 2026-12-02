@@ -1,5 +1,5 @@
 export { AppText } from './app-text';
-export { Avatar, initialsOf } from './avatar';
+export { Avatar, initialsOf, tintFor } from './avatar';
 export { PrimaryButton, SecondaryButton } from './buttons';
 export { Card } from './card';
 export { ConfirmationDialog, Modal } from './dialogs';
@@ -8,5 +8,6 @@ export { Icon, type IconName } from './icon';
 export { AppHeader, BottomNavigation, type NavItem } from './navigation';
 export { ScreenContainer } from './screen-container';
 export { SearchInput } from './search-input';
+export { Segmented } from './segmented';
 export { StatusBadge, type Tone } from './status-badge';
 export { TextInput, type TextInputProps } from './text-input';

@@ -26,7 +26,9 @@ export function ErrorState({
 }) {
   return (
     <View style={styles.block} accessibilityRole="alert">
-      <Icon name="cloud-offline-outline" size={32} color={colors.textSecondary} />
+      <View style={styles.badge}>
+        <Icon name="cloud-offline-outline" size={30} color={colors.textSecondary} />
+      </View>
       <AppText variant="heading" style={styles.text}>
         {title}
       </AppText>
@@ -56,7 +58,9 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.block}>
-      <Icon name={icon} size={32} color={colors.textSecondary} />
+      <View style={[styles.badge, styles.badgeBrand]}>
+        <Icon name={icon} size={30} color={colors.primary} />
+      </View>
       <AppText variant="heading" style={styles.text}>
         {title}
       </AppText>
@@ -74,4 +78,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   block: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   text: { textAlign: 'center', maxWidth: 320 },
+  badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, marginBottom: spacing.xs },
+  badgeBrand: { backgroundColor: colors.surfaceSelected },
 });

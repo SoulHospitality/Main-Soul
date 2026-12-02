@@ -22,6 +22,12 @@ export const type = {
   label: { fontFamily: medium, fontSize: 15, lineHeight: 20, color: colors.text },
   secondary: { fontFamily: regular, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   caption: { fontFamily: medium, fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  /** Dense secondary lines in staff lists (unit · dates · agent). */
+  meta: { fontFamily: regular, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+  /** Section labels above grouped content: small, spaced capitals. */
+  overline: { fontFamily: semibold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textSecondary },
+  /** Big numbers on dashboards and money strips. */
+  stat: { fontFamily: semibold, fontSize: 26, lineHeight: 30, letterSpacing: -0.5, fontVariant: ['tabular-nums'], color: colors.text },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;

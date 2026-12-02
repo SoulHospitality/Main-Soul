@@ -69,8 +69,8 @@ export function BottomNavigation({
             onPress={() => onSelect(item.key)}
             style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
           >
-            <View>
-              <Icon name={active ? (item.icon.replace(/-outline$/, '') as IconName) : item.icon} color={tint} />
+            <View style={[styles.pill, active && styles.pillOn]}>
+              <Icon name={active ? (item.icon.replace(/-outline$/, '') as IconName) : item.icon} color={tint} size={sizes.iconSm + 2} />
               {count ? (
                 <View style={styles.badge}>
                   <AppText variant="caption" style={styles.badgeText}>
@@ -79,7 +79,7 @@ export function BottomNavigation({
                 </View>
               ) : null}
             </View>
-            <AppText variant="caption" numberOfLines={1} style={{ color: tint }}>
+            <AppText variant="caption" numberOfLines={1} style={[styles.tabLabel, { color: tint }, active && styles.tabLabelOn]}>
               {item.label}
             </AppText>
           </Pressable>
@@ -103,11 +103,15 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xxs,
   },
   tab: { flex: 1, minHeight: sizes.tabBarHeight - spacing.xs, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radii.sm },
-  tabPressed: { backgroundColor: colors.surfaceSelected },
+  tabPressed: { opacity: 0.7 },
+  pill: { width: 56, height: 30, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.surfaceSelected },
+  tabLabel: { fontSize: 11, lineHeight: 14 },
+  tabLabelOn: { fontFamily: 'GeneralSans-Semibold' },
   badge: {
     position: 'absolute',
-    top: -4,
-    left: sizes.icon - 6,
+    top: -2,
+    right: 6,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 4,

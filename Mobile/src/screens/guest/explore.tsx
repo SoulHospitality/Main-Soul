@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCatalog, useUnits } from '@/api/guest-queries';
 import { Chip, UnitCard } from '@/components/guest';
 import { Pulse } from '@/components/motion';
-import { AppText, EmptyState, ErrorState, SearchInput, SecondaryButton } from '@/components/ui';
+import { AppText, EmptyState, ErrorState, SearchInput, SecondaryButton, Segmented } from '@/components/ui';
 import { useT } from '@/i18n';
 import { colors, radii, screenPadding, spacing } from '@/theme';
 import { SaveButton } from './shared';
@@ -76,12 +76,14 @@ export function GuestExplore() {
           ))}
         </ScrollView>
       ) : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label={`${t('explore.guestsFilter')}: ${t('explore.anyGuests')}`} selected={!guests} onPress={() => setGuests(undefined)} />
-        {GUEST_OPTIONS.map((g) => (
-          <Chip key={g} label={`${g}+`} selected={guests === g} onPress={() => setGuests(g)} />
-        ))}
-      </ScrollView>
+      <View style={styles.guestsRow}>
+        <AppText variant="overline">{t('explore.guestsFilter')}</AppText>
+        <Segmented
+          items={[{ key: 'any', label: t('explore.anyGuests') }, ...GUEST_OPTIONS.map((g) => ({ key: String(g), label: `${g}+` }))]}
+          value={guests ? String(guests) : 'any'}
+          onChange={(k) => setGuests(k === 'any' ? undefined : Number(k))}
+        />
+      </View>
       {units.data ? <AppText variant="secondary">{total === 1 ? t('explore.oneResult') : t('explore.results', { count: total })}</AppText> : null}
     </View>
   );
@@ -128,5 +130,6 @@ const styles = StyleSheet.create({
   chips: { gap: spacing.xs, paddingRight: spacing.lg },
   state: { paddingVertical: spacing.xl, gap: spacing.sm },
   more: { marginVertical: spacing.lg },
+  guestsRow: { gap: spacing.xxs },
   skeleton: { height: 300, borderRadius: radii.lg, backgroundColor: colors.surfaceMuted },
 });

@@ -12,12 +12,13 @@ const tones: Record<Tone, { fg: string; bg: string }> = {
   neutral: { fg: colors.neutral, bg: colors.neutralTint },
 };
 
-/** Status always has words; colour only reinforces them. */
+/** Status always has words; the dot and tint only reinforce them. */
 export function StatusBadge({ tone, label }: { tone: Tone; label: string }) {
   const t = tones[tone];
   return (
     <View style={[styles.badge, { backgroundColor: t.bg }]}>
-      <AppText variant="caption" style={{ color: t.fg }}>
+      <View style={[styles.dot, { backgroundColor: t.fg }]} />
+      <AppText variant="caption" style={{ color: t.fg }} numberOfLines={1}>
         {label}
       </AppText>
     </View>
@@ -25,5 +26,15 @@ export function StatusBadge({ tone, label }: { tone: Tone; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  badge: { alignSelf: 'flex-start', paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs - 1, borderRadius: radii.full },
+  badge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: spacing.xs,
+    paddingRight: spacing.xs + 2,
+    paddingVertical: 3,
+    borderRadius: radii.full,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
 });

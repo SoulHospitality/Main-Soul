@@ -17,7 +17,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && !selected && styles.chipPressed]}
     >
-      <AppText variant="label" style={{ color: selected ? colors.onPrimary : colors.text }}>
+      <AppText variant="label" style={[styles.chipText, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1}>
         {label}
       </AppText>
     </Pressable>
@@ -66,9 +66,10 @@ export function Section({ title, action, children }: { title: string; action?: R
 }
 
 const styles = StyleSheet.create({
+  chipText: { fontSize: 14, lineHeight: 18 },
   chip: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
+    minHeight: 34,
+    paddingHorizontal: 14,
     justifyContent: 'center',
     borderRadius: radii.full,
     backgroundColor: colors.surface,
