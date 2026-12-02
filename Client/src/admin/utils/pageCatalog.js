@@ -114,7 +114,7 @@ export const PAGE_GROUPS = [
       { key: 'hr_rules', label: 'HR rules', levels: RW },
       { key: 'payslip', label: 'Payslip', levels: R },
       { key: 'payroll', label: 'Payrolls', levels: RW },
-      { key: 'job_offers', label: 'Job offers', levels: RW },
+      { key: 'job_offers', label: 'Job posts', levels: RW },
     ],
   },
 ];

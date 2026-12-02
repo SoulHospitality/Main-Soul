@@ -110,7 +110,7 @@ export const NAV_SECTIONS = [
       { path: '/admin/hr-rules', label: 'HR rules', icon: Sliders, page: 'hr_rules' },
       { path: '/admin/payslip', label: 'Payslip', icon: Receipt, page: 'payslip', excludeRoles: ['admin'] },
       { path: '/admin/payroll', label: 'Payrolls', icon: Wallet, page: 'payroll' },
-      { path: '/admin/job-offers', label: 'Job offers', icon: ClipboardList, page: 'job_offers', badge: 'job_pending' },
+      { path: '/admin/job-offers', label: 'Job posts', icon: ClipboardList, page: 'job_offers', badge: 'job_pending' },
     ],
   },
 ];

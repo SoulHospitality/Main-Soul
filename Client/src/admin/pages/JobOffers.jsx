@@ -71,10 +71,10 @@ export default function JobOffers() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recruitment-jobs'] });
       qc.invalidateQueries({ queryKey: ['recruitment-summary'] });
-      toast.success(editId ? 'Job offer updated' : 'Job offer posted');
+      toast.success(editId ? 'Job post updated' : 'Job post published');
       closeModal();
     },
-    onError: (e) => toast.error(e.response?.data?.error || 'Could not save job offer'),
+    onError: (e) => toast.error(e.response?.data?.error || 'Could not save job post'),
   });
 
   const toggleOpen = useMutation({
@@ -82,9 +82,9 @@ export default function JobOffers() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['recruitment-jobs'] });
       qc.invalidateQueries({ queryKey: ['recruitment-summary'] });
-      toast.success(vars.is_open ? 'Offer is live on Careers' : 'Offer closed');
+      toast.success(vars.is_open ? 'Job post is live on Careers' : 'Job post closed');
     },
-    onError: (e) => toast.error(e.response?.data?.error || 'Could not update offer'),
+    onError: (e) => toast.error(e.response?.data?.error || 'Could not update job post'),
   });
 
   const removeJob = useMutation({
@@ -93,10 +93,10 @@ export default function JobOffers() {
       qc.invalidateQueries({ queryKey: ['recruitment-jobs'] });
       qc.invalidateQueries({ queryKey: ['recruitment-applications'] });
       qc.invalidateQueries({ queryKey: ['recruitment-summary'] });
-      toast.success('Job offer deleted');
+      toast.success('Job post deleted');
       setDeleteJob(null);
     },
-    onError: (e) => toast.error(e.response?.data?.error || 'Could not delete offer'),
+    onError: (e) => toast.error(e.response?.data?.error || 'Could not delete job post'),
   });
 
   const updateStatus = useMutation({
@@ -198,7 +198,7 @@ export default function JobOffers() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="page-header mb-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-soul-muted">HR</p>
-          <h1 className="page-title mt-1">Job offers</h1>
+          <h1 className="page-title mt-1">Job posts</h1>
           <p className="page-subtitle">
             Post openings to the public Careers page and review CVs that come in.
           </p>
@@ -210,14 +210,14 @@ export default function JobOffers() {
           </a>
           <button type="button" onClick={openCreate} className="btn-primary">
             <Plus className="w-4 h-4" />
-            Post offer
+            Post job
           </button>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Open offers</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Open job posts</p>
           <p className="mt-2 text-3xl font-bold text-[#283f5e]">{summary?.openJobs ?? 0}</p>
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
@@ -238,7 +238,7 @@ export default function JobOffers() {
             tab === 'offers' ? 'bg-soul-blue text-white' : 'bg-white border border-soul-line text-soul-blue'
           }`}
         >
-          Offers
+          Job posts
         </button>
         <button
           type="button"
@@ -259,7 +259,7 @@ export default function JobOffers() {
         {tab === 'applications' ? (
           <>
             <select className="input w-48" value={jobFilter} onChange={(e) => setJobFilter(e.target.value)}>
-              <option value="">All offers</option>
+              <option value="">All job posts</option>
               {jobs.map((job) => (
                 <option key={job.id} value={job.id}>
                   {job.title}
@@ -284,11 +284,11 @@ export default function JobOffers() {
         ) : filteredJobs.length === 0 ? (
           <EmptyState
             icon={Briefcase}
-            title="No job offers yet"
+            title="No job posts yet"
             action={
               <button type="button" onClick={openCreate} className="btn-primary">
                 <Plus className="w-4 h-4" />
-                Post offer
+                Post job
               </button>
             }
           />
@@ -356,7 +356,7 @@ export default function JobOffers() {
               <thead>
                 <tr>
                   <th>Applicant</th>
-                  <th>Offer</th>
+                  <th>Job post</th>
                   <th>CV</th>
                   <th>Status</th>
                   <th>Applied</th>
@@ -421,14 +421,14 @@ export default function JobOffers() {
       <Modal
         open={modalOpen}
         onClose={closeModal}
-        title={editId ? 'Edit job offer' : 'Post job offer'}
+        title={editId ? 'Edit job post' : 'New job post'}
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={closeModal}>
               Cancel
             </button>
             <button type="button" className="btn-primary" disabled={saveJob.isPending} onClick={submitJob}>
-              {saveJob.isPending ? 'Saving…' : editId ? 'Save' : 'Post offer'}
+              {saveJob.isPending ? 'Saving…' : editId ? 'Save' : 'Post job'}
             </button>
           </>
         }
@@ -494,7 +494,7 @@ export default function JobOffers() {
         open={!!deleteJob}
         onClose={() => setDeleteJob(null)}
         onConfirm={() => deleteJob && removeJob.mutate(deleteJob.id)}
-        title="Delete job offer"
+        title="Delete job post"
         message={`Delete “${deleteJob?.title || ''}”? This also removes its applications.`}
         confirmText="Delete"
         danger
