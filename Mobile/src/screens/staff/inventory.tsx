@@ -11,7 +11,7 @@ import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, SearchInput, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
 import { canOpenPage, canPublishUnits } from '@/pms/access';
 import { colors, radii, screenPadding, spacing } from '@/theme';
-import { Field, label, ListRow, LoadError, PageGate, SkeletonRows, StackScreen } from './shared';
+import { Field, label, ListRow, LoadError, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 
 type Unit = PmsUnit & { listing_unpublished?: boolean };
 
@@ -68,7 +68,7 @@ function UnitList() {
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={12}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={
         <RefreshControl
           refreshing={units.isRefetching}
@@ -104,6 +104,7 @@ function UnitList() {
         const listing = listingState(item);
         return (
           <ListRow
+            icon="business-outline"
             title={[item.unit_number, item.title].filter(Boolean).join(' · ') || 'Unit'}
             subtitle={[item.project || item.compound, item.area, item.beds != null ? `${item.beds} BR` : null].filter(Boolean).join(' · ')}
             badge={{ tone: listing.tone, label: listing.label }}

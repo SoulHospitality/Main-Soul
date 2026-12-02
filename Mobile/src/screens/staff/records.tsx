@@ -13,7 +13,7 @@ import { env } from '@/config/env';
 import { canOpenPage, MOBILE_MODULES, type ModuleKey } from '@/pms/access';
 import { HIDDEN_FIELD, RECORD_PAGES, recordPagesFor, rowsOf, websiteOnlyFor, type RecordAction, type RecordPage, type Row } from '@/pms/records';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
-import { Field, fullDay, label, ListRow, LoadError, NoAccess, PageGate, SkeletonRows, StackScreen } from './shared';
+import { Field, fullDay, label, ListRow, LoadError, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 
 const TONE: Record<string, Tone> = {
   open: 'warning', pending: 'warning', held: 'warning', called: 'info', done: 'success', resolved: 'success', signed: 'success', confirmed: 'success',
@@ -152,7 +152,7 @@ function RecordList({ p }: { p: RecordPage }) {
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={15}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
@@ -163,7 +163,7 @@ function RecordList({ p }: { p: RecordPage }) {
       ListEmptyComponent={q.isLoading ? <SkeletonRows /> : q.error ? <LoadError error={q.error} what={p.title.toLowerCase()} onRetry={() => void q.refetch()} /> : <EmptyState icon={p.icon} title="Nothing here" />}
       ListFooterComponent={<WebLink p={p} />}
       renderItem={({ item }) => (
-        <ListRow title={p.title_(item) || '—'} subtitle={p.subtitle(item)} badge={badgeOf(p.status?.(item))} onPress={idOf(p, item) ? () => router.push(`/staff/records/${p.key}/${encodeURIComponent(idOf(p, item))}`) : undefined} />
+        <ListRow icon={p.icon} title={p.title_(item) || '—'} subtitle={p.subtitle(item)} badge={badgeOf(p.status?.(item))} onPress={idOf(p, item) ? () => router.push(`/staff/records/${p.key}/${encodeURIComponent(idOf(p, item))}`) : undefined} />
       )}
     />
   );
@@ -351,7 +351,7 @@ function ScheduleDay() {
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={15}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>

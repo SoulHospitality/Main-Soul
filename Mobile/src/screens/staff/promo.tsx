@@ -10,7 +10,7 @@ import { Chip } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type Tone } from '@/components/ui';
 import { canWritePage } from '@/pms/access';
 import { colors, screenPadding, spacing } from '@/theme';
-import { Field, fullDay, ListRow, LoadError, money, PageGate, SkeletonRows, StackScreen } from './shared';
+import { Field, fullDay, ListRow, LoadError, money, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 
 type Filter = 'active' | 'inactive' | 'expired' | 'all';
 
@@ -48,7 +48,7 @@ function PromoList() {
       keyExtractor={(p) => String(p.id)}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
@@ -66,6 +66,7 @@ function PromoList() {
         const st = promoState(item);
         return (
           <ListRow
+            icon="pricetag-outline"
             title={item.code}
             subtitle={[discountText(item), `${item.used_count}${item.max_uses != null ? ` / ${item.max_uses}` : ''} used`, item.expires_at ? `until ${fullDay(item.expires_at)}` : null].filter(Boolean).join(' · ')}
             badge={{ tone: st.tone, label: st.label }}

@@ -161,7 +161,8 @@ describe('dashboard', () => {
     await start(RESERVATIONS);
     expect(await screen.findByLabelText('Your arrivals today: 1')).toBeOnTheScreen();
     expect(screen.getByLabelText('Your departures today: 1')).toBeOnTheScreen();
-    expect(screen.getByText('Sara Nabil')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Leaving 1' }));
+    expect(await screen.findByText('Sara Nabil')).toBeOnTheScreen();
     expect(asked('get', '/pms/dashboard/stats')).toHaveLength(0);
   });
 
@@ -200,8 +201,8 @@ describe('inbox', () => {
     await start(RESERVATIONS, '/staff/inbox');
     expect(await screen.findByText('Hana Fathy')).toBeOnTheScreen();
     expect(screen.getByText('2 new')).toBeOnTheScreen();
-    expect(screen.getByText('Unassigned 3')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText('Unassigned 3'));
+    expect(screen.getByRole('tab', { name: 'Unassigned, 3' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Unassigned, 3' }));
     await waitFor(() => expect(asked('get', '/pms/inbox/conversations').some((r) => r.params?.assigned === 'none' && r.params?.view === 'open')).toBe(true));
     await fireEvent.changeText(screen.getByPlaceholderText('Search name or phone'), 'Hana');
     await waitFor(() => expect(asked('get', '/pms/inbox/conversations').some((r) => r.params?.search === 'Hana')).toBe(true), { timeout: 2000 });

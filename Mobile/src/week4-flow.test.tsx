@@ -69,9 +69,9 @@ describe('operations', () => {
     await start(OPS, '/staff/operations');
     expect(await screen.findByText('Laila Mostafa')).toBeOnTheScreen();
     expect(screen.getByText('To collect EGP 20,600')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Cleaning' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Cleaning' })).toBeOnTheScreen();
     // Operations agents have no Check-in comments page (supervisors do).
-    expect(screen.queryByRole('button', { name: 'Comments' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Comments' })).toBeNull();
     expect(asked('get', '/pms/ops/checkins-today')[0]!.params).toEqual({ range: 'today' });
   });
 

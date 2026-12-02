@@ -29,11 +29,11 @@ import {
 } from '@/api/pms-queries';
 import { useSession } from '@/auth/session-store';
 import { Chip } from '@/components/guest';
-import { AppText, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
+import { type IconName, AppText, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
 import { canOpenPage, canWritePage } from '@/pms/access';
 import { useInboxChannel } from '@/realtime/socket';
-import { colors, radii, screenPadding, sizes, spacing, type } from '@/theme';
-import { day, label, ListRow, LiveStatus, LoadError, PageGate, SkeletonRows, StackScreen, timeAgo } from './shared';
+import { colors, radii, screenPadding, shadows, sizes, spacing, type } from '@/theme';
+import { day, label, ListRow, LiveStatus, LoadError, PageGate, SkeletonRows, StackScreen, timeAgo, RowGap, StaffHeader, Segmented } from './shared';
 
 export const CHAT_STATUS: Record<ChatStatus, { tone: Tone; text: string }> = {
   needs_reply: { tone: 'warning', text: 'Needs reply' },
@@ -41,6 +41,8 @@ export const CHAT_STATUS: Record<ChatStatus, { tone: Tone; text: string }> = {
   snoozed: { tone: 'info', text: 'Snoozed' },
   closed: { tone: 'neutral', text: 'Closed' },
 };
+
+const CHANNEL_ICON: Record<string, IconName> = { whatsapp: 'logo-whatsapp', instagram: 'logo-instagram', messenger: 'logo-facebook', website: 'globe-outline', email: 'mail' };
 
 type Queue = 'mine' | 'unassigned' | 'open';
 const QUEUES: { key: Queue; text: string }[] = [
@@ -111,21 +113,22 @@ function InboxList() {
       keyExtractor={(c) => String(c.id)}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
-          <AppText variant="title" accessibilityRole="header">
-            Inbox
-          </AppText>
+          <StaffHeader
+            title="Inbox"
+            subtitle={counts ? `${counts.states.needs_reply} need a reply · ${counts.states.unread} unread` : undefined}
+            right={
+              <Pressable accessibilityRole="button" accessibilityLabel="Urgent calls" onPress={() => router.push('/staff/records/urgent-calls')} hitSlop={spacing.xs} style={styles.roundAction}>
+                <Icon name="call-outline" size={sizes.iconSm} color={colors.primary} />
+              </Pressable>
+            }
+          />
           <LiveStatus />
-          <SecondaryButton title="Urgent calls" icon="call-outline" onPress={() => router.push('/staff/records/urgent-calls')} />
           <SearchInput value={search} onChangeText={setSearch} placeholder="Search name or phone" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {QUEUES.map((x) => (
-              <Chip key={x.key} label={queueCount[x.key] != null ? `${x.text} ${queueCount[x.key]}` : x.text} selected={queue === x.key} onPress={() => setQueue(x.key)} />
-            ))}
-          </ScrollView>
+          <Segmented items={QUEUES.map((x) => ({ key: x.key, label: x.text, count: queueCount[x.key] }))} value={queue} onChange={setQueue} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {STATES.map((x) => {
               const n = x.key ? counts?.states?.[x.key] : undefined;
@@ -152,6 +155,8 @@ function ConversationListRow({ c, onPress }: { c: ConversationRow; onPress: () =
   const who = c.assignees?.length ? c.assignees.map((a) => a.name).join(', ') : 'Unassigned';
   return (
     <ListRow
+      avatar={c.customer_name || c.phone || 'Guest'}
+      avatarBadge={CHANNEL_ICON[c.channel_kind] ?? 'chatbubble'}
       title={c.customer_name || c.phone || `Chat #${c.id}`}
       subtitle={[c.last_message_preview, `${label(c.channel_kind)} · ${who}`].filter(Boolean).join('\n')}
       meta={timeAgo(c.last_message_at)}
@@ -502,6 +507,7 @@ const styles = StyleSheet.create({
   chips: { gap: spacing.xs, paddingRight: spacing.lg },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  roundAction: { width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.surface, boxShadow: shadows.card, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', gap: spacing.xs },
   headerBtn: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
   statusBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: screenPadding, paddingVertical: spacing.xs },

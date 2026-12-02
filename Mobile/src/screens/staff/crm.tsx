@@ -10,7 +10,7 @@ import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, SearchInput, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
 import { canOpenPage, canWritePage } from '@/pms/access';
 import { colors, screenPadding, spacing } from '@/theme';
-import { day, Field, label, ListRow, LoadError, PageGate, SkeletonRows, StackScreen, timeAgo } from './shared';
+import { day, Field, label, ListRow, LoadError, PageGate, SkeletonRows, StackScreen, timeAgo, RowGap } from './shared';
 
 const STAGE_TONE: Record<Lead['stage_kind'], Tone> = { open: 'info', won: 'success', lost: 'neutral' };
 
@@ -49,7 +49,7 @@ function LeadList() {
       keyExtractor={(l) => String(l.id)}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={leads.isRefetching} onRefresh={() => void leads.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
@@ -80,6 +80,7 @@ function LeadList() {
       }
       renderItem={({ item }) => (
         <ListRow
+          avatar={item.customer_name || item.phone || 'Lead'}
           title={item.customer_name || item.phone || `Lead #${item.id}`}
           subtitle={[item.project, item.check_in ? `${day(item.check_in)} → ${day(item.check_out)}` : null, item.owner_name].filter(Boolean).join(' · ')}
           meta={timeAgo(item.updated_at)}

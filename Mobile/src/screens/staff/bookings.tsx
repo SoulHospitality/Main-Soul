@@ -8,10 +8,10 @@ import { useReservation, useReservations, useStayAction } from '@/api/pms-querie
 import { useSession } from '@/auth/session-store';
 import { todayInCairo } from '@/booking/stay';
 import { Chip, Section } from '@/components/guest';
-import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton, StatusBadge } from '@/components/ui';
+import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton } from '@/components/ui';
 import { canOpenPage, canRunCheckins } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
-import { day, Field, fullDay, label, ListRow, LoadError, money, PageGate, PAYMENT_TONE, RESERVATION_TONE, SkeletonRows, StackScreen } from './shared';
+import { day, Field, label, ListRow, LoadError, money, PageGate, PAYMENT_TONE, RESERVATION_TONE, SkeletonRows, StackScreen, RowGap, StaffHeader, MoneyStrip, StayHero } from './shared';
 import { SectionLinks } from './records';
 
 type Filter = 'upcoming' | 'arriving' | 'leaving' | 'in_house' | 'pending' | 'cancelled' | 'all';
@@ -67,9 +67,7 @@ function BookingsHome() {
   if (reservations) return <BookingList />;
   return (
     <View style={styles.pad}>
-      <AppText variant="title" accessibilityRole="header">
-        Bookings
-      </AppText>
+      <StaffHeader title="Bookings" />
       <SectionLinks module="bookings" embedded />
     </View>
   );
@@ -89,13 +87,11 @@ function BookingList() {
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={15}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.header}>
-          <AppText variant="title" accessibilityRole="header">
-            Bookings
-          </AppText>
+          <StaffHeader title="Bookings" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
           <SearchInput value={search} onChangeText={setSearch} placeholder="Guest, phone, unit or booking number" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {FILTERS.map((f) => (
@@ -117,6 +113,7 @@ function BookingList() {
       }
       renderItem={({ item }) => (
         <ListRow
+          avatar={item.guest_name || 'Guest'}
           title={item.guest_name || `Booking #${item.id}`}
           subtitle={`${item.unit_name ?? 'Unit'}${item.project ? ` · ${item.project}` : ''}\n${day(item.check_in)} → ${day(item.check_out)}`}
           meta={`#${item.id}`}
@@ -174,41 +171,46 @@ function BookingDetail({ id }: { id: number }) {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={r.isRefetching} onRefresh={() => void r.refetch()} tintColor={colors.primary} />}
     >
-      <AppText variant="title" selectable>
-        {b.guest_name || 'Guest'}
-      </AppText>
-      <View style={styles.badges}>
-        <StatusBadge tone={RESERVATION_TONE[b.status] ?? 'neutral'} label={label(b.status)} />
-        {b.payment_status ? <StatusBadge tone={PAYMENT_TONE[b.payment_status] ?? 'neutral'} label={`Payment: ${label(b.payment_status)}`} /> : null}
-      </View>
-      <Section title="Stay">
+      <StayHero
+        name={b.guest_name || 'Guest'}
+        place={[b.unit_name, b.unit_title !== b.unit_name ? b.unit_title : null, b.project].filter(Boolean).join(' · ')}
+        checkIn={b.check_in}
+        checkOut={b.check_out}
+        nights={b.nights}
+        badges={[
+          { tone: RESERVATION_TONE[b.status] ?? 'neutral', label: label(b.status) },
+          ...(b.payment_status ? [{ tone: PAYMENT_TONE[b.payment_status] ?? 'neutral', label: `Payment: ${label(b.payment_status)}` }] : []),
+        ]}
+      />
+      {b.total_amount != null ? (
+        <MoneyStrip
+          items={[
+            { label: 'Total', value: money(b.total_amount, b.currency) },
+            { label: 'Paid', value: money(b.amount_paid ?? 0, b.currency), tone: 'success' },
+            ...(b.amount_to_pay != null ? [{ label: 'To collect', value: money(b.amount_to_pay, b.currency), tone: b.amount_to_pay > 0 ? ('warning' as const) : undefined }] : []),
+          ]}
+        />
+      ) : null}
+      <Section title="Guest">
         <Card>
-          <Field name="Unit" value={[b.unit_name, b.unit_title !== b.unit_name ? b.unit_title : null].filter(Boolean).join(' · ')} />
-          <Field name="Project" value={b.project} />
-          <Field name="Check-in" value={fullDay(b.check_in)} />
-          <Field name="Check-out" value={fullDay(b.check_out)} />
-          <Field name="Nights" value={b.nights} />
+          <Field name="Phone" value={b.guest_phone} selectable />
+          <Field name="Email" value={b.guest_email} selectable />
+          {b.guest_phone ? (
+            <View style={styles.contactRow}>
+              <SecondaryButton title="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${b.guest_phone}`)} style={styles.flex} />
+              <SecondaryButton title="WhatsApp" icon="logo-whatsapp" onPress={() => Linking.openURL(`https://wa.me/${String(b.guest_phone).replace(/\D/g, '')}`)} style={styles.flex} />
+            </View>
+          ) : null}
+        </Card>
+      </Section>
+      <Section title="Details">
+        <Card>
+          <Field name="Booking" value={`#${b.id}`} selectable />
           <Field name="Source" value={label(b.booking_source)} />
           <Field name="Sales" value={b.sales_person_name} />
           <Field name="Created by" value={b.created_by_name} />
         </Card>
       </Section>
-      <Section title="Guest">
-        <Card>
-          <Field name="Phone" value={b.guest_phone} selectable />
-          <Field name="Email" value={b.guest_email} selectable />
-        </Card>
-        {b.guest_phone ? <SecondaryButton title="Call guest" icon="call-outline" onPress={() => Linking.openURL(`tel:${b.guest_phone}`)} /> : null}
-      </Section>
-      {b.total_amount != null ? (
-        <Section title="Payment">
-          <Card>
-            <Field name="Total" value={money(b.total_amount, b.currency)} />
-            <Field name="Paid" value={money(b.amount_paid ?? 0, b.currency)} />
-            {b.amount_to_pay != null ? <Field name="To collect" value={money(b.amount_to_pay, b.currency)} /> : null}
-          </Card>
-        </Section>
-      ) : null}
       {b.notes || b.booking_notes ? (
         <Section title="Notes">
           <Card>
@@ -267,6 +269,8 @@ const styles = StyleSheet.create({
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   detail: { padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xxxl },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxs },
+  flex: { flex: 1 },
+  contactRow: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },
   comment: { minHeight: 80, padding: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, textAlignVertical: 'top' },
   error: { color: colors.danger },
 });

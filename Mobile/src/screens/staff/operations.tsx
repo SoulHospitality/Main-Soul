@@ -8,17 +8,17 @@ import { toApiError } from '@/api/errors';
 import { useCheckinComments, useCleans, useOpsAction, useOpsAgents, useOpsCheckins, useOpsCheckouts, type OpsAction } from '@/api/week4-queries';
 import { useSession } from '@/auth/session-store';
 import { Chip, Section } from '@/components/guest';
-import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, PrimaryButton, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
+import { type IconName, AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, PrimaryButton, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
 import { canOpenPage, canOps } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
-import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen } from './shared';
+import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap, StaffHeader, Segmented, MoneyStrip, StayHero } from './shared';
 import { SectionLinks } from './records';
 
 type OpsSection = 'checkins' | 'checkouts' | 'cleans' | 'comments' | 'more';
 const OPS_PAGES = ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'];
 const SECTIONS: { key: OpsSection; text: string; page: string }[] = [
-  { key: 'checkins', text: 'Check-ins', page: 'ops_checkins' },
-  { key: 'checkouts', text: 'Check-outs', page: 'ops_checkins' },
+  { key: 'checkins', text: 'Arrivals', page: 'ops_checkins' },
+  { key: 'checkouts', text: 'Departures', page: 'ops_checkins' },
   { key: 'cleans', text: 'Cleaning', page: 'hk_today' },
   { key: 'comments', text: 'Comments', page: 'ops_comments' },
 ];
@@ -60,20 +60,14 @@ export function StaffOperations() {
 
 function OperationsHub() {
   const user = useSession((s) => s.staffUser);
-  const sections = [...SECTIONS.filter((s) => canOpenPage(user, s.page)), { key: 'more' as const, text: 'More pages', page: '' }];
+  const sections = [...SECTIONS.filter((s) => canOpenPage(user, s.page)), { key: 'more' as const, text: 'More', page: '' }];
   const [section, setSection] = useState<OpsSection>(sections[0]!.key);
   const [range, setRange] = useState<OpsRange>('today');
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <AppText variant="title" accessibilityRole="header">
-          Operations
-        </AppText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {sections.map((s) => (
-            <Chip key={s.key} label={s.text} selected={section === s.key} onPress={() => setSection(s.key)} />
-          ))}
-        </ScrollView>
+        <StaffHeader title="Operations" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
+        <Segmented items={sections.map((s) => ({ key: s.key, label: s.text }))} value={section} onChange={setSection} />
         {section !== 'comments' && section !== 'more' ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {RANGES.map((r) => (
@@ -113,7 +107,7 @@ function OpsList<T>({
       data={query.data ?? []}
       keyExtractor={keyOf}
       contentContainerStyle={styles.list}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.primary} />}
       ListEmptyComponent={
         query.isLoading ? (
@@ -140,6 +134,7 @@ function CheckinList({ range }: { range: OpsRange }) {
       keyOf={(c) => String(c.id)}
       render={(c) => (
         <ListRow
+          avatar={c.guest_name || 'Guest'}
           title={c.guest_name || `Booking #${c.id}`}
           subtitle={`${unitOf(c)}\n${day(c.check_in)} · ${c.ops_assignee_name ? `Agent: ${c.ops_assignee_name}` : 'No agent yet'}`}
           badge={checkinStage(c)}
@@ -161,6 +156,7 @@ function CheckoutList({ range }: { range: OpsRange }) {
       keyOf={(c) => String(c.id)}
       render={(c) => (
         <ListRow
+          avatar={c.guest_name || 'Guest'}
           title={c.guest_name || `Booking #${c.id}`}
           subtitle={`${unitOf(c)}\n${day(c.check_out)} · ${c.ops_checkout_assignee_name ? `Agent: ${c.ops_checkout_assignee_name}` : 'No agent yet'}`}
           badge={c.status === 'checked_out' ? { tone: 'success', label: 'Checked out' } : { tone: 'warning', label: label(c.status) }}
@@ -182,6 +178,7 @@ function CleanList({ range }: { range: OpsRange }) {
       keyOf={(t) => String(t.task_id)}
       render={(t) => (
         <ListRow
+          icon="sparkles-outline"
           title={unitOf(t)}
           subtitle={[t.clean_date ? day(t.clean_date) : null, t.guest_name ? `Next guest: ${t.guest_name}` : null, t.assignee_name ? `Agent: ${t.assignee_name}` : 'No agent yet']
             .filter(Boolean)
@@ -211,7 +208,8 @@ function CommentList() {
         keyOf={(c) => String(c.id)}
         render={(c) => (
           <ListRow
-            title={c.guest_name || `Booking #${c.id}`}
+            avatar={c.guest_name || 'Guest'}
+          title={c.guest_name || `Booking #${c.id}`}
             subtitle={`${unitOf(c)} · ${c.comment_by_name ?? ''}\n${c.comment ?? ''}`}
             badge={c.reviewed ? { tone: 'success', label: 'Reviewed' } : { tone: 'warning', label: 'To review' }}
             onPress={() => router.push(`/staff/ops/comment/${c.id}`)}
@@ -320,11 +318,34 @@ function NoteInput({ value, onChange, placeholder }: { value: string; onChange: 
   );
 }
 
-function Step({ done, text }: { done: boolean; text: string }) {
+/** Where a check-in stands, left to right in the order the server requires. */
+function Steps({ steps }: { steps: { done: boolean; text: string; icon: IconName }[] }) {
   return (
-    <View style={styles.step} accessibilityLabel={`${text}: ${done ? 'done' : 'not yet'}`}>
-      <Icon name={done ? 'checkmark-circle' : 'ellipse-outline'} color={done ? colors.success : colors.textSecondary} />
-      <AppText variant="body">{text}</AppText>
+    <View style={styles.steps}>
+      {steps.map((st, i) => (
+        <View key={st.text} style={styles.stepCol} accessible accessibilityLabel={`${st.text}: ${st.done ? 'done' : 'not yet'}`}>
+          <View style={styles.stepTrack}>
+            <View style={[styles.stepLine, i === 0 && styles.hidden, steps[i - 1]?.done && st.done && styles.stepLineOn]} />
+            <View style={[styles.stepDot, st.done && styles.stepDotOn]}>
+              <Icon name={st.done ? 'checkmark' : st.icon} size={16} color={st.done ? colors.onPrimary : colors.textSecondary} />
+            </View>
+            <View style={[styles.stepLine, i === steps.length - 1 && styles.hidden, st.done && steps[i + 1]?.done && styles.stepLineOn]} />
+          </View>
+          <AppText variant="caption" style={[styles.stepText, st.done && { color: colors.success }]}>
+            {st.text}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function ContactButtons({ phone }: { phone: string | null }) {
+  if (!phone) return null;
+  return (
+    <View style={styles.contact}>
+      <SecondaryButton title="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${phone}`)} style={styles.flex} />
+      <SecondaryButton title="WhatsApp" icon="logo-whatsapp" onPress={() => Linking.openURL(`https://wa.me/${phone.replace(/\D/g, '')}`)} style={styles.flex} />
     </View>
   );
 }
@@ -350,25 +371,28 @@ function CheckinDetail({ id }: { id: number }) {
 
   return (
     <ScrollView contentContainerStyle={styles.detail} keyboardShouldPersistTaps="handled">
-      <AppText variant="title" selectable>
-        {c.guest_name || 'Guest'}
-      </AppText>
-      <StatusBadge {...checkinStage(c)} />
+      <StayHero name={c.guest_name || 'Guest'} place={unitOf(c)} checkIn={c.check_in} checkOut={c.check_out} nights={c.nights} badges={[checkinStage(c)]} />
+      <MoneyStrip
+        items={[
+          { label: 'Total', value: money(c.total_amount) },
+          { label: 'Paid', value: money(c.amount_paid), tone: 'success' },
+          { label: 'To collect', value: money(c.remaining_amount), tone: c.remaining_amount > 0 ? 'warning' : undefined },
+        ]}
+      />
       <Card>
-        <Field name="Unit" value={unitOf(c)} />
-        <Field name="Stay" value={`${fullDay(c.check_in)} → ${fullDay(c.check_out)}`} />
+        <Steps
+          steps={[
+            { done: c.ops_money_collected, text: 'Money collected', icon: 'cash-outline' },
+            { done: c.hk_cleaned, text: 'Unit cleaned', icon: 'sparkles-outline' },
+            { done: c.ops_handed_over, text: 'Keys handed over', icon: 'key-outline' },
+          ]}
+        />
+      </Card>
+      <Card>
         <Field name="Agent" value={c.ops_assignee_name ?? 'Not assigned'} />
-        <Field name="Total" value={money(c.total_amount)} />
-        <Field name="Paid" value={money(c.amount_paid)} />
-        <Field name="Remaining" value={money(c.remaining_amount)} />
+        <Field name="Notes" value={c.notes} />
+        <ContactButtons phone={c.guest_phone} />
       </Card>
-      {c.guest_phone ? <SecondaryButton title="Call guest" icon="call-outline" onPress={() => Linking.openURL(`tel:${c.guest_phone}`)} /> : null}
-      <Card>
-        <Step done={c.ops_money_collected} text="Money collected" />
-        <Step done={c.hk_cleaned} text="Unit cleaned" />
-        <Step done={c.ops_handed_over} text="Keys handed over" />
-      </Card>
-      {c.notes ? <Field name="Notes" value={c.notes} /> : null}
       {error}
 
       {assign && live ? (
@@ -447,17 +471,18 @@ function CheckoutDetail({ id }: { id: number }) {
   const open = c.status !== 'checked_out' && c.status !== 'cancelled';
   return (
     <ScrollView contentContainerStyle={styles.detail} keyboardShouldPersistTaps="handled">
-      <AppText variant="title" selectable>
-        {c.guest_name || 'Guest'}
-      </AppText>
-      <StatusBadge tone={c.status === 'checked_out' ? 'success' : 'warning'} label={label(c.status)} />
+      <StayHero
+        name={c.guest_name || 'Guest'}
+        place={unitOf(c)}
+        checkIn={c.check_in}
+        checkOut={c.check_out}
+        badges={[{ tone: c.status === 'checked_out' ? 'success' : 'warning', label: label(c.status) }]}
+      />
       <Card>
-        <Field name="Unit" value={unitOf(c)} />
-        <Field name="Stay" value={`${fullDay(c.check_in)} → ${fullDay(c.check_out)}`} />
         <Field name="Agent" value={c.ops_checkout_assignee_name ?? c.checkout_handler_name ?? 'Not assigned'} />
         <Field name="Deposit" value={c.insurance_refund_status ? label(c.insurance_refund_status) : 'Not settled'} />
+        <ContactButtons phone={c.guest_phone} />
       </Card>
-      {c.guest_phone ? <SecondaryButton title="Call guest" icon="call-outline" onPress={() => Linking.openURL(`tel:${c.guest_phone}`)} /> : null}
       {error}
       {assign && open ? (
         <AssignBox current={c.ops_checkout_assigned_to} busy={action.isPending} onAssign={(staffId, reason) => ask({ title: 'Assign this check-out?', confirm: 'Assign', run: { kind: 'assign-checkout', id, staffId, reason } })} />
@@ -551,6 +576,15 @@ const styles = StyleSheet.create({
   detail: { padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xxxl },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   note: { minHeight: 72, padding: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, textAlignVertical: 'top' },
-  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 32 },
+  steps: { flexDirection: 'row' },
+  stepCol: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  stepTrack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  stepLine: { flex: 1, height: 2, backgroundColor: colors.border },
+  stepLineOn: { backgroundColor: colors.success },
+  hidden: { opacity: 0 },
+  stepDot: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
+  stepDotOn: { backgroundColor: colors.success, borderColor: colors.success },
+  stepText: { textAlign: 'center' },
+  contact: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },
   error: { color: colors.danger },
 });

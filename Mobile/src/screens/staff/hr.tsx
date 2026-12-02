@@ -10,7 +10,7 @@ import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
 import { canOpenPage, canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
-import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen } from './shared';
+import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 import { SectionLinks } from './records';
 
 const HR_PAGES = ['clock_in', 'requests', 'payslip', 'users', 'attendance', 'holiday_access', 'deductions', 'payroll'];
@@ -133,7 +133,7 @@ function MyRequests() {
       data={all.items}
       keyExtractor={(r) => `${r.request_kind}-${r.id}`}
       contentContainerStyle={styles.list}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={all.refreshing} onRefresh={all.refetch} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.headerBlock}>
@@ -153,6 +153,7 @@ function MyRequests() {
       }
       renderItem={({ item }) => (
         <ListRow
+          icon="document-text-outline"
           title={requestSummary(item)}
           subtitle={[item.reason, item.approval_label, item.review_note ? `Note: ${item.review_note}` : null].filter(Boolean).join('\n')}
           badge={{ tone: STATUS_TONE[item.status] ?? 'neutral', label: label(item.status) }}
@@ -185,13 +186,14 @@ function ReviewQueue() {
         data={sorted}
         keyExtractor={(r) => `${r.request_kind}-${r.id}`}
         contentContainerStyle={styles.list}
-        ItemSeparatorComponent={() => <View style={styles.sep} />}
+        ItemSeparatorComponent={RowGap}
         refreshControl={<RefreshControl refreshing={all.refreshing} onRefresh={all.refetch} tintColor={colors.primary} />}
         ListEmptyComponent={
           all.isLoading ? <SkeletonRows /> : all.error ? <LoadError error={all.error} what="requests" onRetry={all.refetch} /> : <EmptyState icon="checkmark-done-outline" title="Nothing to review" />
         }
         renderItem={({ item }) => (
           <ListRow
+            avatar={item.full_name || item.staff_name || 'Staff'}
             title={item.full_name || item.staff_name || `Staff #${item.staff_user_id}`}
             subtitle={[requestSummary(item), item.reason].filter(Boolean).join('\n')}
             badge={pendingMine(item) ? { tone: 'warning', label: 'Your review' } : { tone: STATUS_TONE[item.status] ?? 'neutral', label: label(item.status) }}
@@ -402,7 +404,7 @@ function Directory() {
       keyExtractor={(e) => String(e.id)}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.headerBlock}>
@@ -416,6 +418,7 @@ function Directory() {
       ListEmptyComponent={list.isLoading ? <SkeletonRows /> : list.error ? <LoadError error={list.error} what="the directory" onRetry={() => void list.refetch()} /> : <EmptyState icon="people-outline" title="No one found" />}
       renderItem={({ item }) => (
         <ListRow
+          avatar={item.full_name || item.username || 'Staff'}
           title={item.full_name || item.username || `Staff #${item.id}`}
           subtitle={[label(item.role), item.staff_code].filter(Boolean).join(' · ')}
           badge={Number(item.is_active) === 1 || item.is_active === true ? null : { tone: 'neutral', label: 'Inactive' }}
@@ -478,12 +481,13 @@ function AttendanceView() {
       data={rows}
       keyExtractor={(r) => String(r.s.id)}
       contentContainerStyle={styles.list}
-      ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={att.isRefetching} onRefresh={() => void att.refetch()} tintColor={colors.primary} />}
       ListHeaderComponent={<MonthSwitch label={fullDay(date)} onShift={(d) => setDate(addDays(date, d))} />}
       ListEmptyComponent={att.isLoading ? <SkeletonRows /> : att.error ? <LoadError error={att.error} what="attendance" onRetry={() => void att.refetch()} /> : <EmptyState icon="calendar-outline" title="No staff" />}
       renderItem={({ item }) => (
         <ListRow
+          avatar={item.s.full_name || 'Staff'}
           title={item.s.full_name || `Staff #${item.s.id}`}
           subtitle={[label(item.s.role), item.cell?.check_in ? `In ${String(item.cell.check_in).slice(11, 16) || item.cell.check_in}` : null, item.cell?.check_out ? `Out ${String(item.cell.check_out).slice(11, 16) || item.cell.check_out}` : null]
             .filter(Boolean)

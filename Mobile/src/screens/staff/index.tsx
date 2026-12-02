@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
-import { AppHeader, AppText, Card, ConfirmationDialog, EmptyState, Icon, ScreenContainer } from '@/components/ui';
+import { AppHeader, AppText, Avatar, ConfirmationDialog, EmptyState, Icon, ScreenContainer } from '@/components/ui';
+import { ROLE_LABELS } from '@pms/permissions';
+import { StaffHeader } from './shared';
 import { MOBILE_MODULES, modulePages, moreModules, type ModuleKey } from '@/pms/access';
-import { colors, radii, sizes, spacing } from '@/theme';
+import { colors, radii, shadows, sizes, spacing } from '@/theme';
 
 /** Every module's screen; old /staff/module/<key> links redirect here. */
 const MODULE_SCREENS: Record<ModuleKey, Href> = {
@@ -26,9 +28,23 @@ export function StaffMore() {
   const modules = moreModules(user);
   return (
     <ScreenContainer scroll>
-      <AppText variant="title" accessibilityRole="header">
-        More
-      </AppText>
+      <StaffHeader title="More" />
+      <View style={styles.profile}>
+        <Avatar name={user?.full_name || user?.username || 'Staff'} size={sizes.avatarLg - 8} />
+        <View style={styles.flex}>
+          <AppText variant="heading" numberOfLines={1}>
+            {user?.full_name || user?.username}
+          </AppText>
+          <AppText variant="meta" numberOfLines={1} selectable>
+            {[(ROLE_LABELS as Record<string, string>)[user?.role ?? ''] ?? user?.role, user?.staff_code].filter(Boolean).join(' · ')}
+          </AppText>
+          {user?.email ? (
+            <AppText variant="meta" numberOfLines={1} selectable>
+              {user.email}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
       {modules.length ? (
         <View style={styles.group}>
           {modules.map((m, i) => (
@@ -39,7 +55,9 @@ export function StaffMore() {
               onPress={() => router.push(MODULE_SCREENS[m.key])}
               style={({ pressed }) => [styles.item, i > 0 && styles.divider, pressed && styles.pressed]}
             >
-              <Icon name={m.icon} color={colors.primary} />
+              <View style={styles.iconTile}>
+                <Icon name={m.icon} size={sizes.iconSm} color={colors.primary} />
+              </View>
               <AppText variant="bodyStrong" style={styles.flex}>
                 {m.label}
               </AppText>
@@ -48,18 +66,21 @@ export function StaffMore() {
           ))}
         </View>
       ) : null}
-      <Card>
-        <AppText variant="bodyStrong">{user?.full_name || user?.username}</AppText>
-        <AppText variant="secondary" selectable>
-          {user?.email || user?.staff_code || ''}
-        </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => setConfirming(true)} style={styles.signOut} hitSlop={spacing.xs}>
-          <Icon name="log-out-outline" color={colors.danger} />
-          <AppText variant="label" style={{ color: colors.danger }}>
+      <View style={styles.group}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          onPress={() => setConfirming(true)}
+          style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+        >
+          <View style={[styles.iconTile, { backgroundColor: colors.dangerTint }]}>
+            <Icon name="log-out-outline" size={sizes.iconSm} color={colors.danger} />
+          </View>
+          <AppText variant="bodyStrong" style={[styles.flex, { color: colors.danger }]}>
             Sign out
           </AppText>
         </Pressable>
-      </Card>
+      </View>
       <ConfirmationDialog
         visible={confirming}
         title="Sign out?"
@@ -99,7 +120,9 @@ export function StaffModule() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  group: { backgroundColor: colors.surface, borderRadius: radii.lg, borderCurve: 'continuous', overflow: 'hidden' },
+  group: { backgroundColor: colors.surface, borderRadius: radii.lg, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.card },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, boxShadow: shadows.card },
+  iconTile: { width: 34, height: 34, borderRadius: radii.md, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.controlHeight, paddingHorizontal: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pressed: { backgroundColor: colors.surfaceSelected },
