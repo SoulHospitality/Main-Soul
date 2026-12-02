@@ -316,3 +316,19 @@ Recommend `/clear` before starting Week 2.
   - Server: 196/197 (the known HR test).
   - Checks: tsc, lint, doctor 20/20; Android and iOS release bundles compile.
 - **Not checked:** native builds (no SDK or Xcode on this machine) and on a phone.
+
+## 22. Guest redesign and app slideshow (2026-12-03)
+- **Controller:** PMS "Website & app" page, "Mobile app" tab. Picks the app slideshow (the website's slides, or up to 6 of its own) and switches Home sections on or off. Stored in site content under `app` (`Server/src/lib/siteSettings.js`); public `GET /api/site-content`.
+- **Home:** `components/guest/hero-slideshow.tsx`. Cross-fade, slow zoom, the headline rises in, swipe, pauses when Home isn't in front; Reduce Motion turns the zoom and rise off. Falls back to the website slides, then the brand photo.
+- **Guest screens:**
+  - Stay page: highlights, amenity grid, "Managed by Soul" (`components/guest/stay-parts.tsx`).
+  - Trip summary through the booking steps.
+  - Date-leaf trip cards in My bookings.
+  - Profile header and grouped menu.
+- **Scrims:** CSS gradients via `components/gradient.ts`. They use `experimental_backgroundImage` on native (New Architecture) and `backgroundImage` on web.
+- **Tests:**
+  - App: 244 unit; tsc and lint clean.
+  - Server: known HR failure only.
+  - Website: vite build OK.
+  - Doctor: 3 Expo patch updates available (`@expo/ui`, `expo`, `expo-router`), not installed: they need a supply-chain review first.
+- **Not checked:** the slideshow's gestures, gradients and haptics on a phone. Checked on the web preview only, with fixture data, because production DNS failed from this machine.
