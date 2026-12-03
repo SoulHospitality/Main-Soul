@@ -332,3 +332,25 @@ Recommend `/clear` before starting Week 2.
   - Website: vite build OK.
   - Doctor: 3 Expo patch updates available (`@expo/ui`, `expo`, `expo-router`), not installed: they need a supply-chain review first.
 - **Not checked:** the slideshow's gestures, gradients and haptics on a phone. Checked on the web preview only, with fixture data, because production DNS failed from this machine.
+
+## 23. Staff tools (2026-12-03, branch feature/staff-tools)
+- **One sign-in:** `screens/auth/unified-sign-in.tsx` and `session-service.signIn`, the same rule as the website. An email tries the guest account first and then staff; a username goes to staff. `/staff-sign-in` is the staff-only form.
+- **Schedule:** `screens/staff/schedule.tsx`, an Airbnb-style multi-calendar.
+  - Units down the side, six weeks across, a bar per stay.
+  - Tapping an empty day starts a new reservation there.
+  - The app now rotates (`orientation: 'default'`).
+- **New reservation:** `screens/staff/new-reservation.tsx`, the website's manual reservation form posting to `POST /pms/reservations`, with the website's checks.
+  - EGP only; USD stays on the website.
+  - Editing, moving and cancelling stay on the website.
+- **Operations:** Today / Tomorrow / This week / This month for arrivals, departures and cleaning (the server's `range`).
+- **Attendance and requests:** month grids (`screens/staff/month-grid.tsx`). Requests pages have a List / Calendar switch.
+- **Clock-in:** `screens/staff/clock.tsx` uses a native passkey (`react-native-passkeys` 0.4.2, reviewed: MIT, no install scripts, no runtime dependencies, single maintainer) and `expo-location`.
+  - The server accepts app requests (`X-Soul-Client: app`) in `routes/pms/clock.js`. The passkey is still verified cryptographically.
+  - **Still needed before it works on phones:**
+    1. An EAS development or store build; it can't run in Expo Go.
+    2. The Apple Team ID for `Client/public/.well-known/apple-app-site-association` (`webcredentials.apps: ["<TEAMID>.co.soulhospitality.app"]`).
+    3. The Android signing certificate SHA-256, for `assetlinks.json` and the Railway variable `ANDROID_APK_KEY_HASHES`.
+- **Tests:**
+  - App: `src/staff-tools.test.tsx` (sign-in, new reservation, operations month, attendance grid, requests calendar).
+  - Server: `src/lib/clockApp.test.js`.
+- **Not checked:** native rotation, location and passkeys on a phone.
