@@ -8,7 +8,7 @@ import { api } from '../client';
 
 // ---------------- Operations ----------------
 
-export type OpsRange = 'today' | 'tomorrow' | 'week';
+export type OpsRange = 'today' | 'tomorrow' | 'week' | 'month';
 
 export interface OpsCheckin {
   id: number;

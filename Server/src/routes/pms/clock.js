@@ -46,11 +46,36 @@ class HttpError extends Error {
   }
 }
 
+/**
+ * The Soul mobile app (Expo) marks its requests with X-Soul-Client: app. Its user agent is the phone's network
+ * library (CFNetwork/Darwin on iPhone, okhttp on Android), not a browser's. The header alone grants nothing: the
+ * fingerprint / Face ID passkey on the registered phone is still verified cryptographically below.
+ */
+const APP_UA = /CFNetwork|Darwin|okhttp|Dalvik/i;
+function isAppRequest(req) {
+  return String(req.get('x-soul-client') || '').toLowerCase() === 'app';
+}
+
 /** Phones only: laptops, desktops and tablets are refused (the page also checks on the device). */
 function isPhoneRequest(req) {
   const ua = String(req.get('user-agent') || '');
+  if (isAppRequest(req)) return APP_UA.test(ua) && !/Macintosh|Windows NT|X11|CrOS/i.test(ua);
   if (/iPad|Tablet|Macintosh|Windows NT|X11|CrOS/i.test(ua) && !/Mobile/i.test(ua)) return false;
   return PHONE_UA.test(ua);
+}
+
+/**
+ * Passkey origins of the native app. iOS signs with the website origin (the app is linked to the domain by the
+ * website's apple-app-site-association file); Android signs with "android:apk-key-hash:<hash of the app's
+ * signing certificate>", listed in ANDROID_APK_KEY_HASHES (comma-separated, base64url SHA-256).
+ */
+function appOrigins(rpID) {
+  const hashes = String(process.env.ANDROID_APK_KEY_HASHES || '')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .map((h) => `android:apk-key-hash:${h}`);
+  return [`https://${rpID}`, `https://www.${rpID}`, ...hashes];
 }
 
 function allowedOrigins(req) {
@@ -70,6 +95,12 @@ function allowedOrigins(req) {
  */
 function relyingParty(req) {
   const origin = String(req.get('origin') || '').replace(/\/$/, '');
+  // The app sends no browser Origin; its passkeys belong to the website's domain.
+  if (!origin && isAppRequest(req)) {
+    const host = String(req.get('host') || '').split(':')[0];
+    const rpID = process.env.WEBAUTHN_RP_ID || host.replace(/^www\./, '');
+    return { origin: appOrigins(rpID), rpID, rpIDs: [rpID] };
+  }
   if (!origin || !allowedOrigins(req).includes(origin)) {
     throw new HttpError(400, 'Open the clock-in page from the Soul website on your phone.');
   }
@@ -617,3 +648,5 @@ router.put('/clock/site', requireRoles(...HR_CLOCK_ROLES), handle(async (req, re
 router._test = { distanceMeters, isPhoneRequest };
 
 module.exports = router;
+module.exports.isPhoneRequest = isPhoneRequest;
+module.exports.relyingParty = relyingParty;

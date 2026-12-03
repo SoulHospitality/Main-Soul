@@ -258,9 +258,8 @@ export const RECORD_PAGES: RecordPage[] = [
 /** Website pages kept on the website (desktop editors, uploads, passkeys), opened in the browser. */
 export const WEBSITE_ONLY: { module: ModuleKey; page: string; title: string; path: string; icon: IconName; why: string }[] = [
   { module: 'inventory', page: 'owner_statement', title: 'Owner statement', path: 'owner-statement', icon: 'document-attach-outline', why: 'Monthly statements and exports' },
-  { module: 'bookings', page: 'reservations', title: 'New or edited reservation', path: 'reservations', icon: 'create-outline', why: 'Full booking form, moves and cancellations with refunds' },
+  { module: 'bookings', page: 'reservations', title: 'Edit or move a reservation', path: 'reservations', icon: 'create-outline', why: 'Edits, moves and cancellations with refunds' },
   { module: 'crm', page: 'inbox', title: 'Chatbot test', path: 'chatbot', icon: 'hardware-chip-outline', why: 'CEO testing tool' },
-  { module: 'hr', page: 'clock_in', title: 'Clock in / out', path: 'clock', icon: 'finger-print-outline', why: 'Uses your passkey and location' },
 ];
 
 export function recordPagesFor(user: StaffUser | null | undefined, module: ModuleKey): RecordPage[] {

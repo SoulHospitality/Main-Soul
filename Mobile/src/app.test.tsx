@@ -74,10 +74,10 @@ describe('navigation', () => {
   it('owner cannot enter staff tabs', async () => {
     await renderRouter(APP, { initialUrl: '/staff-sign-in' });
     http.onPost('/staff/auth/login').reply(200, { token: 'own', user: { ...staff, role: 'owner' }, forcePasswordChange: false });
-    await waitFor(() => expect(screen.getByLabelText('Staff ID, username or email')).toBeOnTheScreen());
-    await fireEvent.changeText(screen.getByLabelText('Staff ID, username or email'), '01000000000');
+    await waitFor(() => expect(screen.getByLabelText('Username')).toBeOnTheScreen());
+    await fireEvent.changeText(screen.getByLabelText('Username'), '01000000000');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'pw');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to PMS' }));
     await waitFor(() => expect(screen.getByText(/Owner accounts can't use the staff app/)).toBeOnTheScreen());
     expect(screen).toHavePathname('/staff-sign-in');
     expect(mockStore.has('soul.staff.token')).toBe(false);

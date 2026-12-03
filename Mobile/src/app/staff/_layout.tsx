@@ -16,6 +16,8 @@ export default function StaffLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="inbox/[id]" />
       <Stack.Screen name="bookings/[id]" />
+      <Stack.Screen name="bookings/new" />
+      <Stack.Screen name="clock" />
       <Stack.Screen name="crm/index" />
       <Stack.Screen name="crm/[id]" />
       <Stack.Screen name="inventory/index" />

@@ -31,6 +31,8 @@ const ROUTES = {
   'staff/module/[key]': require('../app/staff/module/[key]').default,
   'staff/inbox/[id]': require('../app/staff/inbox/[id]').default,
   'staff/bookings/[id]': require('../app/staff/bookings/[id]').default,
+  'staff/bookings/new': require('../app/staff/bookings/new').default,
+  'staff/clock': require('../app/staff/clock').default,
   'staff/crm/index': require('../app/staff/crm/index').default,
   'staff/crm/[id]': require('../app/staff/crm/[id]').default,
   'staff/inventory/index': require('../app/staff/inventory/index').default,

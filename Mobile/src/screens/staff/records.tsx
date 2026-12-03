@@ -6,7 +6,6 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } fro
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
 import { useSession } from '@/auth/session-store';
-import { addDays, todayInCairo } from '@/booking/stay';
 import { Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
 import { env } from '@/config/env';
@@ -310,78 +309,6 @@ function RecordDetail({ p, id }: { p: RecordPage; id: string }) {
 }
 
 // ---------------- Schedule: who is in each unit on a day ----------------
-
-interface ScheduleData {
-  units: { id: string; title?: string | null; unit_number?: string | null; project?: string | null; compound?: string | null }[];
-  reservations: { id: number; unit_id: string; guest_name?: string | null; check_in: string; check_out: string; status?: string | null; source?: string; in_scope?: boolean }[];
-}
-
-export function StaffSchedule() {
-  return (
-    <StackScreen title="Schedule">
-      <PageGate pages={['schedule']} what="the schedule">
-        <ScheduleDay />
-      </PageGate>
-    </StackScreen>
-  );
-}
-
-function ScheduleDay() {
-  const router = useRouter();
-  const user = useSession((s) => s.staffUser);
-  const [date, setDate] = useState(todayInCairo());
-  const [search, setSearch] = useState('');
-  const q = useQuery({
-    queryKey: ['pms', 'schedule', date],
-    queryFn: async () => (await api.get<ScheduleData>('/pms/reservations/schedule', { params: { from: date, to: addDays(date, 1) } })).data,
-    enabled: canOpenPage(user, 'schedule'),
-  });
-  const term = search.trim().toLowerCase();
-  const rows = (q.data?.units ?? [])
-    .map((u) => ({
-      u,
-      stay: (q.data?.reservations ?? []).find((r) => r.unit_id === u.id && r.status !== 'cancelled' && String(r.check_in).slice(0, 10) <= date && String(r.check_out).slice(0, 10) > date),
-    }))
-    .filter(({ u, stay }) => !term || [u.unit_number, u.title, u.project, u.compound, stay?.guest_name].join(' ').toLowerCase().includes(term));
-  const booked = rows.filter((x) => x.stay).length;
-  return (
-    <FlatList
-      data={rows}
-      keyExtractor={(x) => x.u.id}
-      contentContainerStyle={styles.list}
-      keyboardShouldPersistTaps="handled"
-      initialNumToRender={15}
-      ItemSeparatorComponent={RowGap}
-      refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={colors.primary} />}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <View style={styles.dayRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => setDate(addDays(date, -1))} style={styles.dayBtn}>
-              <Icon name="chevron-back" color={colors.primary} />
-            </Pressable>
-            <AppText variant="heading" style={styles.dayLabel}>
-              {fullDay(date)}
-            </AppText>
-            <Pressable accessibilityRole="button" accessibilityLabel="Next day" onPress={() => setDate(addDays(date, 1))} style={styles.dayBtn}>
-              <Icon name="chevron-forward" color={colors.primary} />
-            </Pressable>
-          </View>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Unit, project or guest" />
-          {q.data ? <AppText variant="secondary">{`${booked} of ${rows.length} units booked this night`}</AppText> : null}
-        </View>
-      }
-      ListEmptyComponent={q.isLoading ? <SkeletonRows /> : q.error ? <LoadError error={q.error} what="the schedule" onRetry={() => void q.refetch()} /> : <EmptyState icon="grid-outline" title="No units" />}
-      renderItem={({ item: { u, stay } }) => (
-        <ListRow
-          title={[u.unit_number, u.title].filter(Boolean).join(' · ') || 'Unit'}
-          subtitle={stay ? `${stay.guest_name ?? 'Booked'} · ${fullDay(stay.check_in)} → ${fullDay(stay.check_out)}` : u.project || u.compound || ''}
-          badge={stay ? { tone: 'info', label: label(stay.status ?? 'booked') } : { tone: 'success', label: 'Free' }}
-          onPress={stay && stay.source === 'pms' && stay.in_scope !== false && canOpenPage(user, 'reservations') ? () => router.push(`/staff/bookings/${stay.id}`) : undefined}
-        />
-      )}
-    />
-  );
-}
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

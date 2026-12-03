@@ -10,7 +10,8 @@ import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
 import { canOpenPage, canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
-import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
+import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, Segmented, SkeletonRows, StackScreen, RowGap } from './shared';
+import { MonthGrid } from './month-grid';
 import { SectionLinks } from './records';
 
 const HR_PAGES = ['clock_in', 'requests', 'payslip', 'users', 'attendance', 'holiday_access', 'deductions', 'payroll'];
@@ -43,6 +44,7 @@ function HrHub() {
   const user = useSession((s) => s.staffUser);
   const can = (p: string) => canOpenPage(user, p);
   const rows: { text: string; icon: IconName; href: Href; page: string }[] = [
+    { text: 'Clock in / out', icon: 'finger-print-outline', href: '/staff/clock', page: 'clock_in' },
     { text: 'My requests', icon: 'document-text-outline', href: '/staff/hr/requests', page: 'requests' },
     { text: 'Requests to review', icon: 'checkmark-done-outline', href: '/staff/hr/review', page: 'requests' },
     { text: 'My payslip', icon: 'receipt-outline', href: '/staff/hr/payslip', page: 'payslip' },
@@ -78,8 +80,8 @@ function HubRow({ icon, text, onPress, first, external }: { icon: IconName; text
 export function StaffHrSection() {
   const { section } = useLocalSearchParams<{ section: string }>();
   const map: Record<string, { title: string; page: string; body: React.ReactElement }> = {
-    requests: { title: 'My requests', page: 'requests', body: <MyRequests /> },
-    review: { title: 'Requests to review', page: 'requests', body: <ReviewQueue /> },
+    requests: { title: 'My requests', page: 'requests', body: <RequestsWithCalendar mine><MyRequests /></RequestsWithCalendar> },
+    review: { title: 'Requests to review', page: 'requests', body: <RequestsWithCalendar mine={false}><ReviewQueue /></RequestsWithCalendar> },
     new: { title: 'New request', page: 'requests', body: <NewRequestForm /> },
     payslip: { title: 'My payslip', page: 'payslip', body: <PayslipView /> },
     directory: { title: 'Staff directory', page: 'users', body: <Directory /> },
@@ -120,6 +122,35 @@ function useAllRequests(mine: boolean) {
     refreshing: qs.some((q) => q.isRefetching),
     refetch: () => qs.forEach((q) => void q.refetch()),
   };
+}
+
+/** List or month calendar of requests (holidays, leave, work from home), switched at the top. */
+function RequestsWithCalendar({ mine, children }: { mine: boolean; children: React.ReactNode }) {
+  const user = useSession((st) => st.staffUser);
+  const all = useAllRequests(mine);
+  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const items = mine ? all.items : all.items.filter((r) => r.staff_user_id !== user?.id);
+  return (
+    <View style={styles.flex}>
+      <View style={[styles.pad, styles.toggle]}>
+        <Segmented
+          items={[
+            { key: 'list', label: 'List' },
+            { key: 'calendar', label: 'Calendar' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </View>
+      {view === 'list' ? (
+        children
+      ) : (
+        <ScrollView refreshControl={<RefreshControl refreshing={all.refreshing} onRefresh={all.refetch} tintColor={colors.primary} />}>
+          {all.isLoading ? <SkeletonRows /> : <RequestsCalendar items={items} mineOnly={mine} />}
+        </ScrollView>
+      )}
+    </View>
+  );
 }
 
 function MyRequests() {
@@ -467,35 +498,128 @@ function EmployeeDetail({ id }: { id: number }) {
 
 // ---------------- Attendance ----------------
 
-const ATT_TONE: Record<string, Tone> = { present: 'success', late: 'warning', absent: 'danger', holiday: 'info', wfh: 'info', day_off: 'neutral' };
+/** Attendance statuses with the website PMS colours (Attendance.jsx STATUS_META), as theme tints. */
+const ATT_META: Record<string, { text: string; label: string; bg: string; fg: string }> = {
+  on_time: { text: '✓', label: 'On time', bg: colors.successTint, fg: colors.success },
+  present: { text: '✓', label: 'On time', bg: colors.successTint, fg: colors.success },
+  late: { text: 'L', label: 'Late', bg: colors.warningTint, fg: colors.warning },
+  no_show: { text: 'A', label: 'No show', bg: colors.dangerTint, fg: colors.danger },
+  absent: { text: 'A', label: 'No show', bg: colors.dangerTint, fg: colors.danger },
+  holiday: { text: 'H', label: 'Holiday', bg: colors.infoTint, fg: colors.info },
+  day_off: { text: 'O', label: 'Day off', bg: colors.neutralTint, fg: colors.neutral },
+  wfh: { text: 'W', label: 'Work from home', bg: colors.surfaceSelected, fg: colors.primary },
+};
+const ATT_LEGEND = ['on_time', 'late', 'no_show', 'holiday', 'day_off', 'wfh'].map((k) => ATT_META[k]!);
+const hhmm = (t?: string | null) => (t ? (String(t).length > 8 ? String(t).slice(11, 16) : String(t).slice(0, 5)) : null);
 
+/** The month as a schedule: staff down the side, days across; tap a day for its times. */
 function AttendanceView() {
   const today = todayInCairo();
-  const [date, setDate] = useState(today);
-  const y = Number(date.slice(0, 4));
-  const m = Number(date.slice(5, 7));
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [picked, setPicked] = useState<{ id: number; date: string } | null>(null);
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
   const att = useAttendance(y, m);
-  const rows = (att.data?.staff ?? []).map((s) => ({ s, cell: att.data?.cells[`${s.id}|${date}`] }));
+  const shift = (d: number) => {
+    const dt = new Date(Date.UTC(y, m - 1 + d, 1));
+    setMonth(`${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`);
+    setPicked(null);
+  };
+  const days = att.data?.days?.length ? att.data.days.map((d) => String(d).slice(0, 10)) : [];
+  const staff = att.data?.staff ?? [];
+  const sel = picked ? att.data?.cells[`${picked.id}|${picked.date}`] : null;
+  const who = picked ? staff.find((x) => x.id === picked.id) : null;
   return (
-    <FlatList
-      data={rows}
-      keyExtractor={(r) => String(r.s.id)}
-      contentContainerStyle={styles.list}
-      ItemSeparatorComponent={RowGap}
-      refreshControl={<RefreshControl refreshing={att.isRefetching} onRefresh={() => void att.refetch()} tintColor={colors.primary} />}
-      ListHeaderComponent={<MonthSwitch label={fullDay(date)} onShift={(d) => setDate(addDays(date, d))} />}
-      ListEmptyComponent={att.isLoading ? <SkeletonRows /> : att.error ? <LoadError error={att.error} what="attendance" onRetry={() => void att.refetch()} /> : <EmptyState icon="calendar-outline" title="No staff" />}
-      renderItem={({ item }) => (
-        <ListRow
-          avatar={item.s.full_name || 'Staff'}
-          title={item.s.full_name || `Staff #${item.s.id}`}
-          subtitle={[label(item.s.role), item.cell?.check_in ? `In ${String(item.cell.check_in).slice(11, 16) || item.cell.check_in}` : null, item.cell?.check_out ? `Out ${String(item.cell.check_out).slice(11, 16) || item.cell.check_out}` : null]
-            .filter(Boolean)
-            .join(' · ')}
-          badge={item.cell ? { tone: ATT_TONE[item.cell.status] ?? 'neutral', label: label(item.cell.status) } : { tone: 'neutral', label: 'No record' }}
+    <ScrollView contentContainerStyle={styles.gridPage} refreshControl={<RefreshControl refreshing={att.isRefetching} onRefresh={() => void att.refetch()} tintColor={colors.primary} />}>
+      <View style={styles.pad}>
+        <MonthSwitch label={new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)))} onShift={shift} />
+      </View>
+      {att.isLoading ? (
+        <SkeletonRows />
+      ) : att.error ? (
+        <LoadError error={att.error} what="attendance" onRetry={() => void att.refetch()} />
+      ) : !staff.length ? (
+        <EmptyState icon="calendar-outline" title="No staff" />
+      ) : (
+        <MonthGrid
+          rows={staff.map((x) => ({ id: x.id, name: x.full_name || `Staff #${x.id}`, sub: label(x.role) }))}
+          days={days}
+          today={today}
+          cell={(id, d) => {
+            const c = att.data?.cells[`${id}|${d}`];
+            const meta = c ? ATT_META[c.status] : null;
+            return c ? { bg: meta?.bg ?? colors.neutralTint, fg: meta?.fg ?? colors.neutral, text: meta?.text ?? '•', label: meta?.label ?? label(c.status) } : null;
+          }}
+          onCellPress={(id, d) => setPicked({ id: Number(id), date: d })}
+          legend={ATT_LEGEND}
         />
       )}
-    />
+      {picked ? (
+        <View style={styles.pad}>
+          <Card>
+            <AppText variant="bodyStrong">{who?.full_name || 'Staff'}</AppText>
+            <Field name="Day" value={fullDay(picked.date)} />
+            <Field name="Status" value={sel ? (ATT_META[sel.status]?.label ?? label(sel.status)) : 'No record'} />
+            {hhmm(sel?.check_in) ? <Field name="In" value={hhmm(sel?.check_in)!} /> : null}
+            {hhmm(sel?.check_out) ? <Field name="Out" value={hhmm(sel?.check_out)!} /> : null}
+            {sel?.notes ? <Field name="Notes" value={sel.notes} /> : null}
+          </Card>
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/** Requests on a month calendar: who is off, working from home or on an excuse, day by day. */
+function RequestsCalendar({ items, mineOnly }: { items: StaffRequest[]; mineOnly?: boolean }) {
+  const today = todayInCairo();
+  const user = useSession((st) => st.staffUser);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const shift = (d: number) => {
+    const dt = new Date(Date.UTC(y, m - 1 + d, 1));
+    setMonth(`${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`);
+  };
+  const spans = items
+    .filter((r) => r.status !== 'rejected' && r.status !== 'cancelled' && (r.start_date || r.work_date))
+    .map((r) => ({ r, from: String(r.start_date ?? r.work_date).slice(0, 10), to: String(r.end_date ?? r.start_date ?? r.work_date).slice(0, 10) }));
+  const people = new Map<number, string>();
+  for (const { r } of spans) people.set(r.staff_user_id, r.full_name || r.staff_name || (mineOnly ? user?.full_name ?? 'Me' : `Staff #${r.staff_user_id}`));
+  if (mineOnly && user && !people.size) people.set(Number(user.id), user.full_name || 'Me');
+  const kindText = (r: StaffRequest) => (r.request_kind === 'wfh' ? 'W' : (r.leave_type ?? 'L').slice(0, 1).toUpperCase());
+  return (
+    <View style={styles.gridPage}>
+      <View style={styles.pad}>
+        <MonthSwitch label={new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)))} onShift={shift} />
+      </View>
+      <MonthGrid
+        rows={[...people].map(([id, name]) => ({ id, name }))}
+        days={days}
+        today={today}
+        cell={(id, d) => {
+          const hit = spans.find((x) => x.r.staff_user_id === Number(id) && x.from <= d && x.to >= d);
+          if (!hit) return null;
+          const approved = hit.r.status === 'approved';
+          return {
+            bg: approved ? (hit.r.request_kind === 'wfh' ? colors.surfaceSelected : colors.infoTint) : colors.warningTint,
+            fg: approved ? colors.primary : colors.warning,
+            text: kindText(hit.r),
+            label: `${requestSummary(hit.r)}, ${label(hit.r.status)}`,
+          };
+        }}
+        legend={[
+          { label: 'Approved leave', bg: colors.infoTint, fg: colors.primary, text: 'A' },
+          { label: 'Work from home', bg: colors.surfaceSelected, fg: colors.primary, text: 'W' },
+          { label: 'Waiting for review', bg: colors.warningTint, fg: colors.warning, text: 'C' },
+        ]}
+      />
+      <AppText variant="caption" style={styles.pad}>
+        Letters: the leave type (A annual, C casual, S sick, U unpaid, P paid excuse…), W work from home.
+      </AppText>
+    </View>
   );
 }
 
@@ -517,4 +641,7 @@ const styles = StyleSheet.create({
   month: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs },
   monthBtn: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
   monthLabel: { flex: 1, textAlign: 'center' },
+  gridPage: { paddingBottom: spacing.xxxl, gap: spacing.sm },
+  pad: { paddingHorizontal: screenPadding },
+  toggle: { paddingTop: spacing.sm },
 });

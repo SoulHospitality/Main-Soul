@@ -69,6 +69,32 @@ export async function signInGuest(email: string, password: string): Promise<void
   await enterGuest(await guestSignIn(email.trim(), password));
 }
 
+/**
+ * One sign-in for guests and staff, like the website (Client/src/context/AuthContext.jsx signIn): an email tries the
+ * guest account first and then staff; anything else (Staff ID, username) is staff. `staffOnly` is the website's
+ * ?staff=1 form. The server checks every attempt; the guest error is the one shown if both fail.
+ */
+export async function signIn(identity: string, password: string, { staffOnly = false } = {}): Promise<'guest' | 'staff'> {
+  const id = identity.trim();
+  if (staffOnly || !id.includes('@')) {
+    await signInStaff(id, password);
+    return 'staff';
+  }
+  try {
+    await signInGuest(id, password);
+    return 'guest';
+  } catch (guestErr) {
+    try {
+      await signInStaff(id, password);
+      return 'staff';
+    } catch (staffErr) {
+      // An owner account is refused for its own reason, not as a wrong password.
+      if (staffErr instanceof OwnerAccountError) throw staffErr;
+      throw guestErr;
+    }
+  }
+}
+
 export async function signUpGuest(input: { email: string; password: string; full_name?: string; phone?: string }): Promise<void> {
   await enterGuest(await guestSignUp({ ...input, email: input.email.trim() }));
 }

@@ -153,12 +153,20 @@ describe('operations', () => {
 });
 
 describe('HR', () => {
-  it('the HR hub lists pages by permission and opens website-only pages in the browser', async () => {
+  it('the HR hub lists pages by permission; clock-in opens in the app, not the browser', async () => {
+    http.onGet('/pms/clock/status').reply(200, {
+      today: '2026-12-03', now: '10:00', site: { name: 'Office', radius_m: 150 }, shift: { start: '11:00', end: '19:00' }, pay_basis: 'shift', week: null,
+      day_off: false, office_attendance: true, is_phone: true, clocked_in: false, events: [], device: null, attendance: null,
+    });
     await start(OPS, '/staff/hr');
     expect(await screen.findByRole('button', { name: 'My requests' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Staff directory' })).toBeNull();
-    await fireEvent.press(screen.getByRole('link', { name: 'Clock in / out' }));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://soulhospitality.co/admin/clock');
+    await fireEvent.press(screen.getByRole('button', { name: 'Clock in / out' }));
+    await waitFor(() => expect(screen).toHavePathname('/staff/clock'));
+    expect(await screen.findByText('You’re not clocked in')).toBeOnTheScreen();
+    // Under Jest, like Expo Go, the passkey module isn't there: the screen says so instead of crashing.
+    expect(screen.getByText(/works in the installed Soul app/)).toBeOnTheScreen();
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
   it('sends a leave request with the server’s field names, after local checks', async () => {

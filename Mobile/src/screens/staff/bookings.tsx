@@ -9,7 +9,7 @@ import { useSession } from '@/auth/session-store';
 import { todayInCairo } from '@/booking/stay';
 import { Chip, Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton } from '@/components/ui';
-import { canOpenPage, canRunCheckins } from '@/pms/access';
+import { canOpenPage, canWritePage, canRunCheckins } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
 import { day, Field, label, ListRow, LoadError, money, PageGate, PAYMENT_TONE, RESERVATION_TONE, SkeletonRows, StackScreen, RowGap, StaffHeader, MoneyStrip, StayHero } from './shared';
 import { SectionLinks } from './records';
@@ -75,6 +75,7 @@ function BookingsHome() {
 
 function BookingList() {
   const router = useRouter();
+  const canCreate = useSession((st) => canWritePage(st.staffUser, 'reservations'));
   const list = useReservations();
   const [filter, setFilter] = useState<Filter>('upcoming');
   const [search, setSearch] = useState('');
@@ -92,6 +93,7 @@ function BookingList() {
       ListHeaderComponent={
         <View style={styles.header}>
           <StaffHeader title="Bookings" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
+          {canCreate ? <PrimaryButton title="New reservation" onPress={() => router.push('/staff/bookings/new')} /> : null}
           <SearchInput value={search} onChangeText={setSearch} placeholder="Guest, phone, unit or booking number" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {FILTERS.map((f) => (

@@ -8,18 +8,25 @@ const config: ExpoConfig = {
   slug: 'soul-hospitality',
   version: '1.0.0',
   scheme: 'soulhospitality',
-  orientation: 'portrait',
+  // Rotates so the schedule and attendance calendars can be used in landscape.
+  orientation: 'default',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'light',
   ios: {
     bundleIdentifier: APP_ID,
     supportsTablet: false,
     icon: './assets/expo.icon',
+    // Clock-in passkeys belong to the website's domain; the website's apple-app-site-association lists this app.
+    associatedDomains: ['webcredentials:soulhospitality.co'],
+    infoPlist: {
+      NSLocationWhenInUseUsageDescription: 'Soul checks that you are at the office when you clock in or out.',
+      NSFaceIDUsageDescription: 'Soul uses Face ID to confirm it is you when you clock in or out.',
+    },
   },
   android: {
     package: APP_ID,
-    // No runtime permissions are requested in Week 1.
-    permissions: [],
+    // Clock-in checks the phone is at the office (precise location while the app is open).
+    permissions: ['android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION'],
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       backgroundColor: '#163d68',
@@ -36,6 +43,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
+    ['expo-location', { locationWhenInUsePermission: 'Soul checks that you are at the office when you clock in or out.' }],
     ['expo-splash-screen', { backgroundColor: '#163d68', image: './assets/images/splash-icon.png', imageWidth: 76 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },

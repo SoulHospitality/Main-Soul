@@ -60,7 +60,7 @@ describe('every website PMS page in the requested sections has a place in the ap
     operations: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'],
     hr: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll'],
   };
-  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'payslip', 'promo_codes', 'dashboard'];
+  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'payslip', 'promo_codes', 'dashboard', 'clock_in'];
   const covered = new Set([...NATIVE_PAGES, ...RECORD_PAGES.map((p) => p.page), ...WEBSITE_ONLY.map((w) => w.page)]);
 
   it.each(Object.entries(WEBSITE_PAGES))('%s', (_section, pages) => {
@@ -155,10 +155,12 @@ describe('schedule', () => {
     });
     http.onGet('/pms/reservations/501').reply(200, { id: 501, guest_name: 'Laila', check_in: TODAY, check_out: TODAY, status: 'confirmed' });
     await start(RES, '/staff/schedule');
-    expect(await screen.findByText('1 of 2 units booked this night')).toBeOnTheScreen();
-    expect(screen.getByText('Free')).toBeOnTheScreen();
-    expect(asked('get', '/pms/reservations/schedule')[0]!.params).toEqual({ from: TODAY, to: addDays(TODAY, 1) });
-    await fireEvent.press(screen.getByText('C2 · Lagoon 3BR'));
+    // Multi-calendar: units down the side, a bar per stay across its nights.
+    expect(await screen.findByText('Laila · 3n')).toBeOnTheScreen();
+    expect(screen.getByText('C2')).toBeOnTheScreen();
+    expect(screen.getByText('G1')).toBeOnTheScreen();
+    expect(asked('get', '/pms/reservations/schedule')[0]!.params).toEqual({ from: addDays(TODAY, -3), to: addDays(TODAY, 39) });
+    await fireEvent.press(screen.getByRole('button', { name: `Laila, ${addDays(TODAY, -1)} to ${addDays(TODAY, 2)}` }));
     await waitFor(() => expect(screen).toHavePathname('/staff/bookings/501'));
   });
 
