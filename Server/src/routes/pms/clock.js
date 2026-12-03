@@ -37,6 +37,7 @@ const router = express.Router();
 const HR_CLOCK_ROLES = ['admin', 'hr', 'hr_supervisor'];
 const MAX_ACCURACY_M = 150;
 const CHALLENGE_TTL = '5m';
+const { androidKeyHashes } = require('../../config/appLinks');
 const PHONE_UA = /Android.+Mobile|iPhone|iPod|Windows Phone|Mobile Safari|Opera Mini|IEMobile/i;
 
 class HttpError extends Error {
@@ -70,11 +71,11 @@ function isPhoneRequest(req) {
  * signing certificate>", listed in ANDROID_APK_KEY_HASHES (comma-separated, base64url SHA-256).
  */
 function appOrigins(rpID) {
-  const hashes = String(process.env.ANDROID_APK_KEY_HASHES || '')
+  const fromEnv = String(process.env.ANDROID_APK_KEY_HASHES || '')
     .split(',')
     .map((h) => h.trim())
-    .filter(Boolean)
-    .map((h) => `android:apk-key-hash:${h}`);
+    .filter(Boolean);
+  const hashes = [...new Set([...androidKeyHashes(), ...fromEnv])].map((h) => `android:apk-key-hash:${h}`);
   return [`https://${rpID}`, `https://www.${rpID}`, ...hashes];
 }
 
