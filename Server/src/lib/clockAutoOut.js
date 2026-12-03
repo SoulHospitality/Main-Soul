@@ -5,6 +5,7 @@
  * Days left open from before today are closed the same way. Clocking in early is never affected.
  * Everyone is included, hours-per-week staff too: a forgotten clock-out ends at the recorded shift end.
  * Attendance days HR entered with a check-in but no check-out are completed the same way (closeOpenAttendanceDays).
+ * Those two cases start on AUTO_OUT_SINCE: days before it stay as they were (HR corrects them by hand).
  */
 const { query } = require('../config/db');
 const {
@@ -18,15 +19,17 @@ const { settleWeeklyHours } = require('./weeklyHours');
 const { logAudit } = require('./audit');
 
 const TIMEZONE = 'Africa/Cairo';
+/** First work day on which hours-per-week staff and HR-entered days are closed at shift end (Cairo date). */
+const AUTO_OUT_SINCE = '2026-12-03';
 
 function hhmm(minutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /** Closes every open clock-in whose shift has ended. Pass staffId to close one person's only. */
-async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
+async function closeEndedShifts({ staffId = null, now = new Date(), since = AUTO_OUT_SINCE } = {}) {
   const { date: today, minutes } = cairoParts(now);
-  const params = [today, hhmm(minutes), TIMEZONE];
+  const params = [today, hhmm(minutes), TIMEZONE, since];
   let staffFilter = '';
   if (staffId) {
     params.push(staffId);
@@ -44,7 +47,9 @@ async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
        ORDER BY staff_user_id, work_date, at DESC, id DESC
      ) l
      JOIN staff_users su ON su.id = l.staff_user_id
-     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)`,
+     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)
+       -- Hours-per-week staff are closed this way only from AUTO_OUT_SINCE on.
+       AND (NOT (su.pay_basis = 'weekly_hours' AND su.weekly_hours IS NOT NULL) OR l.work_date >= $4::date)`,
     params
   );
   for (const row of open) {
@@ -74,9 +79,9 @@ async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
  * the person's recorded shift end as their check-out once that shift is over, or the check-in time if they
  * checked in after it ended. Days run by the phone clock are closed by closeEndedShifts instead.
  */
-async function closeOpenAttendanceDays({ staffId = null, now = new Date() } = {}) {
+async function closeOpenAttendanceDays({ staffId = null, now = new Date(), since = AUTO_OUT_SINCE } = {}) {
   const { date: today, minutes } = cairoParts(now);
-  const params = [today, hhmm(minutes)];
+  const params = [today, hhmm(minutes), since];
   let staffFilter = '';
   if (staffId) {
     params.push(staffId);
@@ -88,6 +93,7 @@ async function closeOpenAttendanceDays({ staffId = null, now = new Date() } = {}
        FROM staff_users su
       WHERE su.id = a.staff_user_id
         AND a.check_in ~ '^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$' AND (a.check_out IS NULL OR btrim(a.check_out) = '')
+        AND a.work_date >= $3::date
         AND (a.work_date < $1::date OR $2::time >= su.shift_end)${staffFilter}
         AND NOT EXISTS (
           SELECT 1 FROM staff_clock_events e
@@ -208,4 +214,4 @@ function startClockShiftEndJob() {
   return timer;
 }
 
-module.exports = { closeEndedShifts, closeOpenAttendanceDays, settleEarlyLeaves, startClockShiftEndJob };
+module.exports = { AUTO_OUT_SINCE, closeEndedShifts, closeOpenAttendanceDays, settleEarlyLeaves, startClockShiftEndJob };
