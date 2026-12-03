@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { create, type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { env } from '@/config/env';
 import { toApiError } from './errors';
@@ -46,7 +47,9 @@ type ConfigWithMeta = InternalAxiosRequestConfig & { meta?: Meta };
 export const api = create({
   baseURL: `${env.apiUrl}/api`,
   timeout: 20_000,
-  headers: { Accept: 'application/json' },
+  // On phones the app says so (X-Soul-Client: app): clock-in accepts it as a phone. Not on web, where the
+  // extra header would need a CORS preflight the server doesn't allow.
+  headers: Platform.OS === 'web' ? { Accept: 'application/json' } : { Accept: 'application/json', 'X-Soul-Client': 'app' },
 });
 
 api.interceptors.request.use(async (config: ConfigWithMeta) => {

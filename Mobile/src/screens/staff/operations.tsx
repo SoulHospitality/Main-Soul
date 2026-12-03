@@ -26,6 +26,7 @@ const RANGES: { key: OpsRange; text: string }[] = [
   { key: 'today', text: 'Today' },
   { key: 'tomorrow', text: 'Tomorrow' },
   { key: 'week', text: 'This week' },
+  { key: 'month', text: 'This month' },
 ];
 
 const unitOf = (r: { unit_number?: string | null; unit_title?: string | null; project?: string | null }) =>
@@ -69,11 +70,7 @@ function OperationsHub() {
         <StaffHeader title="Operations" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
         <Segmented items={sections.map((s) => ({ key: s.key, label: s.text }))} value={section} onChange={setSection} />
         {section !== 'comments' && section !== 'more' ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {RANGES.map((r) => (
-              <Chip key={r.key} label={r.text} selected={range === r.key} onPress={() => setRange(r.key)} />
-            ))}
-          </ScrollView>
+          <Segmented items={RANGES.map((r) => ({ key: r.key, label: r.text }))} value={range} onChange={setRange} />
         ) : null}
       </View>
       {section === 'checkins' ? <CheckinList range={range} /> : null}

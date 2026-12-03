@@ -1,0 +1,279 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { api } from '@/api/client';
+import { useSession } from '@/auth/session-store';
+import { addDays, todayInCairo } from '@/booking/stay';
+import { AppText, Icon } from '@/components/ui';
+import { canOpenPage } from '@/pms/access';
+import { colors, fonts, radii, spacing } from '@/theme';
+import { LoadError, PageGate, SkeletonRows, StackScreen } from './shared';
+
+export interface ScheduleUnit {
+  id: string;
+  title?: string | null;
+  unit_number?: string | null;
+  project?: string | null;
+  compound?: string | null;
+}
+export interface ScheduleStay {
+  id: number;
+  unit_id: string;
+  guest_name?: string | null;
+  check_in: string;
+  check_out: string;
+  status?: string | null;
+  source?: string;
+  in_scope?: boolean;
+  is_hold?: number | boolean | null;
+  is_owner_reservation?: boolean | null;
+  nights?: number | null;
+}
+interface ScheduleData {
+  units: ScheduleUnit[];
+  reservations: ScheduleStay[];
+}
+
+const DAYS = 42; // six weeks on screen at a time, scrolled sideways
+const ROW_H = 56;
+const HEAD_H = 52;
+const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const dayIndex = (from: string, iso: string) => Math.round((Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const parts = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return { dow: d.getUTCDay(), day: d.getUTCDate(), month: d.getUTCMonth(), year: d.getUTCFullYear() };
+};
+
+/** Bar colours by kind of stay (same meaning as the website PMS schedule legend). */
+function tone(s: ScheduleStay): { bg: string; fg: string; border?: string } {
+  if (s.is_owner_reservation) return { bg: colors.neutralTint, fg: colors.neutral };
+  if (s.is_hold || s.status === 'pending' || s.status === 'held') return { bg: colors.warningTint, fg: colors.warning, border: colors.warning };
+  if (s.source === 'website') return { bg: colors.infoTint, fg: colors.primary, border: colors.primary };
+  return { bg: colors.primary, fg: colors.onPrimary };
+}
+
+export function StaffSchedule() {
+  return (
+    <StackScreen title="Schedule">
+      <PageGate pages={['schedule']} what="the schedule">
+        <Timeline />
+      </PageGate>
+    </StackScreen>
+  );
+}
+
+/**
+ * Multi-calendar (Airbnb-style): homes down the side, days across, each stay a bar from the middle of its check-in
+ * day to the middle of its check-out day, so back-to-back stays sit side by side on the changeover day. The unit
+ * column stays put while the days scroll; in landscape more days fit on screen.
+ */
+function Timeline() {
+  const router = useRouter();
+  const user = useSession((s) => s.staffUser);
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+  const today = todayInCairo();
+  const [from, setFrom] = useState(() => addDays(today, -3));
+  const [search, setSearch] = useState('');
+  const to = addDays(from, DAYS);
+  const colW = landscape ? 64 : 52;
+  const sideW = landscape ? 170 : 112;
+  const headRef = useRef<ScrollViewInstance>(null);
+  const bodyRef = useRef<ScrollViewInstance>(null);
+
+  const q = useQuery({
+    queryKey: ['pms', 'schedule', from, to],
+    queryFn: async () => (await api.get<ScheduleData>('/pms/reservations/schedule', { params: { from, to } })).data,
+    enabled: canOpenPage(user, 'schedule'),
+    placeholderData: (prev) => prev,
+  });
+
+  const term = search.trim().toLowerCase();
+  const rows = useMemo(() => {
+    const stays = (q.data?.reservations ?? []).filter((r) => r.status !== 'cancelled');
+    return (q.data?.units ?? [])
+      .filter((u) => !term || [u.unit_number, u.title, u.project, u.compound].join(' ').toLowerCase().includes(term) || stays.some((s) => s.unit_id === u.id && String(s.guest_name ?? '').toLowerCase().includes(term)))
+      .map((u) => ({ u, stays: stays.filter((s) => s.unit_id === u.id) }));
+  }, [q.data, term]);
+
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(from, i));
+  const todayAt = dayIndex(from, today);
+  const gridW = DAYS * colW;
+  const syncHead = (e: NativeSyntheticEvent<NativeScrollEvent>) => headRef.current?.scrollTo({ x: e.nativeEvent.contentOffset.x, animated: false });
+  const goToday = () => {
+    setFrom(addDays(today, -3));
+    bodyRef.current?.scrollTo({ x: 0, animated: true });
+  };
+  const month = parts(addDays(from, 3));
+
+  const open = (s: ScheduleStay) => {
+    if (s.source === 'pms' && s.in_scope !== false && canOpenPage(user, 'reservations')) router.push(`/staff/bookings/${s.id}`);
+  };
+  const create = (u: ScheduleUnit, date: string) => {
+    if (canOpenPage(user, 'reservations')) router.push(`/staff/bookings/new?unit=${encodeURIComponent(u.id)}&checkin=${date}` as Href);
+  };
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.toolbar}>
+        <View style={styles.search}>
+          <Icon name="search" size={16} color={colors.textSecondary} />
+          <RNTextInput value={search} onChangeText={setSearch} placeholder="Unit, project or guest" placeholderTextColor={colors.placeholder} style={styles.searchInput} accessibilityLabel="Search the schedule" />
+        </View>
+        <View style={styles.nav}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Earlier" onPress={() => setFrom(addDays(from, -28))} style={styles.navBtn}>
+            <Icon name="chevron-back" size={18} color={colors.primary} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Today" onPress={goToday} style={styles.todayBtn}>
+            <AppText variant="label" style={styles.todayText}>{`${MONTHS[month.month]} ${month.year}`}</AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Later" onPress={() => setFrom(addDays(from, 28))} style={styles.navBtn}>
+            <Icon name="chevron-forward" size={18} color={colors.primary} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Day header: scrolls with the grid, stays on top. */}
+      <View style={styles.headRow}>
+        <View style={[styles.corner, { width: sideW }]}>
+          <AppText variant="index">{`${rows.length} homes`}</AppText>
+        </View>
+        <ScrollView ref={headRef} horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false}>
+          <View style={{ flexDirection: 'row', width: gridW }}>
+            {days.map((d, i) => {
+              const p = parts(d);
+              const isToday = i === todayAt;
+              return (
+                <View key={d} style={[styles.headCell, { width: colW }, p.dow === 5 || p.dow === 6 ? styles.weekend : null]}>
+                  <AppText variant="caption" style={[styles.dow, isToday && styles.todayInk]}>
+                    {p.day === 1 ? MONTHS[p.month] : DOW[p.dow]}
+                  </AppText>
+                  <View style={[styles.dayNum, isToday && styles.dayNumToday]}>
+                    <AppText variant="label" style={[styles.dayText, isToday && { color: colors.onPrimary }]}>
+                      {String(p.day)}
+                    </AppText>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </View>
+
+      {q.isLoading ? (
+        <SkeletonRows />
+      ) : q.error && !q.data ? (
+        <LoadError error={q.error} what="the schedule" onRetry={() => void q.refetch()} />
+      ) : (
+        <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: spacing.xxl }}>
+          <View style={styles.body}>
+            {/* Unit names: fixed on the left. */}
+            <View style={{ width: sideW }}>
+              {rows.map(({ u }) => (
+                <View key={u.id} style={[styles.side, { height: ROW_H }]}>
+                  <AppText variant="label" numberOfLines={1} style={styles.unit}>
+                    {u.unit_number || u.title || 'Unit'}
+                  </AppText>
+                  <AppText variant="caption" numberOfLines={1}>
+                    {u.project || u.compound || ''}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+            <ScrollView ref={bodyRef} horizontal showsHorizontalScrollIndicator={false} onScroll={syncHead} scrollEventThrottle={16} style={styles.flex}>
+              <View style={{ width: gridW, height: rows.length * ROW_H }}>
+                {/* Day columns: weekends shaded, today outlined. */}
+                {days.map((d, i) => {
+                  const p = parts(d);
+                  return (
+                    <View
+                      key={d}
+                      pointerEvents="none"
+                      style={[styles.col, { left: i * colW, width: colW }, p.dow === 5 || p.dow === 6 ? styles.weekend : null, i === todayAt ? styles.todayCol : null]}
+                    />
+                  );
+                })}
+                {rows.map(({ u, stays }, r) => (
+                  <View key={u.id} style={[styles.row, { top: r * ROW_H, height: ROW_H, width: gridW }]}>
+                    {/* Tap an empty day to start a reservation there. */}
+                    <Pressable accessibilityLabel={`New reservation in ${u.unit_number || u.title}`} onPress={(e) => create(u, addDays(from, Math.floor(e.nativeEvent.locationX / colW)))} style={StyleSheet.absoluteFill} />
+                    {stays.map((s) => {
+                      const start = dayIndex(from, s.check_in);
+                      const end = dayIndex(from, s.check_out);
+                      if (end <= 0 || start >= DAYS) return null;
+                      const left = Math.max(0, start * colW + colW / 2);
+                      const right = Math.min(gridW, end * colW + colW / 2 - 3);
+                      const t = tone(s);
+                      const nights = Math.max(1, dayIndex(s.check_in.slice(0, 10), s.check_out));
+                      return (
+                        <Pressable
+                          key={`${s.source}-${s.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${s.guest_name || 'Guest'}, ${s.check_in.slice(0, 10)} to ${s.check_out.slice(0, 10)}`}
+                          onPress={() => open(s)}
+                          style={[styles.bar, { left, width: Math.max(18, right - left), backgroundColor: t.bg, borderColor: t.border ?? t.bg }]}
+                        >
+                          <AppText variant="caption" numberOfLines={1} style={[styles.barText, { color: t.fg }]}>
+                            {`${s.guest_name || 'Guest'} · ${nights}n`}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+          <View style={styles.legend}>
+            {[
+              ['Confirmed', colors.primary, colors.primary],
+              ['Website', colors.infoTint, colors.primary],
+              ['Hold / pending', colors.warningTint, colors.warning],
+              ['Owner', colors.neutralTint, colors.neutralTint],
+            ].map(([label, bg, border]) => (
+              <View key={label} style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: bg, borderColor: border }]} />
+                <AppText variant="caption">{label}</AppText>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.surface },
+  flex: { flex: 1 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.page },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 40, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.sm },
+  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, paddingVertical: 6 },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  navBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  todayBtn: { paddingHorizontal: spacing.sm, minHeight: 36, justifyContent: 'center', borderRadius: radii.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  todayText: { color: colors.primary, fontFamily: fonts.semibold, fontSize: 13 },
+  headRow: { flexDirection: 'row', height: HEAD_H, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong, backgroundColor: colors.surface },
+  corner: { justifyContent: 'center', paddingHorizontal: spacing.sm, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.borderStrong },
+  headCell: { alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dow: { fontSize: 11, lineHeight: 13 },
+  dayNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  dayNumToday: { backgroundColor: colors.primary },
+  dayText: { fontSize: 14, color: colors.text },
+  todayInk: { color: colors.primary, fontFamily: fonts.semibold },
+  weekend: { backgroundColor: colors.page },
+  body: { flexDirection: 'row' },
+  side: { justifyContent: 'center', paddingHorizontal: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.borderStrong, backgroundColor: colors.surface },
+  unit: { color: colors.primary, fontFamily: fonts.semibold, fontSize: 14 },
+  col: { position: 'absolute', top: 0, bottom: 0, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line },
+  todayCol: { borderLeftWidth: 2, borderLeftColor: colors.primary },
+  row: { position: 'absolute', left: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  bar: { position: 'absolute', top: 10, bottom: 10, borderRadius: radii.full, borderWidth: 1, justifyContent: 'center', paddingHorizontal: 10 },
+  barText: { fontFamily: fonts.semibold, fontSize: 12 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, padding: spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 18, height: 10, borderRadius: 5, borderWidth: 1 },
+});
