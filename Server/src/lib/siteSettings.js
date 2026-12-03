@@ -14,7 +14,8 @@ const HERO_MAX_SLIDES = 4;
 
 /** The mobile app's home screen, controlled from the same PMS page as the website. */
 const APP_MAX_SLIDES = 6;
-const APP_SECTIONS = ['destinations', 'featured', 'how', 'offers', 'help'];
+// The app's Home has the website's sections; these switches hide one in the app only.
+const APP_SECTIONS = HOME_SECTIONS;
 const DEFAULT_APP_CONTENT = {
   // 'website' = show the website's slideshow photos; 'custom' = the app's own slides below.
   hero: { source: 'website', slides: [] },
