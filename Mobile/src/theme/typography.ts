@@ -6,11 +6,15 @@ export const fontFiles = {
   'GeneralSans-Regular': require('../../assets/fonts/GeneralSans-Regular.ttf'),
   'GeneralSans-Medium': require('../../assets/fonts/GeneralSans-Medium.ttf'),
   'GeneralSans-Semibold': require('../../assets/fonts/GeneralSans-Semibold.ttf'),
+  'GeneralSans-Light': require('../../assets/fonts/GeneralSans-Light.ttf'),
+  'GeneralSans-Bold': require('../../assets/fonts/GeneralSans-Bold.ttf'),
 } as const;
 
 const regular = 'GeneralSans-Regular';
 const medium = 'GeneralSans-Medium';
 const semibold = 'GeneralSans-Semibold';
+/** The website's display pair (.g-display): bold capitals with a light second line. */
+export const fonts = { light: 'GeneralSans-Light', regular, medium, semibold, bold: 'GeneralSans-Bold' } as const;
 
 /** Weights come from font files, never fontWeight (which would make iOS synthesize or fall back). */
 export const type = {
@@ -28,6 +32,8 @@ export const type = {
   overline: { fontFamily: semibold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textSecondary },
   /** Big numbers on dashboards and money strips. */
   stat: { fontFamily: semibold, fontSize: 26, lineHeight: 30, letterSpacing: -0.5, fontVariant: ['tabular-nums'], color: colors.text },
+  /** The website's .g-index: small spaced capitals for section numbers and labels. */
+  index: { fontFamily: medium, fontSize: 11, lineHeight: 15, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.textSecondary },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;

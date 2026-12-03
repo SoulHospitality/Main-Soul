@@ -13,6 +13,7 @@ import { AppHeader, AppText, Card, EmptyState, ErrorState, Icon, LoadingIndicato
 import { useFormat, useT, type TranslationKey } from '@/i18n';
 import { colors, radii, screenPadding, shadows, sizes, spacing } from '@/theme';
 import { SignInPrompt } from './shared';
+import { Display } from '@/components/site/editorial';
 
 const STATUS_TONE: Record<string, Tone> = { confirmed: 'success', pending: 'warning', held: 'warning', cancelled: 'danger', completed: 'neutral' };
 const PAYMENT_TONE: Record<string, Tone> = { paid: 'success', partially_paid: 'info', pending: 'warning', failed: 'danger', refunded: 'neutral' };
@@ -93,9 +94,7 @@ export function GuestBookings() {
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <AppText variant="title" accessibilityRole="header">
-              {t('bookings.title')}
-            </AppText>
+            <Display lead={t('bookings.title')} size={44} />
             <Segmented
               items={[
                 { key: 'upcoming', label: t('bookings.upcoming'), count: bookings.data ? all.length - pastCount : undefined },

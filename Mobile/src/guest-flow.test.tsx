@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import MockAdapter from 'axios-mock-adapter';
 import { renderRouter } from 'expo-router/testing-library';
+import { useStaySearch } from './components/site/search';
 import { api, setRequestLogger } from '@/api/client';
 import { queryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
@@ -43,6 +44,7 @@ beforeEach(() => {
   queryClient.clear();
   useSession.setState(useSession.getInitialState());
   useBookingDraft.getState().reset();
+  useStaySearch.getState().clear();
   http = new MockAdapter(api);
   http.onGet('/projects/catalog').reply(200, { success: true, data: { destinations: ['North Coast'], projectsByDestination: { 'North Coast': ['GAIA'] }, items: [] } });
   http.onGet('/chat/config').reply(200, { enabled: false });
@@ -73,20 +75,23 @@ describe('guest browsing (no account)', () => {
     http.onGet('/units').reply(200, { items: [UNIT], total: 1 });
     http.onGet('/units/gaia-1').reply(200, DETAIL);
     await renderRouter(APP, { initialUrl: '/guest/explore' });
-    await fireEvent.press(await screen.findByRole('button', { name: '2BR | Sea view | GAIA, GAIA' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '2BR | Sea view | GAIA, GAIA · North Coast' }));
     await waitFor(() => expect(screen).toHavePathname('/guest/unit/gaia-1'));
     expect(await screen.findByText('A bright chalet by the sea.')).toBeOnTheScreen();
     expect(screen.getByText('Wi-Fi')).toBeOnTheScreen();
     expect(screen.getByText('No parties.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Check availability' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reserve' })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: 'WhatsApp Inquiry' })).toBeOnTheScreen();
   });
 
   it('shows the empty state and lets the guest clear filters', async () => {
     http.onGet('/units').reply(200, { items: [], total: 0 });
     await renderRouter(APP, { initialUrl: '/guest/explore' });
+    await fireEvent.press(await screen.findByRole('search'));
     await fireEvent.press(await screen.findByRole('button', { name: 'North Coast' }));
-    expect(await screen.findByText('No stays match')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Search Properties' }).at(-1)!);
+    expect(await screen.findByText('No homes match')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeOnTheScreen();
   });
 
   it('shows an error with retry when the catalogue fails', async () => {
@@ -291,14 +296,14 @@ describe('payment return (status from the server only)', () => {
 });
 
 describe('guest experience', () => {
-  it('home greets a signed-in guest by name, explains booking in three steps, and the search opens Explore', async () => {
+  it('home shows the website homepage and its search opens the properties list', async () => {
     signedInGuest();
     http.onGet('/units').reply(200, { items: [UNIT], total: 1 });
     await renderRouter(APP, { initialUrl: '/guest' });
-    expect(await screen.findByText(/^Good (morning|afternoon|evening), Guest$/)).toBeOnTheScreen();
-    expect(screen.getByText('Pick your dates')).toBeOnTheScreen();
-    expect(screen.getByText('We confirm')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('search', { name: 'Where to?' }));
+    // The website's homepage: its headline, sections and search panel.
+    expect(await screen.findByText(/More than a stay/i)).toBeOnTheScreen();
+    expect(screen.getByText(/Find your/i)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Search Properties' }));
     await waitFor(() => expect(screen).toHavePathname('/guest/explore'));
   });
 

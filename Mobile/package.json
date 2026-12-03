@@ -71,7 +71,8 @@
     ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1",
-      "^@pms/(.*)$": "<rootDir>/../Client/src/admin/utils/$1"
+      "^@pms/(.*)$": "<rootDir>/../Client/src/admin/utils/$1",
+      "^@site/(.*)$": "<rootDir>/../Client/src/$1"
     },
     "resolver": "react-native-reanimated/jest/resolver.js"
   }

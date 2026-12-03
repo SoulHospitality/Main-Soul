@@ -44,7 +44,7 @@ describe('navigation', () => {
   it('first launch opens straight into the guest home; staff sign-in is inside Profile', async () => {
     await renderRouter(APP, { initialUrl: '/' });
     await waitFor(() => expect(screen).toHavePathname('/guest'));
-    expect(await screen.findByRole('search', { name: 'Where to?' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Search Properties' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Profile' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Staff sign-in' }));
     await waitFor(() => expect(screen).toHavePathname('/staff-sign-in'));

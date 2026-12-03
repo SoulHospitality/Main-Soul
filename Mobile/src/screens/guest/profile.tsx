@@ -11,6 +11,7 @@ import { AppText, Avatar, ConfirmationDialog, Icon, ScreenContainer, SecondaryBu
 import { useI18n, useT } from '@/i18n';
 import { colors, radii, shadows, sizes, spacing } from '@/theme';
 import { FormNotice } from '../auth/form';
+import { Display } from '@/components/site/editorial';
 
 export function GuestProfile() {
   const router = useRouter();
@@ -63,9 +64,7 @@ export function GuestProfile() {
           <View style={styles.logoBadge}>
             <Image source={require('../../../assets/images/brand/soul-logo.png')} style={styles.logo} contentFit="contain" accessibilityLabel="Soul Hospitality" />
           </View>
-          <AppText variant="title" accessibilityRole="header" style={styles.onBand}>
-            {t('profile.welcome')}
-          </AppText>
+          <Display lead={t('profile.welcome')} size={34} color={colors.onBand} />
           <AppText variant="body" style={styles.onBandSoft}>
             {t('profile.welcomeBody')}
           </AppText>
@@ -88,9 +87,7 @@ export function GuestProfile() {
   const name = profile?.full_name || guestUser.user_metadata?.full_name || guestUser.email;
   return (
     <ScreenContainer scroll>
-      <AppText variant="title" accessibilityRole="header">
-        {t('profile.title')}
-      </AppText>
+      <Display lead={t('profile.title')} size={44} />
       <View style={styles.band}>
         <View style={styles.identity}>
           <Avatar name={name} size={sizes.avatarLg} />

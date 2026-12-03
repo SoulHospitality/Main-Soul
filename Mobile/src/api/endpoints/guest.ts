@@ -50,7 +50,15 @@ export interface UnitListParams {
   project?: string;
   destination?: string;
   guests?: number;
+  /** Exact compound (the website's similar homes). */
+  compound?: string;
   featured?: number;
+  /** Website search filters: bedrooms (at least), property types (comma list), dates, server-side sort. */
+  beds?: number;
+  types?: string;
+  checkin?: string;
+  checkout?: string;
+  sort?: 'reviews-desc' | 'reviews-asc' | 'newest';
   limit?: number;
   offset?: number;
 }
@@ -187,33 +195,47 @@ export interface SiteSlide {
   subtitle_ar?: string;
 }
 
-export type AppSection = 'destinations' | 'featured' | 'how' | 'offers' | 'help';
+/** The website's Home sections, in order (Server/src/lib/siteSettings.js HOME_SECTIONS); the app's Home has the same. */
+export const HOME_SECTIONS = ['compounds', 'marquee', 'featured', 'trust', 'interlude', 'host', 'manifesto', 'partners'] as const;
+export type AppSection = (typeof HOME_SECTIONS)[number];
 
 export interface SiteContent {
   hero: { mode: 'video' | 'slideshow'; slides: SiteSlide[] };
+  /** Website section switches; a section hidden on the website is hidden in the app too. */
+  sections: Record<AppSection, boolean>;
+  interlude: { image: string; lead_en: string; lead_ar: string; em_en: string; em_ar: string };
+  host: { image: string; title_en: string; title_ar: string };
+  partners: { label: string; src: string }[];
+  /** The app's own part: its slideshow source and app-only section switches. */
   app: { hero: { source: 'website' | 'custom'; slides: SiteSlide[] }; sections: Record<AppSection, boolean> };
 }
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Public site content: the website's hero and the app's own part (slideshow source, home sections). */
 export async function getSiteContent(): Promise<SiteContent> {
   const { data } = await api.get('/site-content');
   const app = data?.app ?? {};
+  const flags = (src: Record<string, unknown> | undefined) => Object.fromEntries(HOME_SECTIONS.map((k) => [k, src?.[k] !== false])) as Record<AppSection, boolean>;
   return {
     hero: { mode: data?.hero?.mode === 'slideshow' ? 'slideshow' : 'video', slides: Array.isArray(data?.hero?.slides) ? data.hero.slides : [] },
+    sections: flags(data?.sections),
+    interlude: { image: str(data?.interlude?.image), lead_en: str(data?.interlude?.lead_en), lead_ar: str(data?.interlude?.lead_ar), em_en: str(data?.interlude?.em_en), em_ar: str(data?.interlude?.em_ar) },
+    host: { image: str(data?.host?.image), title_en: str(data?.host?.title_en), title_ar: str(data?.host?.title_ar) },
+    partners: Array.isArray(data?.partners) ? data.partners.filter((x: { src?: unknown }) => typeof x?.src === 'string').map((x: { label?: unknown; src: string }) => ({ label: str(x.label), src: x.src })) : [],
     app: {
       hero: { source: app.hero?.source === 'custom' ? 'custom' : 'website', slides: Array.isArray(app.hero?.slides) ? app.hero.slides : [] },
-      sections: {
-        destinations: app.sections?.destinations !== false,
-        featured: app.sections?.featured !== false,
-        how: app.sections?.how !== false,
-        offers: app.sections?.offers !== false,
-        help: app.sections?.help !== false,
-      },
+      sections: flags(app.sections),
     },
   };
 }
 
 /** The slides the app shows: its own when set, else the website's, else none (the screen uses the brand photo). */
+/** A Home section shows when it's on for the website and not switched off for the app. */
+export function sectionOn(c: SiteContent | undefined, key: AppSection): boolean {
+  return !c || (c.sections[key] && c.app.sections[key]);
+}
+
 export function appSlides(c: SiteContent | undefined): SiteSlide[] {
   if (!c) return [];
   const own = c.app.hero.slides.filter((s) => s.src);
@@ -296,4 +318,18 @@ export async function getChat(token: string): Promise<ChatView> {
 export async function sendChatMessage(token: string, text: string): Promise<ChatView> {
   const { data } = await api.post(`/chat/sessions/${token}/messages`, { text });
   return data;
+}
+
+export interface UnitReview {
+  id: number | string;
+  guestName: string | null;
+  rating: number;
+  comment: string | null;
+  createdAt: string | null;
+}
+
+/** Published reviews of a home (the website's reviews section). */
+export async function getUnitReviews(slug: string): Promise<{ items: UnitReview[]; average_rating: number; review_count: number }> {
+  const { data } = await api.get(`/units/${encodeURIComponent(slug)}/reviews`);
+  return { items: Array.isArray(data?.items) ? data.items : [], average_rating: Number(data?.average_rating || 0), review_count: Number(data?.review_count || 0) };
 }

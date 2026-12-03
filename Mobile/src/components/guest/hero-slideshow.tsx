@@ -5,50 +5,59 @@ import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import type { SiteSlide } from '@/api/endpoints/guest';
+import { gradient } from '@/components/gradient';
 import { CSS_EASE_OUT, haptic } from '@/components/motion';
 import { AppText } from '@/components/ui';
-import { gradient } from '@/components/gradient';
-import { colors, radii, screenPadding, spacing } from '@/theme';
+import { Display } from '@/components/site/editorial';
+import { colors, screenPadding, spacing } from '@/theme';
 
 export interface HeroSlide {
   source: ImageSource | number;
   seconds: number;
-  title?: string;
+  /** The bold first line and the light second line (the website's title_light / title_em). */
+  lead?: string;
+  em?: string;
   subtitle?: string;
 }
 
-/** Slides from the PMS controller in the guest's language; the first line light, the second strong. */
+/** Slides from the PMS controller in the guest's language. */
 export function toHeroSlides(slides: SiteSlide[], language: 'en' | 'ar'): HeroSlide[] {
   return slides.map((s) => {
     const pick = (en?: string, ar?: string) => (language === 'ar' ? ar || en : en || ar) || '';
-    const title = [pick(s.title_light_en, s.title_light_ar), pick(s.title_em_en, s.title_em_ar)].filter(Boolean).join(' ');
-    return { source: { uri: s.src }, seconds: Math.min(60, Math.max(2, Number(s.seconds) || 7)), title: title || undefined, subtitle: pick(s.subtitle_en, s.subtitle_ar) || undefined };
+    return {
+      source: { uri: s.src },
+      seconds: Math.min(60, Math.max(2, Number(s.seconds) || 7)),
+      lead: pick(s.title_light_en, s.title_light_ar) || undefined,
+      em: pick(s.title_em_en, s.title_em_ar) || undefined,
+      subtitle: pick(s.subtitle_en, s.subtitle_ar) || undefined,
+    };
   });
 }
 
 const FADE_MS = 900;
 
 /**
- * The home screen's animated slideshow (rare-tier delight, purpose: atmosphere + orientation):
- * each photo slowly zooms (Ken Burns) and cross-fades into the next; the headline rises in with each slide;
- * guests can swipe; it pauses while touched or when Home isn't in front. Reduce Motion: no zoom, no rise.
+ * The Home slideshow, as on the website (Client/src/pages/HomePage.jsx Hero): full-screen photos that slowly zoom and
+ * cross-fade; the headline in centred capitals (bold line, light line) rises in with each slide; dashes fill over
+ * each slide's time. Guests can swipe; it pauses while touched or when Home isn't in front. Reduce Motion: no zoom,
+ * no rise, no fill.
  */
 export function HeroSlideshow({
   slides,
   height,
-  fallbackTitle,
-  fallbackSubtitle,
+  fallbackLead,
+  fallbackEm,
   top,
-  bottomInset = 0,
+  footer,
 }: {
   slides: HeroSlide[];
   height: number;
-  fallbackTitle: string;
-  fallbackSubtitle?: string;
-  /** Content pinned to the top of the photo (logo, greeting). */
+  fallbackLead: string;
+  fallbackEm?: string;
+  /** Content pinned to the top of the photo (the header). */
   top?: ReactNode;
-  /** Space kept clear at the bottom (for the search card that overlaps the photo). */
-  bottomInset?: number;
+  /** Under the headline and dashes (Explore button, search panel). */
+  footer?: ReactNode;
 }) {
   const reduced = useReducedMotion();
   const focused = useIsFocused();
@@ -68,7 +77,6 @@ export function HeroSlideshow({
     [count]
   );
 
-  // Autoplay: each slide stays for its own seconds.
   useEffect(() => {
     if (count < 2 || !focused || touch === 'holding') return;
     const wait = (current?.seconds ?? 7) * 1000 + (touch === 'resting' ? 4000 : 0);
@@ -99,115 +107,116 @@ export function HeroSlideshow({
       .onFinalize(release);
   }, [go]);
 
-  const title = current?.title || fallbackTitle;
-  const subtitle = current?.subtitle ?? (current?.title ? undefined : fallbackSubtitle);
+  // A slide's own headline wins; otherwise the built-in copy (same rule as the website).
+  const lead = current?.lead || fallbackLead;
+  const em = current?.lead || current?.em ? current?.em : fallbackEm;
+  const subtitle = current?.subtitle;
 
   return (
-    <GestureDetector gesture={swipe}>
-      <View
-        style={[styles.root, { height }]}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={`${title}${subtitle ? `. ${subtitle}` : ''}${count > 1 ? `. Photo ${index + 1} of ${count}` : ''}`}
-        accessibilityActions={count > 1 ? [{ name: 'increment' }, { name: 'decrement' }] : undefined}
-        onAccessibilityAction={(e) => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-      >
-        {slides.map((s, i) => {
-          const on = i === index;
-          return (
-            <Animated.View
-              key={i}
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                { opacity: on ? 1 : 0, transitionProperty: 'opacity', transitionDuration: FADE_MS, transitionTimingFunction: 'ease-in-out' },
-              ]}
-            >
-              {/* Ken Burns: restarts each time this slide comes back. */}
+    <View style={[styles.root, { height }]}>
+      <GestureDetector gesture={swipe}>
+        <View
+          style={StyleSheet.absoluteFill}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={`${lead}${em ? ` ${em}` : ''}${subtitle ? `. ${subtitle}` : ''}${count > 1 ? `. Photo ${index + 1} of ${count}` : ''}`}
+          accessibilityActions={count > 1 ? [{ name: 'increment' }, { name: 'decrement' }] : undefined}
+          onAccessibilityAction={(e) => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+        >
+          {slides.map((s, i) => {
+            const on = i === index;
+            return (
               <Animated.View
-                key={on ? `on-${cycle}` : 'off'}
-                style={[
-                  StyleSheet.absoluteFill,
-                  on && !reduced
-                    ? {
-                        animationName: { from: { transform: [{ scale: 1 }] }, to: { transform: [{ scale: 1.12 }] } },
-                        animationDuration: (s.seconds + 1.5) * 1000,
-                        animationTimingFunction: 'linear',
-                        animationFillMode: 'forwards',
-                      }
-                    : null,
-                ]}
+                key={i}
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, { opacity: on ? 1 : 0, transitionProperty: 'opacity', transitionDuration: FADE_MS, transitionTimingFunction: 'ease-in-out' }]}
               >
-                <Image source={s.source} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
-              </Animated.View>
-            </Animated.View>
-          );
-        })}
-
-        {/* Readability: darker at the top (status bar) and the bottom (text), clear in the middle. */}
-        <View pointerEvents="none" style={[styles.scrim, styles.scrimTop]} />
-        <View pointerEvents="none" style={[styles.scrim, styles.scrimBottom]} />
-
-        {top ? <View style={styles.top}>{top}</View> : null}
-
-        <View style={[styles.copy, { paddingBottom: bottomInset + spacing.md }]} pointerEvents="box-none">
-          <Animated.View
-            key={`text-${index}-${cycle}`}
-            style={
-              reduced
-                ? null
-                : {
-                    animationName: { from: { opacity: 0, transform: [{ translateY: 14 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
-                    animationDuration: 650,
-                    animationDelay: 150,
-                    animationFillMode: 'both',
-                    animationTimingFunction: CSS_EASE_OUT,
-                  }
-            }
-          >
-            <AppText variant="display" style={styles.title} numberOfLines={3}>
-              {title}
-            </AppText>
-            {subtitle ? (
-              <AppText variant="body" style={styles.subtitle} numberOfLines={3}>
-                {subtitle}
-              </AppText>
-            ) : null}
-          </Animated.View>
-          {count > 1 ? (
-            <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {slides.map((_, i) => (
                 <Animated.View
-                  key={i}
+                  key={on ? `on-${cycle}` : 'off'}
                   style={[
-                    styles.dot,
-                    {
-                      width: i === index ? 22 : 7,
-                      backgroundColor: i === index ? colors.onBand : 'rgba(255,255,255,0.5)',
-                      transitionProperty: ['width', 'backgroundColor'],
-                      transitionDuration: 300,
-                      transitionTimingFunction: CSS_EASE_OUT,
-                    },
+                    StyleSheet.absoluteFill,
+                    on && !reduced
+                      ? {
+                          animationName: { from: { transform: [{ scale: 1 }] }, to: { transform: [{ scale: 1.12 }] } },
+                          animationDuration: (s.seconds + 1.5) * 1000,
+                          animationTimingFunction: 'linear',
+                          animationFillMode: 'forwards',
+                        }
+                      : null,
                   ]}
-                />
-              ))}
-            </View>
-          ) : null}
+                >
+                  <Image source={s.source} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+                </Animated.View>
+              </Animated.View>
+            );
+          })}
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} />
         </View>
+      </GestureDetector>
+
+      <View style={styles.stack} pointerEvents="box-none">
+        <Animated.View
+          key={`text-${index}-${cycle}`}
+          pointerEvents="none"
+          style={
+            reduced
+              ? null
+              : {
+                  animationName: { from: { opacity: 0, transform: [{ translateY: 16 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+                  animationDuration: 700,
+                  animationDelay: 150,
+                  animationFillMode: 'both',
+                  animationTimingFunction: CSS_EASE_OUT,
+                }
+          }
+        >
+          <Display lead={lead} em={em} size={34} color={colors.onBand} align="center" shadow />
+          {subtitle ? (
+            <AppText variant="body" numberOfLines={3} style={styles.subtitle}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </Animated.View>
+        {count > 1 ? (
+          <View style={styles.dashes} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {slides.map((s, i) => (
+              <View key={i} style={styles.dash}>
+                {i === index ? (
+                  <Animated.View
+                    key={`fill-${cycle}`}
+                    style={[
+                      styles.dashFill,
+                      reduced
+                        ? { width: '100%' }
+                        : {
+                            animationName: { from: { width: '0%' }, to: { width: '100%' } },
+                            animationDuration: s.seconds * 1000,
+                            animationTimingFunction: 'linear',
+                            animationFillMode: 'forwards',
+                            animationPlayState: touch === 'holding' || !focused ? 'paused' : 'running',
+                          },
+                    ]}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {footer}
       </View>
-    </GestureDetector>
+
+      {top ? <View style={styles.top}>{top}</View> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { overflow: 'hidden', backgroundColor: colors.band },
-  scrim: { position: 'absolute', left: 0, right: 0 },
-  scrimTop: { top: 0, height: 180, ...gradient('linear-gradient(180deg, rgba(12, 36, 64, 0.55) 0%, rgba(12, 36, 64, 0) 100%)') },
-  scrimBottom: { bottom: 0, height: '62%', ...gradient('linear-gradient(180deg, rgba(12, 36, 64, 0) 0%, rgba(12, 36, 64, 0.35) 45%, rgba(12, 36, 64, 0.78) 100%)') },
+  scrim: gradient('linear-gradient(180deg, rgba(12,36,64,0.45) 0%, rgba(12,36,64,0.15) 30%, rgba(12,36,64,0.25) 60%, rgba(12,36,64,0.7) 100%)'),
   top: { position: 'absolute', left: 0, right: 0, top: 0 },
-  copy: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: screenPadding, gap: spacing.md },
-  title: { color: colors.onBand, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
-  subtitle: { color: 'rgba(255,255,255,0.88)', marginTop: spacing.xs },
-  dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  dot: { height: 7, borderRadius: radii.full },
+  stack: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: screenPadding, paddingBottom: spacing.xl, gap: spacing.lg, alignItems: 'stretch' },
+  subtitle: { color: 'rgba(255,255,255,0.9)', textAlign: 'center', marginTop: spacing.sm, fontSize: 15, lineHeight: 23 },
+  dashes: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  dash: { width: 32, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
+  dashFill: { height: 3, backgroundColor: colors.onBand },
 });

@@ -24,6 +24,10 @@ export const colors = {
 
   // Lines
   border: 'rgba(22, 61, 104, 0.16)',
+  line: 'rgba(22, 61, 104, 0.12)', // soul line: the website's hairlines between list rows
+  sand: '#ecedee', // soul sand: photo placeholders
+  whatsapp: '#128c4b', // WhatsApp green, only on the WhatsApp buttons
+  star: '#d4a017', // review stars, as on the website
   borderStrong: 'rgba(22, 61, 104, 0.32)',
   focus: '#163d68',
 

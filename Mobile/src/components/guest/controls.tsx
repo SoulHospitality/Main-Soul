@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { haptic } from '@/components/motion';
 import { AppText, Icon } from '@/components/ui';
 import { colors, radii, sizes, spacing } from '@/theme';
+import { Display } from '@/components/site/editorial';
 
 /** A filter choice (destination, project). */
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -55,9 +56,7 @@ export function Section({ title, action, children }: { title: string; action?: R
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
-        <AppText variant="heading" accessibilityRole="header" style={styles.flex}>
-          {title}
-        </AppText>
+        <Display lead={title} size={26} style={styles.flex} />
         {action}
       </View>
       {children}

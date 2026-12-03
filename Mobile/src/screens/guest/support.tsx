@@ -11,6 +11,7 @@ import { AppHeader, AppText, Card, ErrorState, Icon, LoadingIndicator, PrimaryBu
 import { CONTACT } from '@/config/contact';
 import { useT } from '@/i18n';
 import { colors, radii, screenPadding, sizes, spacing, type } from '@/theme';
+import { Display } from '@/components/site/editorial';
 
 /** Contact options and, when the team has it switched on, the website chat. */
 export function GuestSupport() {
@@ -24,9 +25,7 @@ export function GuestSupport() {
   ];
   return (
     <ScreenContainer scroll>
-      <AppText variant="title" accessibilityRole="header">
-        {t('support.title')}
-      </AppText>
+      <Display lead={t('support.title')} size={44} />
       <Card>
         <AppText variant="bodyStrong">{t('support.chatTitle')}</AppText>
         <AppText variant="secondary">{config.data?.enabled === false ? t('support.chatOff') : t('support.chatBody')}</AppText>

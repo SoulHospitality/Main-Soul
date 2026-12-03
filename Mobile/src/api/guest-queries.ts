@@ -9,6 +9,7 @@ import {
   getUnit,
   listOffers,
   getSiteContent,
+  getUnitReviews,
   listUnits,
   myBookings,
   removeFromWishlist,
@@ -100,3 +101,15 @@ export function useToggleWishlist() {
 }
 
 export const useChatConfig = () => useQuery({ queryKey: guestKeys.chatConfig, queryFn: chatConfig, staleTime: 5 * 60_000 });
+
+export const useUnitReviews = (slug: string) => useQuery({ queryKey: ['unit-reviews', slug], queryFn: () => getUnitReviews(slug), enabled: !!slug, staleTime: 5 * 60_000 });
+
+/** Other homes in the same compound (the website's "similar homes"), without this one. */
+export function useSimilarUnits(slug: string, compound: string | null | undefined) {
+  return useQuery({
+    queryKey: ['similar', compound, slug],
+    queryFn: async () => (await listUnits({ compound: compound ?? undefined, limit: 6 })).items.filter((u) => u.slug !== slug).slice(0, 3),
+    enabled: !!compound,
+    staleTime: 5 * 60_000,
+  });
+}

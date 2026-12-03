@@ -23,7 +23,7 @@ export function SignInPrompt({ title, message }: { title: string; message: strin
 }
 
 /** Heart button that saves a stay on the server; signed-out guests are sent to sign in. */
-export function SaveButton({ unit, floating = true }: { unit: Pick<UnitSummary, 'wp_post_id' | 'slug' | 'title'>; floating?: boolean }) {
+export function SaveButton({ unit, floating = true, glass = false }: { unit: Pick<UnitSummary, 'wp_post_id' | 'slug' | 'title'>; floating?: boolean; glass?: boolean }) {
   const t = useT();
   const router = useRouter();
   const signedIn = useSession((s) => s.status === 'guest');
@@ -42,11 +42,11 @@ export function SaveButton({ unit, floating = true }: { unit: Pick<UnitSummary, 
         if (!saved) haptic.light();
         toggle.mutate({ wpPostId: unit.wp_post_id, slug: unit.slug, saved });
       }}
-      style={[styles.heart, floating && styles.heartFloating]}
+      style={[styles.heart, glass ? (saved ? styles.heartGlassOn : styles.heartGlass) : floating && styles.heartFloating]}
     >
       {/* Saving pops the heart once (occasional action, delight tier); un-saving just swaps the icon. */}
       <Animated.View key={saved ? 'on' : 'off'} entering={saved ? nativeOnly(HEART_POP) : undefined}>
-        <Icon name={saved ? 'heart' : 'heart-outline'} color={saved ? colors.danger : floating ? colors.text : colors.primary} />
+        <Icon name={saved ? 'heart' : 'heart-outline'} size={glass ? 18 : undefined} color={saved ? colors.danger : glass ? colors.onBand : floating ? colors.text : colors.primary} />
       </Animated.View>
     </Pressable>
   );
@@ -68,4 +68,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', gap: spacing.sm },
   heart: { width: sizes.touchTarget, height: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
   heartFloating: { backgroundColor: 'rgba(255,255,255,0.92)' },
+  // The website card's heart: glass circle, white when saved.
+  heartGlass: { width: 40, height: 40, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', backgroundColor: 'rgba(255,255,255,0.2)' },
+  heartGlassOn: { width: 40, height: 40, borderWidth: 1, borderColor: colors.surface, backgroundColor: colors.surface },
 });

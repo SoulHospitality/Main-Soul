@@ -15,6 +15,9 @@
       ],
       "@pms/*": [
         "../Client/src/admin/utils/*"
+      ],
+      "@site/*": [
+        "../Client/src/*"
       ]
     },
     "types": [
