@@ -37,7 +37,7 @@ const EMPTY_CONTENT = {
   interlude: { image: '', lead_en: '', lead_ar: '', em_en: '', em_ar: '' },
   host: { image: '', title_en: '', title_ar: '' },
   portfolio: {},
-  app: { hero: { source: 'website', slides: [] }, sections: { destinations: true, featured: true, how: true, offers: true, help: true } },
+  app: { hero: { source: 'website', slides: [] }, sections: Object.fromEntries(Object.keys(SECTION_LABELS).map((k) => [k, true])) },
 };
 
 function move(list, index, dir) {
@@ -381,13 +381,8 @@ function HomepageTab({ editor }) {
 }
 
 const APP_MAX_SLIDES = 6;
-const APP_SECTION_LABELS = {
-  destinations: 'Destinations row',
-  featured: 'Featured stays',
-  how: 'How booking works',
-  offers: 'Current offers',
-  help: 'Questions? Contact us card',
-};
+// The app's Home mirrors the website's Home, so it has the same sections.
+const APP_SECTION_LABELS = SECTION_LABELS;
 
 /** The mobile app's home screen: its animated slideshow and which sections show. Same publish button as the website. */
 function AppTab({ editor }) {
@@ -432,7 +427,10 @@ function AppTab({ editor }) {
       <div className="card space-y-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">App home sections</h2>
-          <p className="text-sm text-gray-500">Turn sections of the app's home screen on or off.</p>
+          <p className="text-sm text-gray-500">
+            The app's home screen has the same sections as the website. A section hidden on the website (Homepage tab) is hidden in the app
+            too; here you can also hide one in the app only.
+          </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {Object.entries(APP_SECTION_LABELS).map(([key, label]) => (
