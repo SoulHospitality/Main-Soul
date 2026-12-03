@@ -49,8 +49,8 @@ function weekBounds(isoDate) {
 
 /**
  * Minutes inside clock-in sessions, per work day: each 'in' paired with the next 'out' on the same day.
- * A session still open counts up to `openUntil` (a Date) only on openUntil's own Cairo day: a day nobody clocked out
- * of counts no hours, because hours-per-week staff are never clocked out by the clock (HR can enter the real time).
+ * A session still open counts up to `openUntil` (a Date) only on openUntil's own Cairo day. Open days are closed at
+ * the person's shift end by the clock job (clockAutoOut.js), so an older open session only appears briefly.
  */
 function clockedMinutesByDay(events, openUntil = null) {
   const openDay = openUntil ? cairoParts(openUntil).date : null;

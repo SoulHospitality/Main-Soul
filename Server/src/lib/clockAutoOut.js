@@ -3,7 +3,8 @@
  * Cairo time; 19:00 unless HR set another) of the day they clocked in, or at the moment they clocked in if that
  * was after the shift had ended.
  * Days left open from before today are closed the same way. Clocking in early is never affected.
- * Hours-per-week staff are left out: they clock out themselves or by leaving the area.
+ * Everyone is included, hours-per-week staff too: a forgotten clock-out ends at the recorded shift end.
+ * Attendance days HR entered with a check-in but no check-out are completed the same way (closeOpenAttendanceDays).
  */
 const { query } = require('../config/db');
 const {
@@ -43,10 +44,7 @@ async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
        ORDER BY staff_user_id, work_date, at DESC, id DESC
      ) l
      JOIN staff_users su ON su.id = l.staff_user_id
-     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)
-       -- Hours-per-week staff are paid for the time they actually clock: they clock out themselves or by
-       -- leaving the area, never by the clock (a day left open counts no hours; see weeklyHours.clockedMinutes).
-       AND NOT (su.pay_basis = 'weekly_hours' AND su.weekly_hours IS NOT NULL)`,
+     WHERE l.kind = 'in' AND (l.work_date < $1::date OR $2::time >= su.shift_end)`,
     params
   );
   for (const row of open) {
@@ -69,6 +67,49 @@ async function closeEndedShifts({ staffId = null, now = new Date() } = {}) {
     }).catch(() => {});
   }
   return open.length;
+}
+
+/**
+ * Attendance days with a check-in and no check-out (entered by HR, or left open without a clock session) get
+ * the person's recorded shift end as their check-out once that shift is over, or the check-in time if they
+ * checked in after it ended. Days run by the phone clock are closed by closeEndedShifts instead.
+ */
+async function closeOpenAttendanceDays({ staffId = null, now = new Date() } = {}) {
+  const { date: today, minutes } = cairoParts(now);
+  const params = [today, hhmm(minutes)];
+  let staffFilter = '';
+  if (staffId) {
+    params.push(staffId);
+    staffFilter = ` AND a.staff_user_id = $${params.length}`;
+  }
+  const { rows } = await query(
+    `UPDATE staff_attendance a
+        SET check_out = GREATEST(su.shift_end, a.check_in::time), updated_at = now()
+       FROM staff_users su
+      WHERE su.id = a.staff_user_id
+        AND a.check_in ~ '^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$' AND (a.check_out IS NULL OR btrim(a.check_out) = '')
+        AND (a.work_date < $1::date OR $2::time >= su.shift_end)${staffFilter}
+        AND NOT EXISTS (
+          SELECT 1 FROM staff_clock_events e
+           WHERE e.staff_user_id = a.staff_user_id AND e.work_date = a.work_date
+             AND e.id = (SELECT e2.id FROM staff_clock_events e2
+                          WHERE e2.staff_user_id = a.staff_user_id AND e2.work_date = a.work_date
+                          ORDER BY e2.at DESC, e2.id DESC LIMIT 1)
+             AND e.kind = 'in'
+        )
+      RETURNING a.staff_user_id, to_char(a.work_date, 'YYYY-MM-DD') AS work_date, a.check_out::text AS check_out, su.full_name`,
+    params
+  );
+  for (const r of rows) {
+    await logAudit({
+      userId: r.staff_user_id,
+      action: 'CLOCK_AUTO_OUT',
+      entityType: 'staff_user',
+      entityId: r.staff_user_id,
+      details: { name: r.full_name, reason: 'shift_end_attendance', date: r.work_date, at: String(r.check_out).slice(0, 5) },
+    }).catch(() => {});
+  }
+  return rows.length;
 }
 
 const EXCUSED_TYPES = ['paid_excuse', 'unpaid_excuse', 'early_leave', 'mission'];
@@ -149,6 +190,8 @@ function startClockShiftEndJob() {
     try {
       const n = await closeEndedShifts();
       if (n) console.log(`[clock] clocked out ${n} at shift end`);
+      const days = await closeOpenAttendanceDays();
+      if (days) console.log(`[clock] completed ${days} attendance day(s) at shift end`);
       const early = await settleEarlyLeaves();
       if (early) console.log(`[clock] early-leave deductions updated: ${early}`);
       // Hours per week: re-checked every 15 minutes, so leave approved after the week still counts.
@@ -165,4 +208,4 @@ function startClockShiftEndJob() {
   return timer;
 }
 
-module.exports = { closeEndedShifts, settleEarlyLeaves, startClockShiftEndJob };
+module.exports = { closeEndedShifts, closeOpenAttendanceDays, settleEarlyLeaves, startClockShiftEndJob };
