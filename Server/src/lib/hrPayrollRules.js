@@ -413,10 +413,17 @@ async function loadPeriodData(query, period, staffIds = null, rulesOverride = nu
       [ids, period.from, period.through]
     ),
   ]);
+  // Emergency paid holidays don't count toward no-show or lateness rules.
+  const { holidayFor, listEmergencyHolidays } = require('./emergencyHolidays');
+  const emergencies = await listEmergencyHolidays(query, period.from, period.through);
+  const staffById = new Map(staff.map((s) => [s.id, s]));
+  const counted = emergencies.length
+    ? attendance.filter((a) => !holidayFor(emergencies, staffById.get(a.staff_user_id), a.work_date))
+    : attendance;
   return {
     rules,
     staff,
-    data: { attendanceByStaff: groupBy(attendance, 'staff_user_id'), leavesByStaff: groupBy(leaves, 'staff_user_id') },
+    data: { attendanceByStaff: groupBy(counted, 'staff_user_id'), leavesByStaff: groupBy(leaves, 'staff_user_id') },
   };
 }
 

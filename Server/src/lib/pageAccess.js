@@ -121,6 +121,7 @@ const API_PAGES = [
   ['/hr/my-leave', 'requests'],
   ['/hr/requests-history', 'requests'],
   ['/hr/holiday-access', 'holiday_access'],
+  ['/hr/emergency-holidays', 'holiday_access'],
   ['/hr/salary-deductions', 'deductions'],
   ['/hr/salary-bonuses', 'deductions'],
   ['/hr/deduction-rules', 'hr_rules'],
