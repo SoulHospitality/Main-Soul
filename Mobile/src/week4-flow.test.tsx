@@ -221,11 +221,10 @@ describe('HR', () => {
     expect(asked('get', '/pms/users')).toHaveLength(0);
   });
 
-  it('payslip: shows the server figures for the month', async () => {
-    http.onGet('/pms/hr/payslip').reply(200, { year: 2026, month: 11, status: 'unpaid', base_salary: 12000, penalties: 300, deductions: 0, net_pay: 11700, penalty_items: [{ amount: 300, label: 'Late', date: '2026-11-03' }] });
+  it('payslip is not in the app (owner\u2019s page list)', async () => {
     await start(OPS, '/staff/hr/payslip');
-    expect(await screen.findByText('EGP 11,700')).toBeOnTheScreen();
-    expect(screen.getByText('Not paid yet')).toBeOnTheScreen();
+    expect(await screen.findByText('No access')).toBeOnTheScreen();
+    expect(http.history.get.filter((r) => r.url === '/pms/hr/payslip')).toHaveLength(0);
   });
 
   it('request checks and summaries', () => {

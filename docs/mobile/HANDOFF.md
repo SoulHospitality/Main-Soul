@@ -387,3 +387,8 @@ Recommend `/clear` before starting Week 2.
 - Publish: `npm run update:preview -- -m "…"` then `npm run update:production -- -m "…"` (production only with the owner's approval).
 - Bump `version` for any native change, or old builds would receive JavaScript that expects native code they lack.
 - Builds made before this commit can't receive updates; the store builds are made after it.
+
+## 27. App PMS limited to the owner's page list (2026-12-04)
+- `APP_PMS_PAGES` in `src/pms/access.ts` is the only list of PMS pages the app shows: Dashboard, KPI, Audit Log, Live Inbox, Urgent calls, Leads & Pipeline, Inbox Analytics, Units, Destinations, Owner leads, Owner Statement, Owner comments, Reservations, Online requests, Schedule, Operations (with its tabs), Promo codes, Clock-ins, User Management, Attendance, Requests, Holidays access, Deductions/Bonus, Payrolls, Job posts. Anything else is closed in the app, even by link and even for the CEO.
+- Removed from the app: Website & app, Inbox settings, Owner blocks, Owners, Damage reports, Petty cash, Financial System, Reports, Commissions, HR rules, Payslip (section 25's "Management" is now "KPI & Audit").
+- Online requests loads the website's two open lists (`status=pending` and `status=unassigned`) instead of every request ever made; the server prices each listed request, which made the unfiltered list slow.

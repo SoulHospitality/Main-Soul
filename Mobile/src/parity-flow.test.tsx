@@ -53,23 +53,24 @@ const asked = (m: 'get' | 'post' | 'patch', url: string | RegExp) => http.histor
 
 describe('every website PMS page in the requested sections has a place in the app', () => {
   const WEBSITE_PAGES: Record<string, string[]> = {
-    crm: ['inbox', 'leads', 'inbox_analytics', 'inbox_settings'],
-    inventory: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports'],
+    crm: ['inbox', 'leads', 'inbox_analytics'],
+    inventory: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_comments'],
     bookings: ['reservations', 'website_bookings', 'schedule'],
-    operations: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'],
-    hr: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll'],
+    operations: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team'],
+    hr: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payroll'],
   };
-  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'payslip', 'promo_codes', 'dashboard', 'clock_in', 'owner_statement', 'job_offers'];
+  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'promo_codes', 'dashboard', 'clock_in', 'owner_statement', 'job_offers'];
   const covered = new Set([...NATIVE_PAGES, ...RECORD_PAGES.map((p) => p.page)])
 
   it.each(Object.entries(WEBSITE_PAGES))('%s', (_section, pages) => {
     for (const page of pages) expect(covered.has(page) ? page : `missing ${page}`).toBe(page);
   });
 
-  it('every website PMS page has an app screen except Website & app settings', () => {
-    const all = ['dashboard', 'kpi', 'audit_log', ...Object.values(WEBSITE_PAGES).flat(), 'financial_system', 'reports', 'commissions', 'hr_rules', 'job_offers'];
+  it('the app has exactly the owner\u2019s list of pages, and nothing else', () => {
+    const all = ['dashboard', 'kpi', 'audit_log', ...Object.values(WEBSITE_PAGES).flat(), 'promo_codes', 'job_offers'];
     for (const page of all) expect(covered.has(page) ? page : `missing ${page}`).toBe(page);
-    expect(MOBILE_MODULES.flatMap((m) => m.pages)).not.toContain('website');
+    const removed = ['website', 'inbox_settings', 'owner_blocks', 'owners', 'damage_reports', 'petty_cash', 'financial_system', 'reports', 'commissions', 'hr_rules', 'payslip'];
+    for (const page of removed) expect(covered.has(page) || MOBILE_MODULES.some((m) => m.pages.includes(page)) ? `still has ${page}` : page).toBe(page);
   });
 });
 
@@ -95,7 +96,8 @@ describe('record pages', () => {
     http.onPost('/pms/owner-comments/31/reply').reply(200, { ok: true });
     await start(OR, '/staff/section/inventory');
     expect(await screen.findByRole('button', { name: 'Owner comments' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Damage reports' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Damage reports' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Owner blocks' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Owner leads' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Owner statement' })).toBeOnTheScreen();
     expect(screen.queryByRole('link')).toBeNull();
@@ -159,10 +161,9 @@ describe('record pages', () => {
     expect(screen.queryByRole('button', { name: 'Open on the website' })).toBeNull();
   });
 
-  it('management: admin reads the audit log, KPI and commissions in the app', async () => {
+  it('KPI & Audit: admin reads the audit log and KPI in the app; commissions are gone', async () => {
     http.onGet('/pms/audit-log').reply(200, { events: [{ id: 'a1', action: 'DELETE_WEBSITE_BOOKING', actor_name: 'Nour Admin', category: 'bookings', created_at: '2026-12-01T10:00:00Z', unit_code: 'G-12' }], next_cursor: null });
     http.onGet('/pms/kpi').reply(200, { today: TODAY, staff: [{ id: 7, full_name: 'Amira Hesham', role: 'reservations', score: 92, kpis: [{}, {}] }] });
-    http.onGet('/pms/commissions').reply(200, [{ id: 3, full_name: 'Amira Hesham', amount: 1500, percentage: 5, commission_type: 'sales', created_at: '2026-11-30' }]);
     await start(ADMIN, '/staff/section/management');
     await fireEvent.press(await screen.findByText('Audit Log'));
     expect(await screen.findByText('Delete website booking')).toBeOnTheScreen();
@@ -170,13 +171,19 @@ describe('record pages', () => {
     await start(ADMIN, '/staff/records/kpi');
     expect(await screen.findByText(/Score 92% · 2 KPIs/)).toBeOnTheScreen();
     await start(ADMIN, '/staff/records/commissions');
-    expect(await screen.findByText(/EGP 1,500 · 5% · sales/)).toBeOnTheScreen();
+    expect(await screen.findByText('No access')).toBeOnTheScreen();
+    expect(asked('get', '/pms/commissions')).toHaveLength(0);
   });
 
-  it('management is closed to roles the website closes it to (finance summary for operations)', async () => {
-    await start(OPS, '/staff/records/financial-summary');
-    expect(await screen.findByText(/no access|not available|can’t open|can't open/i)).toBeOnTheScreen();
-    expect(asked('get', '/pms/financial-system/portal')).toHaveLength(0);
+  it('online requests load only the two open lists (assigned pending + unassigned), merged', async () => {
+    http.onGet('/pms/website-bookings', { params: { status: 'pending' } }).reply(200, [{ id: 1, guest_name: 'Laila', status: 'pending', checkin: '2026-12-20', checkout: '2026-12-22' }]);
+    http.onGet('/pms/website-bookings', { params: { status: 'unassigned' } }).reply(200, [{ id: 2, guest_name: 'Karim', status: 'held', checkin: '2026-12-24', checkout: '2026-12-26' }, { id: 1, guest_name: 'Laila', status: 'pending', checkin: '2026-12-20', checkout: '2026-12-22' }]);
+    await start(RES, '/staff/records/website-requests');
+    expect(await screen.findByText('Laila')).toBeOnTheScreen();
+    expect(screen.getByText('Karim')).toBeOnTheScreen();
+    expect(screen.getAllByText('Laila')).toHaveLength(1);
+    const calls = asked('get', '/pms/website-bookings');
+    expect(calls.map((c) => c.params?.status).sort()).toEqual(['pending', 'unassigned']);
   });
 });
 

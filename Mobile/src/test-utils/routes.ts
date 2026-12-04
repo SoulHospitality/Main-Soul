@@ -40,7 +40,6 @@ const ROUTES = {
   'staff/(tabs)/attendance': require('../app/staff/(tabs)/attendance').default,
   'staff/(tabs)/requests': require('../app/staff/(tabs)/requests').default,
   'staff/(tabs)/units': require('../app/staff/(tabs)/units').default,
-  'staff/(tabs)/payslip': require('../app/staff/(tabs)/payslip').default,
   'staff/notifications': require('../app/staff/notifications').default,
   'staff/module/[key]': require('../app/staff/module/[key]').default,
   'staff/inbox/[id]': require('../app/staff/inbox/[id]').default,

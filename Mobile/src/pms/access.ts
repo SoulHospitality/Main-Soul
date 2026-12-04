@@ -12,6 +12,23 @@ import {
 import type { StaffUser } from '@/api/endpoints/staff';
 import type { IconName } from '@/components/ui';
 
+/**
+ * The only website PMS pages the app shows (owner's list, 2026-12-04): Dashboard, KPI, Audit Log, Live Inbox, Urgent
+ * calls, Leads & Pipeline, Inbox Analytics, Units, Destinations, Owner leads, Owner Statement, Owner comments,
+ * Reservations, Online requests, Schedule, Operations (with its tabs), Promo codes, Clock-ins, User Management,
+ * Attendance, Requests, Holidays access, Deductions/Bonus, Payrolls, Job posts. Every other page is closed in the app,
+ * even by a direct link, whatever the person's website access.
+ */
+export const APP_PMS_PAGES: ReadonlySet<string> = new Set([
+  'dashboard', 'kpi', 'audit_log',
+  'inbox', 'leads', 'inbox_analytics',
+  'units', 'projects', 'acquisition', 'owner_statement', 'owner_comments',
+  'reservations', 'website_bookings', 'schedule',
+  'operations', 'ops_checkins', 'hk_today', 'housekeeping', 'ops_comments', 'unit_inspections', 'ops_team',
+  'promo_codes',
+  'clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payroll', 'job_offers',
+]);
+
 export type ModuleKey = 'dashboard' | 'inbox' | 'crm' | 'inventory' | 'bookings' | 'operations' | 'promo_codes' | 'hr' | 'management';
 export type StaffTabKey = 'dashboard' | 'inbox' | 'bookings' | 'operations' | 'more';
 
@@ -26,36 +43,35 @@ export interface MobileModule {
 }
 
 /**
- * Every website PMS page except Website & app settings (a desktop editor). Management and HR rules are read views;
- * their editing stays on a computer. Job posts open from HR as their own screen.
+ * The app's sections, holding only the pages in APP_PMS_PAGES. KPI and Audit Log are read views.
  * Each module lists the website pages of its sidebar section; every one has a screen (native, record list,
  * or a website link for desktop-only tools).
  */
 export const MOBILE_MODULES: readonly MobileModule[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid-outline', pages: ['dashboard'], always: true },
   { key: 'inbox', label: 'Inbox', icon: 'chatbubbles-outline', pages: ['inbox'] },
-  { key: 'crm', label: 'Inbox & CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics', 'inbox_settings'] },
+  { key: 'crm', label: 'Inbox & CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics'] },
   {
     key: 'inventory',
     label: 'Inventory',
     icon: 'business-outline',
-    pages: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports'],
+    pages: ['units', 'projects', 'acquisition', 'owner_statement', 'owner_comments'],
   },
   { key: 'bookings', label: 'Bookings', icon: 'calendar-outline', pages: ['reservations', 'website_bookings', 'schedule'] },
   {
     key: 'operations',
     label: 'Operations',
     icon: 'construct-outline',
-    pages: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'],
+    pages: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team'],
   },
   { key: 'promo_codes', label: 'Promo codes', icon: 'pricetag-outline', pages: ['promo_codes'] },
   {
     key: 'hr',
     label: 'HR',
     icon: 'id-card-outline',
-    pages: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll', 'hr_rules'],
+    pages: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payroll', 'job_offers'],
   },
-  { key: 'management', label: 'Management', icon: 'stats-chart-outline', pages: ['kpi', 'audit_log', 'reports', 'commissions', 'financial_system'] },
+  { key: 'management', label: 'KPI & Audit', icon: 'stats-chart-outline', pages: ['kpi', 'audit_log'] },
 ];
 
 const TAB_MODULES: readonly ModuleKey[] = ['dashboard', 'inbox', 'bookings', 'operations'];
@@ -66,7 +82,7 @@ function isPmsUser(user: StaffUser | null | undefined): user is StaffUser {
 }
 
 export function canOpenPage(user: StaffUser | null | undefined, page: string): boolean {
-  return isPmsUser(user) && Boolean(canAccess(user, page));
+  return isPmsUser(user) && APP_PMS_PAGES.has(page) && Boolean(canAccess(user, page));
 }
 
 export function modulePages(user: StaffUser | null | undefined, key: ModuleKey): string[] {

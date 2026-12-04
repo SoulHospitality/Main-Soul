@@ -36,7 +36,6 @@ const NATIVE: { module: ModuleKey; page: string; title: string; icon: IconName; 
   { module: 'hr', page: 'attendance', title: 'Attendance', icon: 'calendar-number-outline', href: '/staff/hr/attendance' },
   { module: 'hr', page: 'users', title: 'User management', icon: 'people-circle-outline', href: '/staff/users' },
   { module: 'hr', page: 'users', title: 'Staff directory', icon: 'people-outline', href: '/staff/hr/directory' },
-  { module: 'hr', page: 'payslip', title: 'My payslip', icon: 'receipt-outline', href: '/staff/hr/payslip' },
   { module: 'hr', page: 'job_offers', title: 'Job posts', icon: 'briefcase-outline', href: '/staff/jobs' },
 ];
 
@@ -105,6 +104,12 @@ function useRecords(p: RecordPage | undefined) {
   return useQuery({
     queryKey: ['pms', 'records', p?.key],
     queryFn: async () => {
+      if (p!.views?.length) {
+        const lists = await Promise.all(p!.views.map(async (view) => rowsOf((await api.get(p!.path, { params: { ...p!.params, ...view } })).data)));
+        const seen = new Set<string>();
+        const idOf = p!.idOf ?? ((r: Row) => String(r.id));
+        return lists.flat().filter((r) => (seen.has(idOf(r)) ? false : (seen.add(idOf(r)), true)));
+      }
       const { data } = await api.get(p!.path, { params: p!.params });
       return p!.object ? data : rowsOf(data);
     },

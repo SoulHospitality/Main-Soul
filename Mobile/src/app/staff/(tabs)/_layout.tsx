@@ -7,7 +7,7 @@ import { InTabContext } from '@/screens/staff/shared';
 import { pmsColors } from '@/theme/pms';
 
 /** Every page that can sit in someone's dock is a tab route; the dock shows that person's four (website rule). */
-const ROUTES = ['index', 'clock', 'inbox', 'bookings', 'schedule', 'operations', 'attendance', 'requests', 'units', 'payslip', 'more'] as const;
+const ROUTES = ['index', 'clock', 'inbox', 'bookings', 'schedule', 'operations', 'attendance', 'requests', 'units', 'more'] as const;
 const ROUTE_OF: Record<string, string> = {
   '/staff': 'index',
   '/staff/clock': 'clock',
@@ -18,7 +18,6 @@ const ROUTE_OF: Record<string, string> = {
   '/staff/attendance': 'attendance',
   '/staff/requests': 'requests',
   '/staff/units': 'units',
-  '/staff/payslip': 'payslip',
 };
 
 /**

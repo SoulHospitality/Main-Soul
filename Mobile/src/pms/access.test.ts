@@ -1,5 +1,5 @@
 import type { StaffUser } from '@/api/endpoints/staff';
-import { canOpenPage, canPublishUnits, canRunCheckins, canSeeDashboardStats, canWritePage, modulePages, staffTabs, visibleModules } from './access';
+import { APP_PMS_PAGES, canOpenPage, canPublishUnits, canRunCheckins, canSeeDashboardStats, canWritePage, modulePages, staffTabs, visibleModules } from './access';
 
 const user = (role: string, extra: Partial<StaffUser> = {}): StaffUser => ({ id: 1, username: 'u', email: 'u@soul.co', full_name: 'U', role, ...extra });
 const keys = (u: StaffUser) => visibleModules(u).map((m) => m.key);
@@ -26,11 +26,14 @@ describe('mobile PMS modules from the shared web permissions', () => {
     expect(canOpenPage(user('owner'), 'owner_statement')).toBe(false);
   });
 
-  it('HR rules are read in the app by the roles the website allows; Management holds KPI, audit, reports, commissions, finance', () => {
-    expect(modulePages(user('admin'), 'hr')).toContain('hr_rules');
-    expect(modulePages(user('operations'), 'hr')).not.toContain('hr_rules');
-    expect(modulePages(user('admin'), 'management')).toEqual(['kpi', 'audit_log', 'reports', 'commissions', 'financial_system']);
-    expect(modulePages(user('operations'), 'management')).not.toContain('financial_system');
+  it('only the owner’s list of pages exists in the app, even for the CEO and even by direct link', () => {
+    const removed = ['website', 'inbox_settings', 'chatbot_test', 'owner_blocks', 'owners', 'damage_reports', 'petty_cash', 'financial_system', 'reports', 'commissions', 'hr_rules', 'payslip'];
+    for (const page of removed) {
+      expect(APP_PMS_PAGES.has(page)).toBe(false);
+      expect(canOpenPage(user('admin'), page)).toBe(false);
+    }
+    expect(modulePages(user('admin'), 'management')).toEqual(['kpi', 'audit_log']);
+    expect(modulePages(user('admin'), 'hr')).toEqual(['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payroll', 'job_offers']);
     expect(modulePages(user('owner'), 'management')).toEqual([]);
   });
 
@@ -77,11 +80,11 @@ describe('mobile PMS modules from the shared web permissions', () => {
     expect(canSeeDashboardStats(user('owner'))).toBe(false);
   });
 
-  it('modules follow the website sidebar sections (HR without HR rules / job offers)', () => {
-    expect(modulePages(user('admin'), 'crm')).toEqual(['leads', 'inbox_analytics', 'inbox_settings']);
-    expect(modulePages(user('admin'), 'inventory')).toEqual(['units', 'projects', 'acquisition', 'owner_statement', 'owner_blocks', 'owners', 'owner_comments', 'damage_reports']);
+  it('modules follow the website sidebar sections, limited to the app’s pages', () => {
+    expect(modulePages(user('admin'), 'crm')).toEqual(['leads', 'inbox_analytics']);
+    expect(modulePages(user('admin'), 'inventory')).toEqual(['units', 'projects', 'acquisition', 'owner_statement', 'owner_comments']);
     expect(modulePages(user('admin'), 'bookings')).toEqual(['reservations', 'website_bookings', 'schedule']);
-    expect(modulePages(user('owners_relations'), 'inventory')).toEqual(['units', 'owner_statement', 'owner_blocks', 'owner_comments', 'damage_reports']);
+    expect(modulePages(user('owners_relations'), 'inventory')).toEqual(['units', 'owner_statement', 'owner_comments']);
     expect(keys(user('reservations_manager'))).toContain('crm');
     expect(keys(user('reservations'))).not.toContain('crm');
   });

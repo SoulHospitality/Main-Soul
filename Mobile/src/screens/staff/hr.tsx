@@ -3,18 +3,18 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { LEAVE_TYPES, type LeaveType, type NewRequest, type RequestKind, type StaffRequest } from '@/api/endpoints/pms-week4';
 import { toApiError } from '@/api/errors';
-import { useAttendance, useCreateRequest, useEmployees, useMyLeave, usePayslip, useRequests, useReviewRequest } from '@/api/week4-queries';
+import { useAttendance, useCreateRequest, useEmployees, useMyLeave, useRequests, useReviewRequest } from '@/api/week4-queries';
 import { useSession } from '@/auth/session-store';
 import { addDays, todayInCairo } from '@/booking/stay';
-import { Chip, Section } from '@/components/guest';
-import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type Tone } from '@/components/ui';
+import { Chip } from '@/components/guest';
+import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, TextInput, type Tone } from '@/components/ui';
 import { canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
 import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, Segmented, SkeletonRows, StackScreen, RowGap } from './shared';
 import { MonthGrid } from './month-grid';
 import { SectionLinks } from './records';
 
-const HR_PAGES = ['clock_in', 'requests', 'payslip', 'users', 'attendance', 'holiday_access', 'deductions', 'payroll'];
+const HR_PAGES = ['clock_in', 'requests', 'users', 'attendance', 'holiday_access', 'deductions', 'payroll', 'job_offers'];
 const STATUS_TONE: Record<string, Tone> = { approved: 'success', rejected: 'danger', pending: 'warning', cancelled: 'neutral' };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -39,7 +39,7 @@ export function StaffHr() {
   );
 }
 
-/** Every HR page this person may open (clock-in, requests, attendance, directory, payslip, and the record pages). */
+/** Every HR page this person may open (clock-in, requests, attendance, directory, job posts and the record pages). */
 function HrHub() {
   return (
     <ScrollView contentContainerStyle={styles.detail}>
@@ -56,7 +56,6 @@ export function StaffHrSection({ section: forced }: { section?: string } = {}) {
     requests: { title: 'My requests', page: 'requests', body: <RequestsWithCalendar mine><MyRequests /></RequestsWithCalendar> },
     review: { title: 'Requests to review', page: 'requests', body: <RequestsWithCalendar mine={false}><ReviewQueue /></RequestsWithCalendar> },
     new: { title: 'New request', page: 'requests', body: <NewRequestForm /> },
-    payslip: { title: 'My payslip', page: 'payslip', body: <PayslipView /> },
     directory: { title: 'Staff directory', page: 'users', body: <Directory /> },
     attendance: { title: 'Attendance', page: 'attendance', body: <AttendanceView /> },
   };
@@ -327,50 +326,6 @@ function NewRequestForm() {
       ) : null}
       <PrimaryButton title="Send request" loading={create.isPending} onPress={submit} />
       <AppText variant="caption">Your manager and HR approve it; balances and limits are checked when you send it.</AppText>
-    </ScrollView>
-  );
-}
-
-// ---------------- Payslip ----------------
-
-function PayslipView() {
-  const now = todayInCairo();
-  const [ym, setYm] = useState({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) });
-  const slip = usePayslip(ym.y, ym.m);
-  const shift = (d: number) => setYm(({ y, m }) => ({ y: m + d === 0 ? y - 1 : m + d === 13 ? y + 1 : y, m: ((m + d + 11) % 12) + 1 }));
-  const monthName = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(ym.y, ym.m - 1, 1)));
-  const p = slip.data;
-  return (
-    <ScrollView contentContainerStyle={styles.detail} refreshControl={<RefreshControl refreshing={slip.isRefetching} onRefresh={() => void slip.refetch()} tintColor={colors.primary} />}>
-      <MonthSwitch label={monthName} onShift={shift} />
-      {slip.isLoading ? (
-        <LoadingIndicator label="Loading payslip" />
-      ) : slip.error ? (
-        <LoadError error={slip.error} what="the payslip" onRetry={() => void slip.refetch()} />
-      ) : p ? (
-        <>
-          <StatusBadge tone={p.status === 'paid' ? 'success' : 'warning'} label={p.status === 'paid' ? `Paid ${p.paid_at ? fullDay(p.paid_at) : ''}` : 'Not paid yet'} />
-          <Card>
-            <Field name="Base salary" value={money(p.base_salary)} />
-            {p.bonuses ? <Field name="Bonuses" value={money(p.bonuses)} /> : null}
-            <Field name="Penalties" value={money(-Math.abs(p.penalties || 0))} />
-            <Field name="Deductions" value={money(-Math.abs(p.deductions || 0))} />
-            <View style={styles.total}>
-              <AppText variant="bodyStrong">Net pay</AppText>
-              <AppText variant="heading">{money(p.net_pay)}</AppText>
-            </View>
-          </Card>
-          {[...(p.penalty_items ?? []), ...(p.deduction_items ?? [])].length ? (
-            <Section title="Details">
-              <Card>
-                {[...(p.penalty_items ?? []), ...(p.deduction_items ?? [])].map((d, i) => (
-                  <Field key={i} name={[d.date ? day(d.date) : null, d.label || d.reason].filter(Boolean).join(' · ') || 'Item'} value={money(-Math.abs(d.amount))} />
-                ))}
-              </Card>
-            </Section>
-          ) : null}
-        </>
-      ) : null}
     </ScrollView>
   );
 }

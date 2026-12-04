@@ -172,7 +172,9 @@ describe('navigation', () => {
     expect(hrefOf('KPI')).toBe('/staff/records/kpi');
     expect(hrefOf('Audit Log')).toBe('/staff/records/audit-log');
     expect(ceo.find((i) => i.label === 'Website & app')).toBeUndefined();
-    expect(pmsMenu({ ...staff, role: 'unit_acquisition_manager' }).flatMap((s) => s.items).find((i) => i.label === 'Owners')?.target.href).toBe('/staff/records/owners');
+    for (const gone of ['Owners', 'Owner blocks', 'Damage reports', 'Petty Cash', 'Financial System', 'Reports', 'Commissions', 'HR rules', 'Payslip', 'Inbox Settings', 'Website & app']) {
+      expect(ceo.find((i) => i.label === gone)).toBeUndefined();
+    }
   });
 
   it('User Management lists staff accounts and opens one', async () => {

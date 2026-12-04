@@ -15,7 +15,7 @@ import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGa
 import { SectionLinks } from './records';
 
 type OpsSection = 'checkins' | 'checkouts' | 'cleans' | 'comments' | 'more';
-const OPS_PAGES = ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'];
+const OPS_PAGES = ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team'];
 const SECTIONS: { key: OpsSection; text: string; page: string }[] = [
   { key: 'checkins', text: 'Arrivals', page: 'ops_checkins' },
   { key: 'checkouts', text: 'Departures', page: 'ops_checkins' },

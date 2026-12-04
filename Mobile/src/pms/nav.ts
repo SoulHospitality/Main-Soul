@@ -3,7 +3,7 @@ import { customPageAccess } from '@pms/pageCatalog';
 import type { Href } from 'expo-router';
 import type { StaffUser } from '@/api/endpoints/staff';
 import type { IconName } from '@/components/ui';
-import { canOpenPage } from './access';
+import { APP_PMS_PAGES, canOpenPage } from './access';
 
 /** The website menu's lucide icons, as the app's Ionicons. */
 const ICONS: Record<string, IconName> = {
@@ -48,20 +48,15 @@ const TARGETS: Record<string, Target> = {
   inbox: { href: '/staff/inbox' },
   leads: { href: '/staff/crm' },
   inbox_analytics: { href: '/staff/records/inbox-analytics' },
-  inbox_settings: { href: '/staff/records/inbox-settings' },
   units: { href: '/staff/units' },
   projects: { href: '/staff/records/destinations' },
   acquisition: { href: '/staff/records/owner-leads' },
   owner_statement: { href: '/staff/owner-statement' },
-  owner_blocks: { href: '/staff/records/owner-blocks' },
-  owners: { href: '/staff/records/owners' },
   owner_comments: { href: '/staff/records/owner-comments' },
-  damage_reports: { href: '/staff/records/damage-reports' },
   reservations: { href: '/staff/bookings' },
   website_bookings: { href: '/staff/records/website-requests' },
   schedule: { href: '/staff/schedule' },
   operations: { href: '/staff/operations' },
-  petty_cash: { href: '/staff/records/petty-cash' },
   promo_codes: { href: '/staff/promo' },
   clock_in: { href: '/staff/clock' },
   users: { href: '/staff/users' },
@@ -69,15 +64,10 @@ const TARGETS: Record<string, Target> = {
   requests: { href: '/staff/requests' },
   holiday_access: { href: '/staff/records/holiday-access' },
   deductions: { href: '/staff/records/deductions' },
-  payslip: { href: '/staff/payslip' },
   payroll: { href: '/staff/records/payroll' },
   job_offers: { href: '/staff/jobs' },
-  hr_rules: { href: '/staff/records/hr-rules' },
   kpi: { href: '/staff/records/kpi' },
   audit_log: { href: '/staff/records/audit-log' },
-  reports: { href: '/staff/records/reports-employees' },
-  commissions: { href: '/staff/records/commissions' },
-  financial_system: { href: '/staff/records/financial-summary' },
 };
 /** Same page, different screen: the Inbox section's Urgent calls item shares the inbox page key. */
 const PATH_TARGETS: Record<string, Target> = {
@@ -85,7 +75,7 @@ const PATH_TARGETS: Record<string, Target> = {
 };
 
 /** True when the app has a screen for this website page. */
-export const hasAppScreen = (page: string) => page in TARGETS;
+export const hasAppScreen = (page: string) => page in TARGETS && APP_PMS_PAGES.has(page);
 
 export interface NavItem {
   path: string;
