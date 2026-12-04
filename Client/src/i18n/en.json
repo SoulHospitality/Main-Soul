@@ -2435,5 +2435,31 @@
         "line": "debit {{debit}} · credit {{credit}} · entries: {{count}}"
       }
     }
+  },
+  "deleteAccount": {
+    "title": "Delete your account",
+    "eyebrow": "Your account",
+    "intro": "You can delete your Soul Hospitality guest account at any time, from the app (Profile → Delete account) or here.",
+    "removedTitle": "What is deleted",
+    "removed": [
+      "Your sign-in: your email and password stop working at once",
+      "Your name and phone number",
+      "Your saved homes"
+    ],
+    "keptTitle": "What we keep",
+    "kept": [
+      "Your bookings, payments and receipts, which the law and our accounts require us to keep. They are no longer linked to an account.",
+      "Reviews you posted stay on the stay page without your name."
+    ],
+    "upcoming": "Deleting your account does not cancel a booking. To change or cancel an upcoming stay, contact us first.",
+    "confirmLabel": "Type DELETE to confirm",
+    "confirmWord": "DELETE",
+    "button": "Delete my account",
+    "deleting": "Deleting…",
+    "done": "Your account was deleted.",
+    "signInFirst": "Sign in to the account you want to delete.",
+    "signIn": "Sign in",
+    "noAccess": "Can't sign in? Email {{email}} from the address on the account and we will delete it within 30 days.",
+    "failed": "We could not delete your account. Please try again."
   }
 }

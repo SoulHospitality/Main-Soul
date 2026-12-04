@@ -153,6 +153,9 @@ export default function AccountPage() {
             {t('account.logout')}
           </button>
         </div>
+        <Link to="/account/delete" className="mt-3 inline-block text-sm text-soul-muted underline underline-offset-4 hover:text-red-600">
+          {t('deleteAccount.title')}
+        </Link>
 
         <section className="mt-10 rounded-2xl border border-soul-line bg-white p-6">
           <h2 className="font-display text-2xl text-soul-blue">{t('account.pointsTitle')}</h2>

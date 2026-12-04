@@ -23,6 +23,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const StaffPasswordHelpPage = lazy(() => import('./pages/StaffPasswordHelpPage'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
 const RatePage = lazy(() => import('./pages/RatePage'));
 const WishlistPage = lazy(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.WishlistPage }))
@@ -75,6 +76,7 @@ export default function App() {
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/staff-password-help" element={<StaffPasswordHelpPage />} />
                 <Route path="/account" element={<AccountPage />} />
+                <Route path="/account/delete" element={<DeleteAccountPage />} />
                 <Route path="/rate/:token" element={<RatePage />} />
                 <Route path="/wishlist" element={<WishlistPage />} />
                 <Route path="/careers" element={<CareersPage />} />
