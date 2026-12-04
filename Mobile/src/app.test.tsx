@@ -4,6 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { api, setRequestLogger } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
+import { tokenStorage } from '@/auth/token-storage';
 import { pmsDock, pmsMenu } from '@/pms/nav';
 import { APP } from '@/test-utils/routes';
 
@@ -25,7 +26,9 @@ const staff = { id: 7, username: 'amira', email: 'a@soul.co', full_name: 'Amira 
 let http: MockAdapter;
 
 beforeAll(() => setRequestLogger(null));
-beforeEach(() => {
+beforeEach(async () => {
+  tokenStorage.setPersistSession(true);
+  await tokenStorage.clearCredentials();
   mockStore.clear();
   http = new MockAdapter(api);
   useSession.setState(useSession.getInitialState());
@@ -42,12 +45,12 @@ async function startSignedInStaff(user: object = staff, initialUrl = '/staff') {
 }
 
 describe('navigation', () => {
-  it('first launch opens straight into the guest home; staff sign-in is inside Profile', async () => {
+  it('first launch opens straight into the guest home; Profile → Sign in is the one sign-in for guests and staff', async () => {
     await renderRouter(APP, { initialUrl: '/' });
     await waitFor(() => expect(screen).toHavePathname('/guest'));
     expect(await screen.findByRole('button', { name: 'Search Properties' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Profile' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Staff sign-in' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   });
 
@@ -67,9 +70,9 @@ describe('navigation', () => {
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeOnTheScreen();
   });
 
-  it('staff routes redirect to staff sign-in when signed out', async () => {
+  it('staff routes redirect to the one sign-in when signed out', async () => {
     await renderRouter(APP, { initialUrl: '/staff' });
-    await waitFor(() => expect(screen).toHavePathname('/staff-sign-in'));
+    await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   });
 
   it('owner cannot enter staff tabs', async () => {
@@ -80,8 +83,36 @@ describe('navigation', () => {
     await fireEvent.changeText(screen.getByLabelText('Password'), 'pw');
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen.getByText(/Owner accounts can't use the staff app/)).toBeOnTheScreen());
-    expect(screen).toHavePathname('/staff-sign-in');
+    expect(screen).toHavePathname('/sign-in');
     expect(mockStore.has('soul.staff.token')).toBe(false);
+  });
+
+  it('one sign-in: Profile has no separate staff sign-in, and Remember me works from the form', async () => {
+    await renderRouter(APP, { initialUrl: '/guest/profile' });
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeOnTheScreen();
+    expect(screen.queryByText('Staff sign-in')).toBeNull();
+    expect(screen.queryByText(/Part of the Soul Hospitality team/)).toBeNull();
+
+    http.onPost('/staff/auth/login').reply(200, { token: 'st-9', user: staff, forcePasswordChange: false });
+    await renderRouter(APP, { initialUrl: '/sign-in' });
+    const box = await screen.findByRole('checkbox', { name: 'Remember me' });
+    expect(box).toBeChecked();
+    await fireEvent.press(box);
+    expect(screen.getByRole('checkbox', { name: 'Remember me' })).not.toBeChecked();
+    await fireEvent.changeText(screen.getByLabelText('Email or Username'), 'amira');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'pw');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(screen).toHavePathname('/staff'));
+    expect(mockStore.has('soul.staff.token')).toBe(false); // this run only
+    expect(mockStore.get('soul.remember')).toBe('0');
+  });
+
+  it('Remember me fills in the last email or Staff ID', async () => {
+    mockStore.set('soul.remember', '1');
+    mockStore.set('soul.last.identity', 'amira');
+    await renderRouter(APP, { initialUrl: '/sign-in' });
+    await waitFor(() => expect(screen.getByLabelText('Email or Username')).toHaveDisplayValue('amira'));
+    expect(screen.getByRole('checkbox', { name: 'Remember me' })).toBeChecked();
   });
 
   it('a signed-in staff member lands on the dashboard with their tabs', async () => {
@@ -114,7 +145,7 @@ describe('navigation', () => {
     await startSignedInStaff();
     await waitFor(() => expect(screen).toHavePathname('/staff'));
     await act(() => signOut('expired'));
-    await waitFor(() => expect(screen).toHavePathname('/staff-sign-in'));
+    await waitFor(() => expect(screen).toHavePathname('/sign-in'));
     expect(screen.getByText(/Your session ended/)).toBeOnTheScreen();
   });
 

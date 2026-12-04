@@ -7,7 +7,9 @@ import {
   changeStaffPassword,
   OwnerAccountError,
   installSession,
+  rememberedSignIn,
   restoreSession,
+  signIn,
   signInGuest,
   signInStaff,
   signOut,
@@ -34,7 +36,9 @@ beforeAll(() => {
   setRequestLogger(null);
   installSession();
 });
-beforeEach(() => {
+beforeEach(async () => {
+  tokenStorage.setPersistSession(true);
+  await tokenStorage.clearCredentials();
   mockSecure.clear();
   jest.clearAllMocks();
   mock = new MockAdapter(api);
@@ -282,5 +286,50 @@ describe('final review fixes', () => {
     await changeStaffPassword('pw', 'New-pass-123');
     expect(mockSecure.get(TOKEN_KEYS.staffToken)).toBe('st-2');
     expect(useSession.getState()).toMatchObject({ mustChangePassword: false, staffUser: { id: 7 } });
+  });
+});
+
+describe('remember me', () => {
+  it('on (the default): the session stays on the device and the email is filled in next time', async () => {
+    mock.onPost('/staff/auth/login').reply(200, { token: 'st-1', user: staff, forcePasswordChange: false });
+    await expect(signIn('amira', 'pw', { remember: true })).resolves.toBe('staff');
+    expect(mockSecure.get(TOKEN_KEYS.staffToken)).toBe('st-1');
+    expect(tokenStorage.isSessionPersisted()).toBe(true);
+    await expect(rememberedSignIn()).resolves.toEqual({ remember: true, identity: 'amira' });
+    expect([...mockSecure.values()]).not.toContain('pw');
+  });
+
+  it('off: the session works now but never reaches the device, so closing the app signs out', async () => {
+    mock.onPost('/auth/sign-in').reply(200, guestSession);
+    await expect(signIn('g@x.co', 'pw', { remember: false })).resolves.toBe('guest');
+    expect(useSession.getState().status).toBe('guest');
+    await expect(tokenStorage.get('guestAccess')).resolves.toBe('ga-1'); // this run of the app
+    for (const key of [TOKEN_KEYS.guestAccess, TOKEN_KEYS.guestRefresh, TOKEN_KEYS.guestUser]) expect(mockSecure.has(key)).toBe(false);
+    expect(tokenStorage.isSessionPersisted()).toBe(false);
+    await expect(rememberedSignIn()).resolves.toEqual({ remember: false, identity: '' });
+    // A new launch reads only the device: nothing there, so it starts signed out.
+    await tokenStorage.clearCredentials();
+    await restoreSession();
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
+  it('off, then on again: the old remembered email is forgotten and the new one kept', async () => {
+    mock.onPost('/staff/auth/login').reply(200, { token: 'st-1', user: staff, forcePasswordChange: false });
+    await signIn('amira', 'pw', { remember: true });
+    await signOut();
+    await signIn('amira', 'pw', { remember: false });
+    expect(mockSecure.has(TOKEN_KEYS.lastIdentity)).toBe(false);
+    expect(mockSecure.has(TOKEN_KEYS.staffToken)).toBe(false);
+    await signOut();
+    await signIn('amira', 'pw', { remember: true });
+    expect(mockSecure.get(TOKEN_KEYS.staffToken)).toBe('st-1');
+  });
+
+  it('a refreshed guest token stays in memory when Remember me is off', async () => {
+    mock.onPost('/auth/sign-in').reply(200, guestSession);
+    await signIn('g@x.co', 'pw', { remember: false });
+    await tokenStorage.set('guestAccess', 'ga-2');
+    expect(mockSecure.has(TOKEN_KEYS.guestAccess)).toBe(false);
+    await expect(tokenStorage.get('guestAccess')).resolves.toBe('ga-2');
   });
 });

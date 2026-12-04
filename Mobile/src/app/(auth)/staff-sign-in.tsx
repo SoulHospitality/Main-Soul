@@ -1,3 +1,6 @@
-import { StaffSignIn } from '@/screens/auth/staff-sign-in';
+import { Redirect } from 'expo-router';
 
-export default StaffSignIn;
+/** Old staff sign-in links (notifications, bookmarks) go to the app's one sign-in. */
+export default function StaffSignInRedirect() {
+  return <Redirect href="/sign-in" />;
+}

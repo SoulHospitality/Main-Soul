@@ -82,8 +82,28 @@ export async function signInGuest(email: string, password: string): Promise<void
  * guest account first and then staff; anything else (Staff ID, username) is staff. `staffOnly` is the website's
  * ?staff=1 form. The server checks every attempt; the guest error is the one shown if both fail.
  */
-export async function signIn(identity: string, password: string, { staffOnly = false } = {}): Promise<'guest' | 'staff'> {
+/** The Remember me choice and the identity to fill in next time (never the password). */
+export async function rememberedSignIn(): Promise<{ remember: boolean; identity: string }> {
+  const [remember, identity] = await Promise.all([tokenStorage.get('remember'), tokenStorage.get('lastIdentity')]);
+  return { remember: remember !== '0', identity: remember === '0' ? '' : (identity ?? '') };
+}
+
+async function saveRememberChoice(remember: boolean, identity: string): Promise<void> {
+  await tokenStorage.set('remember', remember ? '1' : '0');
+  if (remember) await tokenStorage.set('lastIdentity', identity);
+  else await tokenStorage.remove('lastIdentity');
+}
+
+export async function signIn(identity: string, password: string, { staffOnly = false, remember = true } = {}): Promise<'guest' | 'staff'> {
   const id = identity.trim();
+  // Decided before any token is written: with Remember me off the session never reaches the device's storage.
+  tokenStorage.setPersistSession(remember);
+  const kind = await signInEither(id, password, staffOnly);
+  await saveRememberChoice(remember, id);
+  return kind;
+}
+
+async function signInEither(id: string, password: string, staffOnly: boolean): Promise<'guest' | 'staff'> {
   if (staffOnly || !id.includes('@')) {
     await signInStaff(id, password);
     return 'staff';
@@ -104,6 +124,7 @@ export async function signIn(identity: string, password: string, { staffOnly = f
 }
 
 export async function signUpGuest(input: { email: string; password: string; full_name?: string; phone?: string }): Promise<void> {
+  tokenStorage.setPersistSession(true);
   await enterGuest(await guestSignUp({ ...input, email: input.email.trim() }));
 }
 

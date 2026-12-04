@@ -92,6 +92,6 @@ export const ar: Dictionary = {
     promiseSupport: 'مساعدة عبر واتساب أثناء إقامتك',
     messageTeam: 'راسل الفريق',
   },
-  profile: { team: 'هل أنت من فريق سول هوسبيتاليتي؟', staff: 'دخول الموظفين', title: 'حسابي', language: 'اللغة', wishlist: 'الإقامات المحفوظة', rtlNote: 'أعد تشغيل التطبيق لتغيير اتجاه الواجهة.', welcome: 'أهلاً بك في سول', myBookings: 'حجوزاتي', help: 'المساعدة والدعم', account: 'الحساب', settings: 'الإعدادات', more: 'المزيد' },
+  profile: { rememberMe: 'تذكرني', title: 'حسابي', language: 'اللغة', wishlist: 'الإقامات المحفوظة', rtlNote: 'أعد تشغيل التطبيق لتغيير اتجاه الواجهة.', welcome: 'أهلاً بك في سول', myBookings: 'حجوزاتي', help: 'المساعدة والدعم', account: 'الحساب', settings: 'الإعدادات', more: 'المزيد' },
   support: { title: 'الدعم', startChat: 'ابدأ محادثة', send: 'إرسال', whatsapp: 'واتساب', email: 'البريد الإلكتروني', call: 'اتصال', reach: 'تواصل مع فريقنا' },
 };

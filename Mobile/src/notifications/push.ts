@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { api } from '@/api/client';
 import { onBeforeSignOut } from '@/auth/session-service';
+import { tokenStorage } from '@/auth/token-storage';
 import { notificationHref, type StaffNotification } from '@/pms/notifications';
 
 /**
@@ -21,6 +22,8 @@ let registered: string | null = null;
 
 export async function registerForPush(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
+  // Remember me off (a shared phone): the session ends when the app closes, so this phone gets no pushes for it.
+  if (!tokenStorage.isSessionPersisted()) return null;
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', { name: 'Soul', importance: AndroidImportance.HIGH });

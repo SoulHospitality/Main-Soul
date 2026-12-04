@@ -50,18 +50,6 @@ export function GuestProfile() {
     </MenuGroup>
   );
 
-  const staffEntry = (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('profile.staff')} onPress={() => router.push('/sign-in')} style={styles.staff}>
-      <Icon name="briefcase-outline" size={sizes.iconSm} color={colors.textSecondary} />
-      <AppText variant="secondary" style={styles.flex}>
-        {t('profile.team')}
-      </AppText>
-      <AppText variant="label" style={{ color: colors.primary }}>
-        {t('profile.staff')}
-      </AppText>
-    </Pressable>
-  );
-
   if (!signedIn) {
     return (
       <ScreenContainer scroll>
@@ -83,7 +71,6 @@ export function GuestProfile() {
           </View>
         </View>
         {settings}
-        {staffEntry}
       </ScreenContainer>
     );
   }
@@ -125,7 +112,6 @@ export function GuestProfile() {
           {st('deleteAccount.title')}
         </AppText>
       </Pressable>
-      {staffEntry}
       <ConfirmationDialog
         visible={confirming}
         title={t('profile.signOutTitle')}

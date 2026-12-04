@@ -44,8 +44,8 @@ export default function RootLayout() {
         <Stack.Screen name="guest" />
         {/* Paymob returns here (soulhospitality://payment-result?order=…); the status is read from the server. */}
         <Stack.Screen name="payment-result" />
-        {/* Staff screens exist only for a staff session; anyone else is sent to staff sign-in. */}
-        <Stack.Protected guard={status === 'staff'} redirectTo="/staff-sign-in">
+        {/* Staff screens exist only for a staff session; anyone else is sent to the one sign-in. */}
+        <Stack.Protected guard={status === 'staff'} redirectTo="/sign-in">
           <Stack.Screen name="staff" />
           <Stack.Screen name="change-password" />
         </Stack.Protected>
