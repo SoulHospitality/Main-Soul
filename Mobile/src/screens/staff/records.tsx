@@ -225,6 +225,7 @@ export function StaffRecord() {
 }
 
 function RecordDetail({ p, id }: { p: RecordPage; id: string }) {
+  const router = useRouter();
   const user = useSession((s) => s.staffUser);
   const qc = useQueryClient();
   const q = useRecords(p);
@@ -236,6 +237,9 @@ function RecordDetail({ p, id }: { p: RecordPage; id: string }) {
     mutationFn: async (a: RecordAction) => {
       const req = a.request(r!, text.trim());
       await api[req.method](req.url, req.body);
+    },
+    onSuccess: (_d, a) => {
+      if (a.leaves && router.canGoBack()) router.back();
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['pms', 'records', p.key] }),
   });
@@ -266,7 +270,12 @@ function RecordDetail({ p, id }: { p: RecordPage; id: string }) {
       {pending?.input ? (
         <Card>
           <TextInput label={pending.input.label} value={text} onChangeText={setText} multiline maxLength={2000} />
-          <PrimaryButton title={pending.label} disabled={!!pending.input.required && !text.trim()} onPress={() => setConfirming(true)} />
+          {pending.input.hint ? <AppText variant="caption">{pending.input.hint}</AppText> : null}
+          <PrimaryButton
+            title={pending.label}
+            disabled={(!!pending.input.required && !text.trim()) || text.trim().length < (pending.input.minLength ?? 0)}
+            onPress={() => setConfirming(true)}
+          />
           <SecondaryButton title="Cancel" onPress={close} />
         </Card>
       ) : (

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FileText, Maximize2, Upload, UserPlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import DeleteOnlineRequest from './DeleteOnlineRequest';
 import IdDocumentPreviewModal from './IdDocumentPreviewModal';
 import Badge from './ui/Badge';
 import LoadingSpinner from './ui/LoadingSpinner';
@@ -553,6 +554,7 @@ export default function WebsiteBookingRequests() {
                         >
                           <X className="w-3.5 h-3.5" /> Reject
                         </button>
+                        <DeleteOnlineRequest booking={b} />
                       </div>
                     </td>
                   </tr>

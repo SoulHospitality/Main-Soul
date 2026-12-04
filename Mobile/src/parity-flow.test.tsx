@@ -120,6 +120,20 @@ describe('record pages', () => {
     expect(await screen.findByText('This request was already handled')).toBeOnTheScreen();
   });
 
+  it('online requests: deleting needs an explanation of at least 10 characters and sends it', async () => {
+    http.onGet('/pms/website-bookings').reply(200, [{ id: 88, guest_name: 'Tarek', status: 'pending', checkin: addDays(TODAY, 4), checkout: addDays(TODAY, 6) }]);
+    http.onPost('/pms/website-bookings/88/delete').reply(200, { ok: true, id: 88 });
+    await start(RES, '/staff/records/website-requests/88');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete request' }));
+    await fireEvent.changeText(screen.getByLabelText('Why is it being deleted?'), 'spam');
+    expect(screen.getByRole('button', { name: 'Delete request' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Why is it being deleted?'), 'Duplicate of request 87');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete request' }));
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Delete request' })).at(-1)!);
+    await waitFor(() => expect(asked('post', '/pms/website-bookings/88/delete')).toHaveLength(1));
+    expect(JSON.parse(asked('post', '/pms/website-bookings/88/delete')[0]!.data)).toEqual({ reason: 'Duplicate of request 87' });
+  });
+
   it('a page outside the person’s access is closed by URL and never requested', async () => {
     await start(OPS, '/staff/records/payroll');
     expect(await screen.findByText('No access')).toBeOnTheScreen();

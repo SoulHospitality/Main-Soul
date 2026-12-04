@@ -15,9 +15,11 @@ export interface RecordAction {
   key: string;
   label: string;
   /** Ask for text first (required when `required`). */
-  input?: { label: string; required?: boolean };
+  input?: { label: string; required?: boolean; minLength?: number; hint?: string };
   confirm: (r: Row) => string;
   destructive?: boolean;
+  /** The record leaves the list once done: go back to it. */
+  leaves?: boolean;
   /** Shown when the person may do it and the record is in the right state. The server still decides. */
   when: (r: Row, user: StaffUser | null) => boolean;
   request: (r: Row, text: string) => { method: 'post' | 'patch' | 'put'; url: string; body: object };
@@ -217,6 +219,17 @@ export const RECORD_PAGES: RecordPage[] = [
         destructive: true,
         when: (r, u) => (r.status === 'pending' || r.status === 'held') && canWritePage(u, 'website_bookings') && Boolean(canHandleWebsiteBookings(u)),
         request: (r, text) => ({ method: 'post', url: `/pms/website-bookings/${s(r.id)}/reject`, body: { reason: text } }),
+      },
+      {
+        key: 'delete',
+        label: 'Delete request',
+        leaves: true,
+        input: { label: 'Why is it being deleted?', required: true, minLength: 10, hint: 'At least 10 characters. Kept with the record in the audit log.' },
+        confirm: () => 'Delete this request? It leaves Online requests and its dates are released. The guest is not messaged.',
+        destructive: true,
+        // Requests already accepted or paid are refused by the server (cancel or reject those instead).
+        when: (r, u) => r.status !== 'confirmed' && canWritePage(u, 'website_bookings') && Boolean(canHandleWebsiteBookings(u)),
+        request: (r, text) => ({ method: 'post', url: `/pms/website-bookings/${s(r.id)}/delete`, body: { reason: text } }),
       },
     ],
   },

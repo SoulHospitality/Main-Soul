@@ -44,6 +44,7 @@ const ACTION_LABELS = {
   REMOVE_RESERVATION_ID: 'removed a guest ID document',
   ACCEPT_WEBSITE_BOOKING: 'accepted a website booking',
   REJECT_WEBSITE_BOOKING: 'rejected a website booking',
+  DELETE_WEBSITE_BOOKING: 'deleted an online request',
   ASSIGN_WEBSITE_BOOKING: 'assigned a website booking',
   UPDATE_WEBSITE_COLLECTED: 'updated the website collected amount',
   RECORD_PAYMENT: 'recorded a payment',

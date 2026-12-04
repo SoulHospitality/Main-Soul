@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import DeleteOnlineRequest from './DeleteOnlineRequest';
 import LoadingSpinner from './ui/LoadingSpinner';
 import { currency, formatDate, PAYMENT_METHOD_LABELS } from '../utils/formatters';
 import { resolveWebsiteBookingPayTotals } from '../utils/websiteBookingPay';
@@ -170,6 +171,7 @@ export default function WebsiteBookingUnassigned() {
                         >
                           <UserPlus className="w-3.5 h-3.5" /> Assign
                         </button>
+                        <DeleteOnlineRequest booking={b} />
                       </div>
                     ) : (
                       <button
