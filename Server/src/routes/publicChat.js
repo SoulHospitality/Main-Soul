@@ -9,6 +9,7 @@ const rateLimit = require('express-rate-limit');
 const { query } = require('../config/db');
 const { loadSettings, getSettings } = require('../lib/inbox/settings');
 const assistant = require('../lib/chatbot/assistant');
+const { optionalGuest } = require('../middleware/auth');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
@@ -54,9 +55,13 @@ router.get('/config', wrap(async (_req, res) => {
   res.json({ enabled: await enabled() });
 }));
 
-router.post('/sessions', createLimiter, wrap(async (_req, res) => {
+router.post('/sessions', createLimiter, optionalGuest, wrap(async (req, res) => {
   if (!(await enabled())) return res.status(503).json({ error: 'Chat is not available right now' });
   const session = await assistant.createSession({ channelKind: 'website', mode: 'website' });
+  // A signed-in guest's chat remembers them, so team replies also reach their phone (services/guestNotifications).
+  if (req.guest?.id) {
+    await query(`UPDATE chatbot_sessions SET profile_id = $2 WHERE id = $1`, [session.id, req.guest.id]).catch(() => {});
+  }
   res.status(201).json({ token: session.token, ...(await visitorView(session)) });
 }));
 

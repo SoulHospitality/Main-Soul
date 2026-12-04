@@ -16,6 +16,8 @@ router.post('/push-tokens', async (req, res, next) => {
        ON CONFLICT (token) DO UPDATE SET staff_user_id = EXCLUDED.staff_user_id, platform = EXCLUDED.platform, last_seen_at = now()`,
       [req.user.id, token, platform]
     );
+    // The same phone can't stay registered for a guest account at the same time.
+    await query(`DELETE FROM guest_push_tokens WHERE token = $1`, [token]).catch(() => {});
     res.status(201).json({ ok: true });
   } catch (e) {
     next(e);

@@ -34,6 +34,9 @@ async function deleteGuestAccount(query, guestId, { deleteAuthUser } = {}) {
   if (deleteAuthUser) await deleteAuthUser(guestId);
 
   await query(`DELETE FROM wishlist_items WHERE user_id = $1`, [guestId]);
+  // Phones and the notification list go too (tables from migration 185; skipped if not there yet).
+  await query(`DELETE FROM guest_push_tokens WHERE profile_id = $1`, [guestId]).catch((e) => { if (e.code !== '42P01') throw e; });
+  await query(`DELETE FROM guest_notifications WHERE profile_id = $1`, [guestId]).catch((e) => { if (e.code !== '42P01') throw e; });
   await query(`UPDATE bookings SET user_id = NULL WHERE user_id = $1`, [guestId]);
   await query(`UPDATE reviews SET guest_user_id = NULL WHERE guest_user_id = $1`, [guestId]);
   if (rows[0]) {

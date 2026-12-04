@@ -2851,6 +2851,7 @@ router.get('/reservations/schedule', async (req, res, next) => {
        LEFT JOIN units u ON u.id = b.unit_id OR (b.unit_id IS NULL AND u.wp_post_id = b.listing_wp_id)
        WHERE b.status IN ('confirmed', 'pending', 'held')
          AND (b.hold_expires_at IS NULL OR b.hold_expires_at > now())
+         AND (b.status = 'confirmed' OR b.dates_released_at IS NULL)
          AND b.checkin < $1::date
          AND b.checkout > $2::date
          AND COALESCE(b.unit_id, u.id) = ANY($3::uuid[])
@@ -3217,6 +3218,7 @@ async function approvePaymentHandler(req, res, next) {
       );
       await syncReservationPaymentStatus(rows[0].reservation_id);
     }
+    require('../../services/guestNotifications').paymentApproved(rows[0]);
     await logAudit({
       userId: req.user.id,
       action: 'APPROVE_PAYMENT',

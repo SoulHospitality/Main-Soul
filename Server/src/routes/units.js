@@ -54,6 +54,7 @@ function appendStayAvailabilityFilters(
     WHERE bk.listing_wp_id = u.wp_post_id
       AND bk.status IN ('confirmed', 'pending', 'held')
       AND (bk.hold_expires_at IS NULL OR bk.hold_expires_at > now())
+      AND (bk.status = 'confirmed' OR bk.dates_released_at IS NULL)
       AND bk.checkin < $${co}::date
       AND bk.checkout > $${ci}::date
   )`);

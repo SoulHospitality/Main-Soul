@@ -118,6 +118,7 @@ async function sendToCustomer(conversationId, { text, attachment, template, send
   // A person answered in the Live Inbox: the chatbot pauses in this conversation (its own sends are 'ai').
   if (!error && senderType === 'agent') {
     require('../chatbot/live').onHumanReply(conversationId).catch((err) => console.warn('[inbox] chatbot pause failed:', err.message));
+    if (conv.channel_kind === 'website') require('../../services/guestNotifications').chatReply(conversationId, body);
   }
   if (error) throw new HttpError(502, `Not delivered: ${error}`, 'send_failed');
   return q.get('SELECT * FROM inbox_messages WHERE id = ?', messageId);

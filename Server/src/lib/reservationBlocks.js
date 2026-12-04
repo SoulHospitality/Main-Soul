@@ -102,6 +102,7 @@ async function purgeStaleReservationBlocks() {
         WHERE u.wp_post_id = b.wp_post_id
           AND bk.status IN ('confirmed', 'pending', 'held')
           AND (bk.hold_expires_at IS NULL OR bk.hold_expires_at > now())
+          AND (bk.status = 'confirmed' OR bk.dates_released_at IS NULL)
           AND b.date >= bk.checkin
           AND b.date < bk.checkout
       )

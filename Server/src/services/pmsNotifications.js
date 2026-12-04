@@ -62,6 +62,7 @@ async function notifyStaff({
   entity_type = null,
   entity_id = null,
   dedupeSameDay = false,
+  urgent = false,
 } = {}) {
   if (!type || !title || !message) return [];
   entity_id = toIntegerEntityId(entity_id);
@@ -112,6 +113,7 @@ async function notifyStaff({
       title: row.title,
       body: row.message,
       data: { notification_id: row.id, type: row.type, entity_type: row.entity_type, entity_id: row.entity_id },
+      urgent,
     });
   }
 

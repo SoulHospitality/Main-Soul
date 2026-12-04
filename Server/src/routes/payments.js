@@ -160,6 +160,7 @@ router.post('/paymob-webhook', async (req, res, next) => {
       const { assignSalesOnCreate } = require('../services/bookingWorkflow');
       await assignSalesOnCreate(booking.id);
     } catch (_) {}
+    require('../services/guestNotifications').bookingReceived(booking);
 
     res.json({ ok: true, booking_id: booking.id });
   } catch (err) {

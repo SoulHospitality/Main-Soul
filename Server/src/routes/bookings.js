@@ -200,6 +200,7 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
       const { assignSalesOnCreate } = require('../services/bookingWorkflow');
       await assignSalesOnCreate(booking.id);
     } catch (_) {}
+    require('../services/guestNotifications').bookingReceived(booking);
 
     res.status(201).json({ mode: 'hold', booking, message: 'Request received — awaiting confirmation' });
   } catch (err) {

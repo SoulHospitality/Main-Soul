@@ -98,6 +98,7 @@ async function availableUnits({ checkIn, checkOut, project = null, destination =
         SELECT 1 FROM bookings bk
         WHERE bk.listing_wp_id = u.wp_post_id AND bk.status IN ('confirmed', 'pending', 'held')
           AND (bk.hold_expires_at IS NULL OR bk.hold_expires_at > now())
+          AND (bk.status = 'confirmed' OR bk.dates_released_at IS NULL)
           AND bk.checkin < $2::date AND bk.checkout > $1::date)
     ORDER BY (p.priced_nights = ($2::date - $1::date)) DESC, p.total ASC NULLS LAST, u.compound, u.title
     LIMIT $${limitIdx}`;

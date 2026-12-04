@@ -28,6 +28,21 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
 
   assertBookingAssigned(staffUser, booking);
 
+  // After a day without an answer the nights were freed (lib/requestClock.js): someone else may have them now.
+  if (booking.dates_released_at) {
+    const { getBlockedDates, toIsoDate } = require('./pricing');
+    const blocked = await getBlockedDates(booking.listing_wp_id, toIsoDate(booking.checkin), toIsoDate(booking.checkout), {
+      includeUnpriced: false,
+    });
+    if (blocked.length) {
+      const err = new Error(
+        `These dates were released after a day without an answer, and ${blocked.map((d) => d.date).join(', ')} ${blocked.length === 1 ? 'is' : 'are'} now taken. Offer the guest other dates or reject the request.`
+      );
+      err.status = 409;
+      throw err;
+    }
+  }
+
   const total = Number(booking.total_egp) || 0;
   const method = String(booking.payment_method || '').toLowerCase();
   const alreadyPaid =
@@ -111,6 +126,7 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
     `UPDATE bookings SET
        status = 'confirmed',
        hold_expires_at = NULL,
+       dates_released_at = NULL,
        payment_status = $4,
        assigned_sales_id = $3,
        notes = CASE
@@ -367,6 +383,8 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
     console.error('[whatsapp] Acceptance message failed:', waErr.message);
   }
 
+  require('./guestNotifications').bookingConfirmed(updated[0]);
+
   try {
     const { awardPointsForBooking } = require('../lib/soulPoints');
     await awardPointsForBooking(updated[0], { reason: 'reservation_accepted' });
@@ -620,6 +638,8 @@ async function rejectWebsiteBooking(bookingId, staffUser, reason = '') {
     console.warn('[bookingWorkflow] block release on reject failed', err.message);
   }
 
+  require('./guestNotifications').bookingRejected(updated || booking);
+
   return updated;
 }
 
@@ -749,7 +769,12 @@ async function assignWebsiteBooking(bookingId, staffUser, options = {}) {
 
   const { rows: updated } = await query(
     `UPDATE bookings
-     SET assigned_sales_id = $2
+     SET assigned_sales_id = $2,
+         -- A new assignee gets a fresh 6-hour clock (lib/requestClock.js); taking it yourself keeps yours.
+         assigned_at = CASE WHEN assigned_sales_id IS DISTINCT FROM $2 OR assigned_at IS NULL THEN now() ELSE assigned_at END,
+         auto_assigned = CASE WHEN assigned_sales_id IS DISTINCT FROM $2 THEN false ELSE auto_assigned END,
+         last_reminder_at = CASE WHEN assigned_sales_id IS DISTINCT FROM $2 THEN now() ELSE last_reminder_at END,
+         escalated_at = CASE WHEN assigned_sales_id IS DISTINCT FROM $2 THEN NULL ELSE escalated_at END
      WHERE id = $1
      RETURNING *`,
     [bookingId, targetId]

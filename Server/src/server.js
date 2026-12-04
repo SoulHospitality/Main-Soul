@@ -82,6 +82,8 @@ async function main() {
   const server = http.createServer(app);
   initSocket(server);
   startBookingHoldExpiryJob();
+  require('./lib/requestClock').startRequestClockJob();
+  require('./lib/guestReminders').startGuestReminderJob();
   if (process.env.DATABASE_URL) startClockShiftEndJob();
   startPmsReminderJobs();
   startHousekeepingTaskJob();

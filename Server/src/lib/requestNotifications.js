@@ -124,6 +124,8 @@ async function notifyRequestSubmitted(kind, row) {
   const { reviewers, everyone } = await currentReviewers(kind, row, staff);
   await notifyStaff({
     userIds: reviewers,
+    // The HR team hears about every new request (holiday, loan, WFH), even at steps they don't approve.
+    roles: ['hr', 'hr_supervisor'],
     excludeUserIds: [staff.id],
     type: 'request_submitted',
     title: `New ${kindNoun(kind, row)}`,

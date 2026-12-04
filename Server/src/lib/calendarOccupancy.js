@@ -44,6 +44,7 @@ function occupancySql({ wpScoped }) {
     , generate_series(bk.checkin, bk.checkout - 1, interval '1 day') d
     WHERE bk.status IN ('confirmed','pending','held')
       AND (bk.hold_expires_at IS NULL OR bk.hold_expires_at > now())
+      AND (bk.status = 'confirmed' OR bk.dates_released_at IS NULL)
       AND d >= $1::date AND d < $2::date
       ${unitFilter}
   `;
@@ -65,6 +66,7 @@ function stayCheckoutSql({ wpScoped }) {
       FROM bookings b
       WHERE b.status IN ('confirmed','pending','held')
         AND (b.hold_expires_at IS NULL OR b.hold_expires_at > now())
+        AND (b.status = 'confirmed' OR b.dates_released_at IS NULL)
         AND b.checkout >= $1::date AND b.checkout < $2::date
         ${bookFilter}
     ) t

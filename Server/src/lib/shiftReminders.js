@@ -2,6 +2,7 @@
  * Clock-in reminders: 15 minutes before the recorded shift start, and again at the start, for people who haven't
  * clocked in yet. Only people who clock in at the office (hasOfficeAttendance, not exempt), on a working day with no
  * day off, approved leave, holiday / WFH day or emergency holiday. Each reminder goes once a day (bell + phone).
+ * Still not clocked in 10 minutes after the start: an urgent reminder (loud channel) every 10 minutes for 2 hours.
  */
 const { query } = require('../config/db');
 const { cairoParts, hasOfficeAttendance, isScheduledDayOff, shiftOf } = require('./hrRules');
@@ -17,6 +18,16 @@ function dueStage(start, minutes) {
   if (minutes >= start - BEFORE_MIN && minutes < start - BEFORE_MIN + WINDOW_MIN && minutes < start) return 1;
   if (minutes >= start && minutes < start + WINDOW_MIN) return 2;
   return 0;
+}
+
+const LATE_EVERY_MIN = 10;
+const LATE_FOR_MIN = 120;
+
+/** Late reminders: stage 3, 4, … one per 10 minutes from 10 minutes after the start, for 2 hours. */
+function lateStage(start, minutes) {
+  const late = minutes - start;
+  if (late < LATE_EVERY_MIN || late >= LATE_FOR_MIN) return 0;
+  return 2 + Math.floor(late / LATE_EVERY_MIN);
 }
 
 async function sendShiftReminders({ now = new Date() } = {}) {
@@ -40,20 +51,24 @@ async function sendShiftReminders({ now = new Date() } = {}) {
     if (s.clocked || s.off_today || s.on_leave || s.exempt || !hasOfficeAttendance(s.role)) continue;
     if (isScheduledDayOff(s.days_off, date) || holidayFor(holidays, s, date)) continue;
     const shift = shiftOf(s);
-    const stage = dueStage(shift.start, minutes);
+    const stage = dueStage(shift.start, minutes) || lateStage(shift.start, minutes);
+    const late = stage >= 3;
     if (!stage) continue;
     const created = await notifyStaff({
       userIds: [s.id],
       type: 'shift_reminder',
-      title: stage === 1 ? `Your shift starts at ${shift.startText}` : 'Your shift has started',
-      message: stage === 1 ? 'Clock in from the app when you arrive at the office.' : `It's ${shift.startText}. Don't forget to clock in.`,
+      title: late ? "You're late: clock in now" : stage === 1 ? `Your shift starts at ${shift.startText}` : 'Your shift has started',
+      message: late
+        ? `Your shift started at ${shift.startText}, ${minutes - shift.start} minutes ago. Clock in from the app now.`
+        : stage === 1 ? 'Clock in from the app when you arrive at the office.' : `It's ${shift.startText}. Don't forget to clock in.`,
       entity_type: 'shift',
       entity_id: stage,
       dedupeSameDay: true,
+      urgent: late,
     });
     sent += created.length;
   }
   return sent;
 }
 
-module.exports = { dueStage, sendShiftReminders, BEFORE_MIN };
+module.exports = { dueStage, lateStage, sendShiftReminders, BEFORE_MIN };
