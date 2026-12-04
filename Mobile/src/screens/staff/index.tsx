@@ -143,3 +143,6 @@ export { useStaffProfileRefresh } from './shared';
 export { StaffNewReservation } from './new-reservation';
 export { StaffClock } from './clock';
 export { StaffNotifications } from './notifications';
+export { StaffUserDetail, StaffUsers } from './users';
+export { StaffJobs } from './jobs';
+export { StaffOwnerStatement } from './owner-statement';

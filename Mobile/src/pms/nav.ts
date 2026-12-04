@@ -38,35 +38,48 @@ const ICONS: Record<string, IconName> = {
   Receipt: 'receipt-outline',
 };
 
-/** Where each website PMS page opens in the app: a native screen, a record list, or the website (desktop tools). */
-type Target = { href: Href } | { web: string };
+/**
+ * Where each website PMS page opens in the app, by page key. Pages without an app screen (finance, KPI, audit,
+ * reports, HR rules, website settings…) are left out of the menu and dock: the app never opens the website.
+ */
+type Target = { href: Href };
 const TARGETS: Record<string, Target> = {
-  '/admin/dashboard': { href: '/staff' },
-  '/admin/inbox': { href: '/staff/inbox' },
-  '/admin/urgent-calls': { href: '/staff/records/urgent-calls' },
-  '/admin/leads': { href: '/staff/crm' },
-  '/admin/inbox-analytics': { href: '/staff/records/inbox-analytics' },
-  '/admin/inbox-settings': { href: '/staff/records/inbox-settings' },
-  '/admin/units': { href: '/staff/units' },
-  '/admin/projects': { href: '/staff/records/destinations' },
-  '/admin/acquisition': { href: '/staff/records/owner-leads' },
-  '/admin/owner/blocks': { href: '/staff/records/owner-blocks' },
-  '/admin/owner-comments': { href: '/staff/records/owner-comments' },
-  '/admin/damage-reports': { href: '/staff/records/damage-reports' },
-  '/admin/reservations': { href: '/staff/bookings' },
-  '/admin/website-bookings': { href: '/staff/records/website-requests' },
-  '/admin/schedule': { href: '/staff/schedule' },
-  '/admin/operations': { href: '/staff/operations' },
-  '/admin/petty-cash': { href: '/staff/records/petty-cash' },
-  '/admin/promo-codes': { href: '/staff/promo' },
-  '/admin/clock': { href: '/staff/clock' },
-  '/admin/attendance': { href: '/staff/attendance' },
-  '/admin/requests': { href: '/staff/requests' },
-  '/admin/holiday-access': { href: '/staff/records/holiday-access' },
-  '/admin/deductions': { href: '/staff/records/deductions' },
-  '/admin/payslip': { href: '/staff/payslip' },
-  '/admin/payroll': { href: '/staff/records/payroll' },
+  dashboard: { href: '/staff' },
+  inbox: { href: '/staff/inbox' },
+  leads: { href: '/staff/crm' },
+  inbox_analytics: { href: '/staff/records/inbox-analytics' },
+  inbox_settings: { href: '/staff/records/inbox-settings' },
+  units: { href: '/staff/units' },
+  projects: { href: '/staff/records/destinations' },
+  acquisition: { href: '/staff/records/owner-leads' },
+  owner_statement: { href: '/staff/owner-statement' },
+  owner_blocks: { href: '/staff/records/owner-blocks' },
+  owners: { href: '/staff/records/owners' },
+  owner_comments: { href: '/staff/records/owner-comments' },
+  damage_reports: { href: '/staff/records/damage-reports' },
+  reservations: { href: '/staff/bookings' },
+  website_bookings: { href: '/staff/records/website-requests' },
+  schedule: { href: '/staff/schedule' },
+  operations: { href: '/staff/operations' },
+  petty_cash: { href: '/staff/records/petty-cash' },
+  promo_codes: { href: '/staff/promo' },
+  clock_in: { href: '/staff/clock' },
+  users: { href: '/staff/users' },
+  attendance: { href: '/staff/attendance' },
+  requests: { href: '/staff/requests' },
+  holiday_access: { href: '/staff/records/holiday-access' },
+  deductions: { href: '/staff/records/deductions' },
+  payslip: { href: '/staff/payslip' },
+  payroll: { href: '/staff/records/payroll' },
+  job_offers: { href: '/staff/jobs' },
 };
+/** Same page, different screen: the Inbox section's Urgent calls item shares the inbox page key. */
+const PATH_TARGETS: Record<string, Target> = {
+  '/admin/urgent-calls': { href: '/staff/records/urgent-calls' },
+};
+
+/** True when the app has a screen for this website page. */
+export const hasAppScreen = (page: string) => page in TARGETS;
 
 export interface NavItem {
   path: string;
@@ -87,19 +100,18 @@ function labelFor(item: { label: string; agentLabel?: string; managerLabel?: str
   return item.label;
 }
 
-const toItem = (raw: { path: string; label: string; icon: string; shortLabel?: string; adminLabel?: string }, user: StaffUser): NavItem => ({
+const toItem = (raw: { path: string; page: string; label: string; icon: string; shortLabel?: string; adminLabel?: string }, user: StaffUser): NavItem => ({
   path: raw.path,
   label: labelFor(raw, user),
   short: raw.shortLabel ?? labelFor(raw, user),
   icon: ICONS[raw.icon] ?? 'ellipse-outline',
-  // Pages the app doesn't have (finance, HR rules, KPI…) open on the website.
-  target: TARGETS[raw.path] ?? { web: raw.path.replace(/^\/admin\//, '') },
+  target: PATH_TARGETS[raw.path] ?? TARGETS[raw.page]!,
 });
 
 /** The website side menu for this person: same sections, same pages, same order. */
 export function pmsMenu(user: StaffUser | null | undefined): NavSection[] {
   if (!user || user.role === 'owner') return [];
-  const can = (page: string) => canOpenPage(user, page);
+  const can = (page: string) => hasAppScreen(page) && canOpenPage(user, page);
   return (visibleNavSections(can, user.role, Boolean(customPageAccess(user))) as { id: string; label: string; items: Parameters<typeof toItem>[0][] }[]).map((s) => ({
     id: s.id,
     label: s.label,
@@ -107,9 +119,9 @@ export function pmsMenu(user: StaffUser | null | undefined): NavSection[] {
   }));
 }
 
-/** The website phone dock for this person: up to four pages, then Menu. */
+/** The website phone dock for this person: up to four pages (with an app screen), then Menu. */
 export function pmsDock(user: StaffUser | null | undefined): NavItem[] {
   if (!user || user.role === 'owner') return [];
-  const can = (page: string) => canOpenPage(user, page);
+  const can = (page: string) => hasAppScreen(page) && canOpenPage(user, page);
   return (dockItems(can, user.role, Boolean(customPageAccess(user))) as Parameters<typeof toItem>[0][]).map((i) => toItem(i, user));
 }

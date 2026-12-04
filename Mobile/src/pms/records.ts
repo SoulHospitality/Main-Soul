@@ -255,19 +255,8 @@ export const RECORD_PAGES: RecordPage[] = [
   { key: 'payroll', module: 'hr', title: 'Payroll', icon: 'cash-outline', page: 'payroll', path: '/pms/hr/payroll', web: 'payroll', idOf: (r) => s(r.staff_user_id ?? r.id), title_: (r) => first(r, 'full_name', 'staff_name'), subtitle: (r) => join(r.net_pay != null ? `Net EGP ${s(r.net_pay)}` : '', first(r, 'role')), status: (r) => first(r, 'status') },
 ];
 
-/** Website pages kept on the website (desktop editors, uploads, passkeys), opened in the browser. */
-export const WEBSITE_ONLY: { module: ModuleKey; page: string; title: string; path: string; icon: IconName; why: string }[] = [
-  { module: 'inventory', page: 'owner_statement', title: 'Owner statement', path: 'owner-statement', icon: 'document-attach-outline', why: 'Monthly statements and exports' },
-  { module: 'bookings', page: 'reservations', title: 'Edit or move a reservation', path: 'reservations', icon: 'create-outline', why: 'Edits, moves and cancellations with refunds' },
-  { module: 'crm', page: 'inbox', title: 'Chatbot test', path: 'chatbot', icon: 'hardware-chip-outline', why: 'CEO testing tool' },
-];
-
 export function recordPagesFor(user: StaffUser | null | undefined, module: ModuleKey): RecordPage[] {
   return RECORD_PAGES.filter((p) => p.module === module && canOpenPage(user, p.page));
-}
-
-export function websiteOnlyFor(user: StaffUser | null | undefined, module: ModuleKey) {
-  return WEBSITE_ONLY.filter((w) => w.module === module && canOpenPage(user, w.page) && (w.path !== 'chatbot' || user?.role === 'admin'));
 }
 
 /** Field names never shown in a record view. */

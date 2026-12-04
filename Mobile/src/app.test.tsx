@@ -127,6 +127,31 @@ describe('navigation', () => {
     expect(screen.queryByRole('link', { name: 'Leads & Pipeline' })).toBeNull();
   });
 
+  it('every menu and dock item opens an app screen, never the website', () => {
+    for (const role of ['admin', 'reservations', 'operations', 'hr', 'owners_relations', 'unit_acquisition_manager']) {
+      const u = { ...staff, role };
+      const items = [...pmsMenu(u).flatMap((s) => s.items), ...pmsDock(u)];
+      for (const item of items) expect(String(item.target.href)).toMatch(/^\/staff/);
+    }
+    const ceo = pmsMenu({ ...staff, role: 'admin' }).flatMap((s) => s.items);
+    const hrefOf = (label: string) => ceo.find((i) => i.label === label)?.target.href;
+    expect(hrefOf('User Management')).toBe('/staff/users');
+    expect(hrefOf('Job posts')).toBe('/staff/jobs');
+    expect(hrefOf('Owner Statement')).toBe('/staff/owner-statement');
+    expect(ceo.find((i) => i.label === 'KPI')).toBeUndefined();
+    expect(pmsMenu({ ...staff, role: 'unit_acquisition_manager' }).flatMap((s) => s.items).find((i) => i.label === 'Owners')?.target.href).toBe('/staff/records/owners');
+  });
+
+  it('User Management lists staff accounts and opens one', async () => {
+    http.onGet('/pms/users').reply(200, [
+      { id: 3, username: 'omar', full_name: 'Omar Hassan', role: 'reservations', is_active: 1, email: 'o@soul.co', staff_code: 'S3' },
+      { id: 4, username: 'own', full_name: 'Owner Person', role: 'owner', is_active: 1, email: null, staff_code: null },
+    ]);
+    await startSignedInStaff({ ...staff, role: 'admin' }, '/staff/users');
+    expect(await screen.findByText('Omar Hassan')).toBeOnTheScreen();
+    expect(screen.queryByText('Owner Person')).toBeNull();
+  });
+
   it('a module the role cannot open shows no content', async () => {
     await startSignedInStaff({ ...staff, role: 'operations' }, '/staff/module/promo_codes');
     await waitFor(() => expect(screen).toHavePathname('/staff/module/promo_codes'));

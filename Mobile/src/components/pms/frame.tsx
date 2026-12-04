@@ -1,6 +1,5 @@
 import { ROLE_LABELS, PMS_LABELS } from '@pms/permissions';
 import { usePathname, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useState, type ReactNode } from 'react';
 import { Modal as RNModal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -10,7 +9,6 @@ import { signOut } from '@/auth/session-service';
 import { gradient } from '@/components/gradient';
 import { CSS_EASE_OUT } from '@/components/motion';
 import { AppText, ConfirmationDialog, Icon } from '@/components/ui';
-import { env } from '@/config/env';
 import { pmsDock, pmsMenu, type NavItem } from '@/pms/nav';
 import { useStaffNotifications } from '@/pms/notifications';
 import { pmsColors, pmsFonts, usePmsTheme } from '@/theme/pms';
@@ -19,12 +17,11 @@ const MenuContext = createContext<{ open: () => void }>({ open: () => {} });
 /** Opens the side menu from anywhere in the staff app (the dock's Menu button, the top bar). */
 export const usePmsMenu = () => use(MenuContext);
 
-/** Opens a PMS page: its app screen, or the website for desktop tools. */
+/** Opens a PMS page in its app screen. */
 export function useOpenNav() {
   const router = useRouter();
   return (item: NavItem) => {
-    if ('href' in item.target) router.navigate(item.target.href);
-    else WebBrowser.openBrowserAsync(`${env.apiUrl}/admin/${item.target.web}`).catch(() => {});
+    router.navigate(item.target.href);
   };
 }
 
@@ -172,7 +169,6 @@ function PmsDrawer({ visible, onClose }: { visible: boolean; onClose: () => void
                       <AppText style={[styles.linkText, on && { color: pmsColors.white }]} numberOfLines={1}>
                         {item.label}
                       </AppText>
-                      {'web' in item.target ? <Icon name="open-outline" size={14} color="rgba(255,255,255,0.4)" /> : null}
                     </Pressable>
                   );
                 })}

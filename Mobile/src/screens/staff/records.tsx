@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -8,9 +7,8 @@ import { toApiError } from '@/api/errors';
 import { useSession } from '@/auth/session-store';
 import { Section } from '@/components/guest';
 import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
-import { env } from '@/config/env';
 import { canOpenPage, MOBILE_MODULES, type ModuleKey } from '@/pms/access';
-import { HIDDEN_FIELD, RECORD_PAGES, recordPagesFor, rowsOf, websiteOnlyFor, type RecordAction, type RecordPage, type Row } from '@/pms/records';
+import { HIDDEN_FIELD, RECORD_PAGES, recordPagesFor, rowsOf, type RecordAction, type RecordPage, type Row } from '@/pms/records';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
 import { Field, fullDay, label, ListRow, LoadError, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 
@@ -19,7 +17,6 @@ const TONE: Record<string, Tone> = {
   approved: 'success', paid: 'success', granted: 'success', rejected: 'danger', denied: 'danger', cancelled: 'danger', unpaid: 'warning', auto: 'neutral',
 };
 const badgeOf = (st: string | null | undefined) => (st ? { tone: TONE[st] ?? 'neutral', label: label(st) } : null);
-const openWebsite = (path: string) => WebBrowser.openBrowserAsync(`${env.apiUrl}/admin/${path}`).catch(() => {});
 const idOf = (p: RecordPage, r: Row) => (p.idOf ? p.idOf(r) : String(r.id ?? ''));
 
 /** Native screens that belong to a module hub, besides the record pages. */
@@ -27,6 +24,7 @@ const NATIVE: { module: ModuleKey; page: string; title: string; icon: IconName; 
   { module: 'crm', page: 'inbox', title: 'Live inbox', icon: 'chatbubbles-outline', href: '/staff/inbox' },
   { module: 'crm', page: 'leads', title: 'Leads & pipeline', icon: 'people-outline', href: '/staff/crm' },
   { module: 'inventory', page: 'units', title: 'Units', icon: 'business-outline', href: '/staff/inventory' },
+  { module: 'inventory', page: 'owner_statement', title: 'Owner statement', icon: 'document-text-outline', href: '/staff/owner-statement' },
   { module: 'bookings', page: 'reservations', title: 'Reservations', icon: 'calendar-outline', href: '/staff/bookings' },
   { module: 'bookings', page: 'schedule', title: 'Schedule', icon: 'grid-outline', href: '/staff/schedule' },
   { module: 'operations', page: 'ops_checkins', title: 'Today: check-ins, check-outs, cleaning', icon: 'construct-outline', href: '/staff/operations' },
@@ -36,8 +34,10 @@ const NATIVE: { module: ModuleKey; page: string; title: string; icon: IconName; 
   { module: 'hr', page: 'requests', title: 'My requests', icon: 'document-text-outline', href: '/staff/hr/requests' },
   { module: 'hr', page: 'requests', title: 'Requests to review', icon: 'checkmark-done-outline', href: '/staff/hr/review' },
   { module: 'hr', page: 'attendance', title: 'Attendance', icon: 'calendar-number-outline', href: '/staff/hr/attendance' },
+  { module: 'hr', page: 'users', title: 'User management', icon: 'people-circle-outline', href: '/staff/users' },
   { module: 'hr', page: 'users', title: 'Staff directory', icon: 'people-outline', href: '/staff/hr/directory' },
   { module: 'hr', page: 'payslip', title: 'My payslip', icon: 'receipt-outline', href: '/staff/hr/payslip' },
+  { module: 'hr', page: 'job_offers', title: 'Job posts', icon: 'briefcase-outline', href: '/staff/jobs' },
 ];
 
 // ---------------- Module hub: every page of a website section ----------------
@@ -67,12 +67,11 @@ export function SectionLinks({ module, exclude, embedded, skipPages = [] }: { mo
     (n) => n.module === module && canOpenPage(user, n.page) && !skipPages.includes(n.page) && String(n.href) !== exclude && !seen.has(String(n.href)) && seen.add(String(n.href))
   );
   const records = recordPagesFor(user, module);
-  const web = websiteOnlyFor(user, module);
   const rows = [
     ...native.map((n) => ({ key: String(n.href), title: n.title, icon: n.icon, onPress: () => router.push(n.href) })),
     ...records.map((p) => ({ key: p.key, title: p.title, icon: p.icon, onPress: () => router.push(`/staff/records/${p.key}`) })),
   ];
-  if (!rows.length && !web.length) return null;
+  if (!rows.length) return null;
   const body = (
     <>
       {rows.length ? (
@@ -87,22 +86,6 @@ export function SectionLinks({ module, exclude, embedded, skipPages = [] }: { mo
             </Pressable>
           ))}
         </View>
-      ) : null}
-      {web.length ? (
-        <Section title="On the website">
-          <View style={styles.group}>
-            {web.map((w, i) => (
-              <Pressable key={w.path} accessibilityRole="link" accessibilityLabel={w.title} onPress={() => void openWebsite(w.path)} style={({ pressed }) => [styles.item, i > 0 && styles.divider, pressed && styles.pressed]}>
-                <Icon name={w.icon} color={colors.primary} />
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong">{w.title}</AppText>
-                  <AppText variant="caption">{w.why}</AppText>
-                </View>
-                <Icon name="open-outline" size={sizes.iconSm} color={colors.textSecondary} />
-              </Pressable>
-            ))}
-          </View>
-        </Section>
       ) : null}
     </>
   );
@@ -169,20 +152,10 @@ function RecordList({ p }: { p: RecordPage }) {
         </View>
       }
       ListEmptyComponent={q.isLoading ? <SkeletonRows /> : q.error ? <LoadError error={q.error} what={p.title.toLowerCase()} onRetry={() => void q.refetch()} /> : <EmptyState icon={p.icon} title="Nothing here" />}
-      ListFooterComponent={<WebLink p={p} />}
       renderItem={({ item }) => (
         <ListRow icon={p.icon} title={p.title_(item) || '—'} subtitle={p.subtitle(item)} badge={badgeOf(p.status?.(item))} onPress={idOf(p, item) ? () => router.push(`/staff/records/${p.key}/${encodeURIComponent(idOf(p, item))}`) : undefined} />
       )}
     />
-  );
-}
-
-function WebLink({ p }: { p: RecordPage }) {
-  return (
-    <View style={styles.webLink}>
-      <SecondaryButton title="Open on the website" icon="open-outline" onPress={() => void openWebsite(p.web)} />
-      <AppText variant="caption">For the full desktop tools of this page.</AppText>
-    </View>
   );
 }
 
@@ -228,7 +201,6 @@ function ObjectView({ p }: { p: RecordPage }) {
           </Card>
         </Section>
       ))}
-      <WebLink p={p} />
     </ScrollView>
   );
 }
@@ -300,7 +272,6 @@ function RecordDetail({ p, id }: { p: RecordPage; id: string }) {
       ) : (
         actions.map((a) => <SecondaryButton key={a.key} title={a.label} loading={run.isPending && pending?.key === a.key} onPress={() => (setPending(a), setConfirming(!a.input))} />)
       )}
-      <WebLink p={p} />
       <ConfirmationDialog
         visible={!!pending && confirming}
         title={pending?.confirm(r) ?? ''}
@@ -330,7 +301,6 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pressed: { backgroundColor: colors.surfaceSelected },
   embedded: { gap: spacing.md, paddingVertical: spacing.lg },
-  webLink: { gap: spacing.xxs, paddingVertical: spacing.lg },
   error: { color: colors.danger },
   dayRow: { flexDirection: 'row', alignItems: 'center' },
   dayBtn: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },

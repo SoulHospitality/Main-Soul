@@ -40,6 +40,10 @@ export default function StaffLayout() {
         <Stack.Screen name="records/[key]/index" />
         <Stack.Screen name="records/[key]/[id]" />
         <Stack.Screen name="module/[key]" />
+        <Stack.Screen name="users/index" />
+        <Stack.Screen name="users/[id]" />
+        <Stack.Screen name="jobs/index" />
+        <Stack.Screen name="owner-statement" />
       </Stack>
       </PmsAccentContext>
     </PmsTypeContext>

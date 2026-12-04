@@ -1,13 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import MockAdapter from 'axios-mock-adapter';
 import { renderRouter } from 'expo-router/testing-library';
-import * as WebBrowser from 'expo-web-browser';
 import { api, setRequestLogger } from '@/api/client';
 import { queryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
 import { addDays, todayInCairo } from '@/booking/stay';
 import { MOBILE_MODULES } from '@/pms/access';
-import { RECORD_PAGES, rowsOf, WEBSITE_ONLY } from '@/pms/records';
+import { RECORD_PAGES, rowsOf } from '@/pms/records';
 import { recordFields } from '@/screens/staff/records';
 import { APP } from '@/test-utils/routes';
 
@@ -60,17 +59,16 @@ describe('every website PMS page in the requested sections has a place in the ap
     operations: ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team', 'petty_cash'],
     hr: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll'],
   };
-  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'payslip', 'promo_codes', 'dashboard', 'clock_in'];
-  const covered = new Set([...NATIVE_PAGES, ...RECORD_PAGES.map((p) => p.page), ...WEBSITE_ONLY.map((w) => w.page)]);
+  const NATIVE_PAGES = ['inbox', 'leads', 'units', 'reservations', 'schedule', 'ops_checkins', 'hk_today', 'ops_comments', 'users', 'attendance', 'requests', 'payslip', 'promo_codes', 'dashboard', 'clock_in', 'owner_statement', 'job_offers'];
+  const covered = new Set([...NATIVE_PAGES, ...RECORD_PAGES.map((p) => p.page)])
 
   it.each(Object.entries(WEBSITE_PAGES))('%s', (_section, pages) => {
     for (const page of pages) expect(covered.has(page) ? page : `missing ${page}`).toBe(page);
   });
 
-  it('HR rules and job offers are not in the app', () => {
-    const all = MOBILE_MODULES.flatMap((m) => m.pages);
-    expect(all).not.toContain('hr_rules');
-    expect(all).not.toContain('job_offers');
+  it('job posts are in the app; HR rules stay on the website', () => {
+    expect(covered.has('job_offers')).toBe(true);
+    expect(MOBILE_MODULES.flatMap((m) => m.pages)).not.toContain('hr_rules');
   });
 });
 
@@ -98,7 +96,8 @@ describe('record pages', () => {
     expect(await screen.findByRole('button', { name: 'Owner comments' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Damage reports' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Owner leads' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Owner statement' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Owner statement' })).toBeOnTheScreen();
+    expect(screen.queryByRole('link')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Owner comments' }));
     await fireEvent.press(await screen.findByText('Mr. Hany'));
     await fireEvent.press(await screen.findByRole('button', { name: 'Reply' }));
@@ -137,13 +136,12 @@ describe('record pages', () => {
     expect(JSON.parse(asked('patch', '/pms/hr/holiday-access/9')[0]!.data)).toEqual({ holiday_access: 'granted' });
   });
 
-  it('object pages (inbox analytics) show their figures and a website link', async () => {
+  it('object pages (inbox analytics) show their figures, with no website link', async () => {
     http.onGet('/pms/inbox/analytics').reply(200, { total_conversations: 120, avg_first_response_seconds: 95, by_channel: { whatsapp: 80, instagram: 40 } });
     await start(ADMIN, '/staff/records/inbox-analytics');
     expect(await screen.findByText('120')).toBeOnTheScreen();
     expect(screen.getByText('By channel')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Open on the website' }));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://soulhospitality.co/admin/inbox-analytics');
+    expect(screen.queryByRole('button', { name: 'Open on the website' })).toBeNull();
   });
 });
 
