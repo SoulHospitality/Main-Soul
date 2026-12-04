@@ -128,6 +128,25 @@ async function ingestInbound({ channel, externalUserId, profile = {}, message, p
   return result;
 }
 
+/** A customer wrote: the chat's assigned agents get it on their phones (the chatbot's chats don't). */
+async function pushNewMessage(conversationId) {
+  const assignees = await q.all('SELECT user_id FROM inbox_conversation_assignees WHERE conversation_id = ?', conversationId);
+  if (!assignees.length) return;
+  const conv = await q.get(
+    `SELECT c.last_message_preview, COALESCE(cu.name, i.display_name) AS name
+       FROM inbox_conversations c
+       LEFT JOIN inbox_customers cu ON cu.id = c.customer_id
+       LEFT JOIN inbox_customer_identities i ON i.id = c.identity_id
+      WHERE c.id = ?`,
+    conversationId,
+  );
+  require('../push').pushToStaff(assignees.map((a) => a.user_id), {
+    title: conv?.name || 'New message',
+    body: conv?.last_message_preview || 'New message in the inbox',
+    data: { type: 'inbox_message', entity_type: 'inbox_conversation', entity_id: conversationId },
+  });
+}
+
 async function afterInbound({ conversationId, isNew, newIdentity, identityId, customerId }, { channel, externalUserId, profile, simulated }) {
   broadcast('message', { conversation_id: conversationId });
   broadcast('conversation', { id: conversationId, new: isNew });
@@ -146,6 +165,7 @@ async function afterInbound({ conversationId, isNew, newIdentity, identityId, cu
   if (!botAnswers && !isQuietHours() && isBusinessTime()) {
     await autoAssign(conversationId);
   }
+  if (!botAnswers) await pushNewMessage(conversationId).catch((err) => console.warn('[inbox] push failed:', err.message));
 
   if (isNew) await markExistingGuest(conversationId, customerId);
 

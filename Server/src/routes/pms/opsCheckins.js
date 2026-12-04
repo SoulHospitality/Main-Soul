@@ -763,6 +763,12 @@ router.post(
              AND (role IN ('operations_supervisor', 'admin') OR id = $2)`,
           [req.user.id, managerId]
         );
+        const billMessage = `${req.user.full_name || 'Operations'} asked to change the check-in bill for ${row.guest_name || 'a guest'}.`;
+        require('../../lib/push').pushToStaff(targets.map((t) => t.id), {
+          title: 'Custom bill needs approval',
+          body: billMessage,
+          data: { type: 'ops_custom_bill', entity_type: 'reservation', entity_id: reservationId },
+        });
         for (const target of targets) {
           await query(
             `INSERT INTO notifications (user_id, type, title, message, entity_type, entity_id)

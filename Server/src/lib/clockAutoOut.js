@@ -196,6 +196,8 @@ function startClockShiftEndJob() {
     try {
       const n = await closeEndedShifts();
       if (n) console.log(`[clock] clocked out ${n} at shift end`);
+      const reminders = await require('./shiftReminders').sendShiftReminders().catch((err) => (console.warn('[clock] shift reminders', err.message), 0));
+      if (reminders) console.log(`[clock] clock-in reminders sent: ${reminders}`);
       const days = await closeOpenAttendanceDays();
       if (days) console.log(`[clock] completed ${days} attendance day(s) at shift end`);
       const early = await settleEarlyLeaves();

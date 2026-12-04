@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { pushToStaff } = require('../lib/push');
 const { emitSalesNotification } = require('../config/socket');
 
 
@@ -103,6 +104,15 @@ async function notifyStaff({
       created_at: row.created_at,
     });
     created.push(row);
+  }
+
+  // The same notification on their phones (the app opens the related screen from data).
+  for (const row of created) {
+    pushToStaff([row.user_id], {
+      title: row.title,
+      body: row.message,
+      data: { notification_id: row.id, type: row.type, entity_type: row.entity_type, entity_id: row.entity_id },
+    });
   }
 
   return created;

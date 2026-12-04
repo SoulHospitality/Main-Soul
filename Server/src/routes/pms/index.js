@@ -129,6 +129,7 @@ const router = express.Router();
 router.use(authStaff);
 router.use(requirePasswordChanged);
 router.use(require('../../lib/pageAccess').pageAccessGuard);
+router.use(require('./pushTokens'));
 router.use(compat);
 router.use(require('./reportsAnalytics'));
 router.use(require('./reservationReceipt'));
