@@ -12,4 +12,12 @@ config.watchFolders = [...(config.watchFolders || []), pmsUtils, path.join(site,
 config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules || {}), '@pms': pmsUtils, '@site': site };
 config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 
+// Browser-only libraries the shared website code imports lazily and the app never runs (see src/shims).
+const SHIMS = { jspdf: path.resolve(__dirname, 'src/shims/jspdf.js') };
+const upstreamResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (SHIMS[moduleName]) return { type: 'sourceFile', filePath: SHIMS[moduleName] };
+  return upstreamResolve ? upstreamResolve(context, moduleName, platform) : context.resolveRequest(context, moduleName, platform);
+};
+
 module.exports = config;
