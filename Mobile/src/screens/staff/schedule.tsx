@@ -41,6 +41,9 @@ const HEAD_H = 52;
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** A night's price as it fits in a day column: 5,200 or 12.5k. */
+export const shortPrice = (n: number) => (n >= 10_000 ? `${(Math.round(n / 100) / 10).toLocaleString('en-US')}k` : Math.round(n).toLocaleString('en-US'));
+
 const dayIndex = (from: string, iso: string) => Math.round((Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const parts = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -90,6 +93,18 @@ function Timeline() {
     enabled: canOpenPage(user, 'schedule'),
     placeholderData: (prev) => prev,
   });
+  // Nightly prices (the website schedule's price cells), shown on nights that are still free.
+  const prices = useQuery({
+    queryKey: ['pms', 'daily-prices', from, to],
+    queryFn: async () => (await api.get<{ unit_id: string; date: string; price: number | string }[]>('/pms/daily-prices', { params: { from_date: from, to_date: to } })).data ?? [],
+    enabled: canOpenPage(user, 'schedule'),
+    placeholderData: (prev) => prev,
+  });
+  const priceOf = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of prices.data ?? []) if (Number(r.price) > 0) m.set(`${r.unit_id}|${r.date.slice(0, 10)}`, Number(r.price));
+    return m;
+  }, [prices.data]);
 
   const term = search.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -200,6 +215,17 @@ function Timeline() {
                   <View key={u.id} style={[styles.row, { top: r * ROW_H, height: ROW_H, width: gridW }]}>
                     {/* Tap an empty day to start a reservation there. */}
                     <Pressable accessibilityLabel={`New reservation in ${u.unit_number || u.title}`} onPress={(e) => create(u, addDays(from, Math.floor(e.nativeEvent.locationX / colW)))} style={StyleSheet.absoluteFill} />
+                    {days.map((d, i) => {
+                      const price = priceOf.get(`${u.id}|${d}`);
+                      if (!price || stays.some((s) => s.check_in.slice(0, 10) <= d && d < s.check_out.slice(0, 10))) return null;
+                      return (
+                        <View key={d} pointerEvents="none" style={[styles.priceCell, { left: i * colW, width: colW }]}>
+                          <AppText variant="caption" numberOfLines={1} style={[styles.price, d < today && styles.pricePast]}>
+                            {shortPrice(price)}
+                          </AppText>
+                        </View>
+                      );
+                    })}
                     {stays.map((s) => {
                       const start = dayIndex(from, s.check_in);
                       const end = dayIndex(from, s.check_out);
@@ -239,6 +265,7 @@ function Timeline() {
                 <AppText variant="caption">{label}</AppText>
               </View>
             ))}
+            <AppText variant="caption">Free nights show the price per night (EGP).</AppText>
           </View>
         </ScrollView>
       )}
@@ -273,6 +300,9 @@ const styles = StyleSheet.create({
   row: { position: 'absolute', left: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   bar: { position: 'absolute', top: 10, bottom: 10, borderRadius: radii.full, borderWidth: 1, justifyContent: 'center', paddingHorizontal: 10 },
   barText: { fontFamily: fonts.semibold, fontSize: 12 },
+  priceCell: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  price: { fontSize: 11, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+  pricePast: { opacity: 0.45 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, padding: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 18, height: 10, borderRadius: 5, borderWidth: 1 },

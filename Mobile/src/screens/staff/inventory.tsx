@@ -2,16 +2,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { listPmsUnits, type PmsUnit } from '@/api/endpoints/pms';
 import { toApiError } from '@/api/errors';
 import { pmsKeys, usePmsUnits, useUnitCounts, useUnitPublish } from '@/api/pms-queries';
 import { useSession } from '@/auth/session-store';
 import { Chip, Section } from '@/components/guest';
+import { PmsCard } from '@/components/pms/kit';
+import { PhotoSlider, unitPhotos } from '@/components/pms/photo-slider';
 import { AppText, Card, ConfirmationDialog, EmptyState, LoadingIndicator, SearchInput, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
 import { canOpenPage, canPublishUnits } from '@/pms/access';
 import { colors, radii, screenPadding, spacing } from '@/theme';
-import { Field, label, ListRow, LoadError, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
+import { Field, label, LoadError, PageGate, SkeletonRows, StackScreen, RowGap } from './shared';
 
 type Unit = PmsUnit & { listing_unpublished?: boolean };
 
@@ -67,7 +69,9 @@ function UnitList() {
       keyExtractor={(u) => u.id}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
-      initialNumToRender={12}
+      initialNumToRender={4}
+      maxToRenderPerBatch={4}
+      windowSize={7}
       ItemSeparatorComponent={RowGap}
       refreshControl={
         <RefreshControl
@@ -102,14 +106,24 @@ function UnitList() {
       }
       renderItem={({ item }) => {
         const listing = listingState(item);
+        const name = [item.unit_number, item.title].filter(Boolean).join(' · ') || 'Unit';
+        const open = () => router.push(`/staff/inventory/${item.id}`);
+        // A card per unit: swipe the photos sideways, tap to open the unit.
         return (
-          <ListRow
-            icon="business-outline"
-            title={[item.unit_number, item.title].filter(Boolean).join(' · ') || 'Unit'}
-            subtitle={[item.project || item.compound, item.area, item.beds != null ? `${item.beds} BR` : null].filter(Boolean).join(' · ')}
-            badge={{ tone: listing.tone, label: listing.label }}
-            onPress={() => router.push(`/staff/inventory/${item.id}`)}
-          />
+          <PmsCard style={styles.unitCard}>
+            <PhotoSlider photos={unitPhotos(item)} onPress={open} label={name} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${name}`} onPress={open} style={styles.unitText}>
+              <View style={styles.unitTitleRow}>
+                <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+                  {name}
+                </AppText>
+                <StatusBadge tone={listing.tone} label={listing.label} />
+              </View>
+              <AppText variant="secondary" numberOfLines={1}>
+                {[item.project || item.compound, item.area, item.beds != null ? `${item.beds} BR` : null].filter(Boolean).join(' · ')}
+              </AppText>
+            </Pressable>
+          </PmsCard>
         );
       }}
     />
@@ -243,6 +257,10 @@ function UnitDetail({ id }: { id: string }) {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: screenPadding, paddingBottom: spacing.xxxl },
   header: { gap: spacing.sm, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  flex: { flex: 1 },
+  unitCard: { padding: spacing.sm, gap: spacing.sm },
+  unitText: { gap: 2, paddingHorizontal: spacing.xxs },
+  unitTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chips: { gap: spacing.xs, paddingRight: spacing.lg },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   detail: { padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xxxl },

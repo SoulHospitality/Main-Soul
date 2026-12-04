@@ -176,6 +176,23 @@ describe('schedule', () => {
     await waitFor(() => expect(screen).toHavePathname('/staff/bookings/501'));
   });
 
+  it('free nights show their nightly price; booked nights don’t', async () => {
+    http.onGet('/pms/reservations/schedule').reply(200, {
+      units: [{ id: 'u1', title: 'Lagoon 3BR', unit_number: 'C2' }],
+      reservations: [{ id: 502, unit_id: 'u1', guest_name: 'Laila', check_in: TODAY, check_out: addDays(TODAY, 2), status: 'confirmed', source: 'pms', in_scope: true }],
+    });
+    http.onGet('/pms/daily-prices').reply(200, [
+      { unit_id: 'u1', date: TODAY, price: 4800 },
+      { unit_id: 'u1', date: addDays(TODAY, 2), price: 5200 },
+      { unit_id: 'u1', date: addDays(TODAY, 3), price: 12500 },
+    ]);
+    await start(RES, '/staff/schedule');
+    expect(await screen.findByText('5,200')).toBeOnTheScreen();
+    expect(screen.getByText('12.5k')).toBeOnTheScreen();
+    expect(screen.queryByText('4,800')).toBeNull();
+    expect(asked('get', '/pms/daily-prices')[0]!.params).toEqual({ from_date: addDays(TODAY, -3), to_date: addDays(TODAY, 39) });
+  });
+
   it('the Bookings tab links to Schedule and Online requests for reservations staff', async () => {
     http.onGet('/pms/reservations').reply(200, []);
     await start(RES, '/staff/bookings');
