@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guestMe } from '@/api/endpoints/auth';
+import { useGuestNotifications } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
 import { Chip } from '@/components/guest';
@@ -23,6 +24,7 @@ export function GuestProfile() {
   const [confirming, setConfirming] = useState(false);
   const signedIn = status === 'guest' && !!guestUser;
   const me = useQuery({ queryKey: ['guest', 'me'], queryFn: guestMe, enabled: signedIn });
+  const notifications = useGuestNotifications();
 
   const settings = (
     <MenuGroup title={t('profile.settings')}>
@@ -102,6 +104,12 @@ export function GuestProfile() {
       <MenuGroup title={t('profile.account')}>
         <MenuRow icon="calendar-outline" label={t('profile.myBookings')} onPress={() => router.navigate('/guest/bookings')} />
         <MenuRow icon="heart-outline" label={t('profile.wishlist')} onPress={() => router.push('/guest/wishlist')} />
+        <MenuRow
+          icon="notifications-outline"
+          label={t('profile.notifications')}
+          badge={notifications.data?.unread}
+          onPress={() => router.push('/guest/notifications')}
+        />
       </MenuGroup>
       {settings}
       <AppText variant="caption">{t('profile.editNote')}</AppText>
@@ -152,15 +160,22 @@ function MenuGroup({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function MenuRow({ icon, label, onPress, badge }: { icon: IconName; label: string; onPress: () => void; badge?: number }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge}` : label} onPress={onPress} style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
       <View style={styles.menuIcon}>
         <Icon name={icon} size={sizes.iconSm} color={colors.primary} />
       </View>
       <AppText variant="bodyStrong" style={styles.flex}>
         {label}
       </AppText>
+      {badge ? (
+        <View style={styles.badge}>
+          <AppText variant="caption" style={styles.badgeText}>
+            {badge > 99 ? '99+' : badge}
+          </AppText>
+        </View>
+      ) : null}
       <Icon name="chevron-forward" size={sizes.iconSm} color={colors.textSecondary} />
     </Pressable>
   );
@@ -168,6 +183,16 @@ function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: spacing.xxs,
+    borderRadius: radii.full,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: colors.surface, fontVariant: ['tabular-nums'] },
   band: { backgroundColor: colors.band, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
   onBand: { color: colors.onBand },
   onBandSoft: { color: colors.onBandSoft },

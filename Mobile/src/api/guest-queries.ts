@@ -10,6 +10,8 @@ import {
   listOffers,
   getSiteContent,
   getUnitReviews,
+  guestNotifications,
+  markGuestNotificationsRead,
   listUnits,
   myBookings,
   removeFromWishlist,
@@ -89,6 +91,20 @@ export function useQuote(slug: string, q: { checkin: string; checkout: string; a
 export function useMyBookings() {
   const signedIn = useSession((s) => s.status === 'guest');
   return useQuery({ queryKey: guestKeys.bookings, queryFn: myBookings, enabled: signedIn });
+}
+
+/** The guest's notifications; refreshed every minute while the app is open. */
+export function useGuestNotifications() {
+  const signedIn = useSession((s) => s.status === 'guest');
+  return useQuery({ queryKey: ['guest-notifications'], queryFn: guestNotifications, enabled: signedIn, refetchInterval: 60_000 });
+}
+
+export function useMarkGuestNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: markGuestNotificationsRead,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['guest-notifications'] }),
+  });
 }
 
 export function useWishlist() {

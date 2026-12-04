@@ -14,7 +14,7 @@ import { Field, fullDay, label, ListRow, LoadError, NoAccess, PageGate, Skeleton
 
 const TONE: Record<string, Tone> = {
   open: 'warning', pending: 'warning', held: 'warning', called: 'info', done: 'success', resolved: 'success', signed: 'success', confirmed: 'success',
-  approved: 'success', paid: 'success', granted: 'success', rejected: 'danger', denied: 'danger', cancelled: 'danger', unpaid: 'warning', auto: 'neutral',
+  approved: 'success', paid: 'success', granted: 'success', rejected: 'danger', denied: 'danger', cancelled: 'danger', unpaid: 'warning', auto: 'neutral', 'dates released': 'danger',
 };
 const badgeOf = (st: string | null | undefined) => (st ? { tone: TONE[st] ?? 'neutral', label: label(st) } : null);
 const idOf = (p: RecordPage, r: Row) => (p.idOf ? p.idOf(r) : String(r.id ?? ''));

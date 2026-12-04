@@ -298,6 +298,27 @@ export async function cardSessionStatus(merchantOrderId: string): Promise<{ stat
   return data;
 }
 
+export interface GuestNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  booking_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+/** The signed-in guest's notifications (newest first) and how many are unread. */
+export async function guestNotifications(): Promise<{ items: GuestNotification[]; unread: number }> {
+  const { data } = await api.get('/guest/notifications');
+  const items: GuestNotification[] = Array.isArray(data?.items) ? data.items : [];
+  return { items, unread: Number(data?.unread) || items.filter((n) => !n.read_at).length };
+}
+
+export async function markGuestNotificationsRead(): Promise<void> {
+  await api.post('/guest/notifications/read-all');
+}
+
 export async function wishlist(): Promise<WishlistItem[]> {
   const { data } = await api.get('/wishlist');
   return data.items ?? [];

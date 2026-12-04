@@ -194,6 +194,8 @@ describe('checkout (signed in)', () => {
       fireEvent.press(send);
     });
     expect(await screen.findByText('Reference: #77')).toBeOnTheScreen();
+    expect(screen.getAllByText('Your reservation is on hold').length).toBeGreaterThan(0);
+    expect(screen.getByText("Someone will contact you within 6 hours. Please don't try to book again.")).toBeOnTheScreen();
     expect(posts).toBe(1);
   });
 
@@ -295,7 +297,7 @@ describe('payment return (status from the server only)', () => {
     signedInGuest();
     http.onGet('/bookings/card-sessions/SOUL-1').reply(200, { status: 'paid', booking_id: 9 });
     await renderRouter(APP, { initialUrl: '/payment-result?order=SOUL-1' });
-    expect(await screen.findByText('Payment received')).toBeOnTheScreen();
+    expect(await screen.findByText('Your reservation is booked')).toBeOnTheScreen();
   });
 
   it('shows a failed payment when the server says failed', async () => {
@@ -345,5 +347,32 @@ describe('guest experience', () => {
     useBookingDraft.getState().start('gaia-1', DETAIL.title);
     await renderRouter(APP, { initialUrl: '/guest/book/gaia-1' });
     expect(await screen.findByRole('progressbar', { name: '1 / 3: Dates' })).toBeOnTheScreen();
+  });
+});
+
+describe('guest notifications', () => {
+  it('lists the guest’s notifications, marks them read, and opens the booking', async () => {
+    signedInGuest();
+    let readAll = 0;
+    const items = [
+      { id: 2, type: 'booking_confirmed', title: 'Your reservation is confirmed', body: 'GAIA 3BR, 20 Dec – 22 Dec.', booking_id: 'bk-1', read_at: null, created_at: '2026-12-04T10:00:00Z' },
+      { id: 1, type: 'booking_on_hold', title: 'Your reservation is on hold', body: 'Someone will contact you within 6 hours.', booking_id: 'bk-1', read_at: '2026-12-04T09:00:00Z', created_at: '2026-12-04T08:00:00Z' },
+    ];
+    http.onGet('/guest/notifications').reply(() => [200, { items, unread: readAll ? 0 : 1 }]);
+    http.onPost('/guest/notifications/read-all').reply(() => { readAll += 1; return [200, { ok: true }]; });
+    http.onGet('/bookings/mine').reply(200, { items: [] });
+    await renderRouter(APP, { initialUrl: '/guest/profile' });
+    expect(await screen.findByRole('button', { name: 'Notifications, 1' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Notifications, 1' }));
+    expect(await screen.findByText('Your reservation is confirmed')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Unread. Your reservation is confirmed/ })).toBeOnTheScreen();
+    await waitFor(() => expect(readAll).toBe(1));
+    await fireEvent.press(screen.getByRole('button', { name: /Your reservation is confirmed/ }));
+    await waitFor(() => expect(screen).toHavePathname('/guest/booking/bk-1'));
+  });
+
+  it('asks a signed-out guest to sign in', async () => {
+    await renderRouter(APP, { initialUrl: '/guest/notifications' });
+    expect(await screen.findByText('Sign in to see your notifications.')).toBeOnTheScreen();
   });
 });

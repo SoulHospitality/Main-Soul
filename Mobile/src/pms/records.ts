@@ -177,7 +177,8 @@ export const RECORD_PAGES: RecordPage[] = [
     web: 'website-bookings',
     title_: (r) => first(r, 'guest_name') || `Request #${s(r.id)}`,
     subtitle: (r) => join(first(r, 'unit_title', 'listing_title', 'listing_slug'), `${d10(r.checkin ?? r.check_in)} → ${d10(r.checkout ?? r.check_out)}`),
-    status: (r) => s(r.status),
+    // After a day without an answer the nights are bookable again (server lib/requestClock.js); accepting re-checks them.
+    status: (r) => (r.dates_released_at && r.status !== 'confirmed' ? 'dates released' : s(r.status)),
     actions: [
       {
         key: 'reject',

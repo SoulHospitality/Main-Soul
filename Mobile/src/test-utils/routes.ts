@@ -21,6 +21,7 @@ const ROUTES = {
   'guest/checkout': require('../app/guest/checkout').default,
   'guest/booking/[id]': require('../app/guest/booking/[id]').default,
   'guest/wishlist': require('../app/guest/wishlist').default,
+  'guest/notifications': require('../app/guest/notifications').default,
   'guest/chat': require('../app/guest/chat').default,
   'guest/legal/[kind]': require('../app/guest/legal/[kind]').default,
   'guest/about': require('../app/guest/about').default,

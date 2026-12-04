@@ -392,3 +392,32 @@ Recommend `/clear` before starting Week 2.
 - `APP_PMS_PAGES` in `src/pms/access.ts` is the only list of PMS pages the app shows: Dashboard, KPI, Audit Log, Live Inbox, Urgent calls, Leads & Pipeline, Inbox Analytics, Units, Destinations, Owner leads, Owner Statement, Owner comments, Reservations, Online requests, Schedule, Operations (with its tabs), Promo codes, Clock-ins, User Management, Attendance, Requests, Holidays access, Deductions/Bonus, Payrolls, Job posts. Anything else is closed in the app, even by link and even for the CEO.
 - Removed from the app: Website & app, Inbox settings, Owner blocks, Owners, Damage reports, Petty cash, Financial System, Reports, Commissions, HR rules, Payslip (section 25's "Management" is now "KPI & Audit").
 - Online requests loads the website's two open lists (`status=pending` and `status=unassigned`) instead of every request ever made; the server prices each listed request, which made the unfiltered list slow.
+
+## 28. Notification system: online-request clock, urgent alerts, guest notifications (2026-12-04)
+Server (commit 65682f5, migration 185, additive):
+- **Online-request clock** (`Server/src/lib/requestClock.js`, every minute). Counted time is 9 AM–11 PM Cairo; nothing is counted or sent at night.
+  - Unassigned for 1 counted hour → given to the active reservations agent (`reservations_web` / `reservations`) with the fewest open online requests, random on a tie (`auto_assigned = true`).
+  - Assigned → reminder every 30 counted minutes. After 6 counted hours → urgent every 10 minutes for 2 hours; the reservations manager and the CEO are told once (`escalated_at`).
+  - 24 real hours after the request, unpaid → `dates_released_at`: the nights stop blocking every availability query (calendar, search, PMS conflicts, inbox availability, manual blocks). The request stays in Online requests marked "Dates released". Accepting re-checks the nights and refuses (409) if one is taken; accepting clears the mark. Paid card bookings never lose their nights.
+  - Assigning by hand (`assignWebsiteBooking`) starts a fresh 6-hour clock for the new agent.
+- **Late clock-in**: still not clocked in 10 minutes after the shift start → urgent reminder every 10 minutes for 2 hours (`lateStage` in `lib/shiftReminders.js`). Approved leave, day off, holiday and WFH were already skipped.
+- **Urgent push**: `notifyStaff({ urgent: true })` → Android channel `urgent`, iPhone `interruptionLevel: time-sensitive`.
+- **HR requests**: people with the `hr` and `hr_supervisor` roles now hear about every new holiday / loan / WFH request, as well as line managers and the other reviewers. The staff member was already told when a request is approved or rejected.
+- **Guest notifications** (`services/guestNotifications.js`, `lib/guestReminders.js`): a list (`guest_notifications`) plus push (`guest_push_tokens`), matched to bookings by email.
+  - Events: on hold (InstaPay / cash), booked (card), confirmed, rejected, payment approved, check-in reminder (the day before, from noon), check-out reminder (that morning), housekeeping stages, and Live Inbox replies to a chat started while signed in (`chatbot_sessions.profile_id`).
+  - API: `GET /api/guest/notifications`, `POST /read-all`, `POST /:id/read`, `POST|DELETE /push-tokens`.
+  - Deleting an account removes the guest's phones and notifications.
+
+Website (db162c6):
+- InstaPay / cash: "Your reservation is on hold. Someone will contact you within 6 hours. Please don't try to book again."
+- Card: "Your reservation is booked".
+- Online requests shows "Dates released".
+
+App:
+- Android channels: "Soul" and "Urgent" (max importance, long vibration), in `src/notifications/push.ts`.
+- Signed-in guests register their phone, and tapping a guest notification opens Profile → Notifications (chat replies open the chat).
+- Same on-hold / booked texts as the website.
+- Online requests shows a red "dates released" badge.
+- `app.config.ts` adds the iOS time-sensitive entitlement. It takes effect only in a new iOS build; the Android channel arrives with an EAS update (JS creates it).
+
+Not tested on a phone yet: urgent sound and vibration, and the time-sensitive banner. The jobs start only after the server is deployed, and the migration runs on that deploy.

@@ -75,7 +75,7 @@ Data is encrypted in transit (HTTPS). Users can ask for deletion (link above). N
 | Purchase history | Yes | Bookings and receipts | Required for booking |
 | Messages (chat) | Yes | Customer support | Optional |
 | Files (CV) | Yes | Job applications | Optional |
-| Device IDs (push token) | Yes, staff only | Notifications | Optional |
+| Device IDs (push token) | Yes (staff and signed-in guests) | Notifications | Optional |
 | Payment card details | No (Paymob handles them) | – | – |
 
 ## App Store: privacy "nutrition label"

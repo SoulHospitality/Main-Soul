@@ -21,6 +21,8 @@ const config: ExpoConfig = {
     associatedDomains: ['webcredentials:soulhospitality.co'],
     // Only standard HTTPS encryption: answers App Store export compliance, so each build doesn't ask.
     config: { usesNonExemptEncryption: false },
+    // Urgent alerts (late clock-in, late online requests) are time-sensitive: they break through Focus modes.
+    entitlements: { 'com.apple.developer.usernotifications.time-sensitive': true },
     infoPlist: {
       NSLocationWhenInUseUsageDescription: 'Soul checks that you are at the office when you clock in or out.',
       NSFaceIDUsageDescription: 'Soul uses Face ID to confirm it is you when you clock in or out.',

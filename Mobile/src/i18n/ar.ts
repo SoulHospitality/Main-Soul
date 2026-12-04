@@ -92,6 +92,20 @@ export const ar: Dictionary = {
     promiseSupport: 'مساعدة عبر واتساب أثناء إقامتك',
     messageTeam: 'راسل الفريق',
   },
-  profile: { rememberMe: 'تذكرني', title: 'حسابي', language: 'اللغة', wishlist: 'الإقامات المحفوظة', rtlNote: 'أعد تشغيل التطبيق لتغيير اتجاه الواجهة.', welcome: 'أهلاً بك في سول', myBookings: 'حجوزاتي', help: 'المساعدة والدعم', account: 'الحساب', settings: 'الإعدادات', more: 'المزيد' },
+  checkout: {
+    requestSent: 'حجزك قيد الانتظار',
+    requestBody: 'سيتواصل معك أحد أفراد فريقنا خلال ٦ ساعات. من فضلك لا تحاول الحجز مرة أخرى.',
+    paymentPaid: 'تم حجزك بنجاح',
+    paymentPaidBody: 'تم استلام الدفع. نتطلع لاستقبالك!',
+  },
+  notifications: {
+    title: 'الإشعارات',
+    emptyTitle: 'لا توجد إشعارات بعد',
+    emptyBody: 'ستظهر هنا تحديثات حجوزاتك وخدمة التنظيف والمحادثات.',
+    signIn: 'سجّل الدخول لرؤية إشعاراتك.',
+    markAllRead: 'تحديد الكل كمقروء',
+    unread: 'غير مقروء',
+  },
+  profile: { notifications: 'الإشعارات', rememberMe: 'تذكرني', title: 'حسابي', language: 'اللغة', wishlist: 'الإقامات المحفوظة', rtlNote: 'أعد تشغيل التطبيق لتغيير اتجاه الواجهة.', welcome: 'أهلاً بك في سول', myBookings: 'حجوزاتي', help: 'المساعدة والدعم', account: 'الحساب', settings: 'الإعدادات', more: 'المزيد' },
   support: { title: 'الدعم', startChat: 'ابدأ محادثة', send: 'إرسال', whatsapp: 'واتساب', email: 'البريد الإلكتروني', call: 'اتصال', reach: 'تواصل مع فريقنا' },
 };

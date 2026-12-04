@@ -8,5 +8,6 @@ export { GuestProfile } from './profile';
 export { GuestChat, GuestSupport } from './support';
 export { UnitDetails } from './unit';
 export { Wishlist } from './wishlist';
+export { GuestNotifications } from './notifications';
 export { ForgotPassword, GuestAbout, GuestDeleteAccount, GuestFaq, GuestLegal } from './info';
 export { BecomeAHost, Careers } from './forms';
