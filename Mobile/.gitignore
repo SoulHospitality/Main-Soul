@@ -50,3 +50,7 @@ example
 # generated native projects (Continuous Native Generation)
 /ios
 /android
+
+# Firebase config (project keys; added per machine and uploaded to EAS, never committed)
+google-services.json
+GoogleService-Info.plist

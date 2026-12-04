@@ -19,6 +19,8 @@ const config: ExpoConfig = {
     icon: './assets/images/icon.png',
     // Clock-in passkeys belong to the website's domain; the website's apple-app-site-association lists this app.
     associatedDomains: ['webcredentials:soulhospitality.co'],
+    // Only standard HTTPS encryption: answers App Store export compliance, so each build doesn't ask.
+    config: { usesNonExemptEncryption: false },
     infoPlist: {
       NSLocationWhenInUseUsageDescription: 'Soul checks that you are at the office when you clock in or out.',
       NSFaceIDUsageDescription: 'Soul uses Face ID to confirm it is you when you clock in or out.',
@@ -26,8 +28,13 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
-    // Android push (Firebase Cloud Messaging): google-services.json from the Soul Firebase project, when present.
-    ...(existsSync('./google-services.json') ? { googleServicesFile: './google-services.json' } : {}),
+    // Android push (Firebase Cloud Messaging): google-services.json from the Soul Firebase project. On EAS it comes
+    // from the GOOGLE_SERVICES_JSON file variable (expo.dev → Environment variables); locally from the git-ignored file.
+    ...(process.env.GOOGLE_SERVICES_JSON
+      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+      : existsSync('./google-services.json')
+        ? { googleServicesFile: './google-services.json' }
+        : {}),
     // Clock-in checks the phone is at the office (precise location while the app is open).
     permissions: ['android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION'],
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
