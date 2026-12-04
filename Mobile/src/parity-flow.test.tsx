@@ -66,9 +66,10 @@ describe('every website PMS page in the requested sections has a place in the ap
     for (const page of pages) expect(covered.has(page) ? page : `missing ${page}`).toBe(page);
   });
 
-  it('job posts are in the app; HR rules stay on the website', () => {
-    expect(covered.has('job_offers')).toBe(true);
-    expect(MOBILE_MODULES.flatMap((m) => m.pages)).not.toContain('hr_rules');
+  it('every website PMS page has an app screen except Website & app settings', () => {
+    const all = ['dashboard', 'kpi', 'audit_log', ...Object.values(WEBSITE_PAGES).flat(), 'financial_system', 'reports', 'commissions', 'hr_rules', 'job_offers'];
+    for (const page of all) expect(covered.has(page) ? page : `missing ${page}`).toBe(page);
+    expect(MOBILE_MODULES.flatMap((m) => m.pages)).not.toContain('website');
   });
 });
 
@@ -156,6 +157,26 @@ describe('record pages', () => {
     expect(await screen.findByText('120')).toBeOnTheScreen();
     expect(screen.getByText('By channel')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Open on the website' })).toBeNull();
+  });
+
+  it('management: admin reads the audit log, KPI and commissions in the app', async () => {
+    http.onGet('/pms/audit-log').reply(200, { events: [{ id: 'a1', action: 'DELETE_WEBSITE_BOOKING', actor_name: 'Nour Admin', category: 'bookings', created_at: '2026-12-01T10:00:00Z', unit_code: 'G-12' }], next_cursor: null });
+    http.onGet('/pms/kpi').reply(200, { today: TODAY, staff: [{ id: 7, full_name: 'Amira Hesham', role: 'reservations', score: 92, kpis: [{}, {}] }] });
+    http.onGet('/pms/commissions').reply(200, [{ id: 3, full_name: 'Amira Hesham', amount: 1500, percentage: 5, commission_type: 'sales', created_at: '2026-11-30' }]);
+    await start(ADMIN, '/staff/section/management');
+    await fireEvent.press(await screen.findByText('Audit Log'));
+    expect(await screen.findByText('Delete website booking')).toBeOnTheScreen();
+    expect(screen.getByText(/Nour Admin · G-12/)).toBeOnTheScreen();
+    await start(ADMIN, '/staff/records/kpi');
+    expect(await screen.findByText(/Score 92% · 2 KPIs/)).toBeOnTheScreen();
+    await start(ADMIN, '/staff/records/commissions');
+    expect(await screen.findByText(/EGP 1,500 · 5% · sales/)).toBeOnTheScreen();
+  });
+
+  it('management is closed to roles the website closes it to (finance summary for operations)', async () => {
+    await start(OPS, '/staff/records/financial-summary');
+    expect(await screen.findByText(/no access|not available|can’t open|can't open/i)).toBeOnTheScreen();
+    expect(asked('get', '/pms/financial-system/portal')).toHaveLength(0);
   });
 });
 

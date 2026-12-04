@@ -138,7 +138,9 @@ describe('navigation', () => {
     expect(hrefOf('User Management')).toBe('/staff/users');
     expect(hrefOf('Job posts')).toBe('/staff/jobs');
     expect(hrefOf('Owner Statement')).toBe('/staff/owner-statement');
-    expect(ceo.find((i) => i.label === 'KPI')).toBeUndefined();
+    expect(hrefOf('KPI')).toBe('/staff/records/kpi');
+    expect(hrefOf('Audit Log')).toBe('/staff/records/audit-log');
+    expect(ceo.find((i) => i.label === 'Website & app')).toBeUndefined();
     expect(pmsMenu({ ...staff, role: 'unit_acquisition_manager' }).flatMap((s) => s.items).find((i) => i.label === 'Owners')?.target.href).toBe('/staff/records/owners');
   });
 

@@ -72,6 +72,12 @@ const TARGETS: Record<string, Target> = {
   payslip: { href: '/staff/payslip' },
   payroll: { href: '/staff/records/payroll' },
   job_offers: { href: '/staff/jobs' },
+  hr_rules: { href: '/staff/records/hr-rules' },
+  kpi: { href: '/staff/records/kpi' },
+  audit_log: { href: '/staff/records/audit-log' },
+  reports: { href: '/staff/records/reports-employees' },
+  commissions: { href: '/staff/records/commissions' },
+  financial_system: { href: '/staff/records/financial-summary' },
 };
 /** Same page, different screen: the Inbox section's Urgent calls item shares the inbox page key. */
 const PATH_TARGETS: Record<string, Target> = {

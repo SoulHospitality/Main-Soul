@@ -19,6 +19,7 @@ const MODULE_SCREENS: Record<ModuleKey, Href> = {
   inventory: '/staff/section/inventory',
   promo_codes: '/staff/promo',
   hr: '/staff/hr',
+  management: '/staff/section/management',
 };
 
 export function StaffMore() {

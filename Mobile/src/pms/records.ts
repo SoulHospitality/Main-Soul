@@ -49,12 +49,13 @@ const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const first = (r: Row, ...keys: string[]) => keys.map((k) => s(r[k])).find(Boolean) ?? '';
 const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 const d10 = (v: unknown) => s(v).slice(0, 10);
+const egp = (v: unknown) => (v == null || v === '' ? '' : `EGP ${Number(v).toLocaleString('en-EG', { maximumFractionDigits: 0 })}`);
 
 /** Unwraps the list shapes the PMS uses: [..], {items}, {rows}, {data: [..]}, {data: {items}}. */
 export function rowsOf(data: unknown): Row[] {
   if (Array.isArray(data)) return data as Row[];
   const o = (data ?? {}) as Record<string, unknown>;
-  for (const k of ['items', 'rows', 'leads', 'calls', 'comments', 'blocks', 'staff', 'records']) if (Array.isArray(o[k])) return o[k] as Row[];
+  for (const k of ['items', 'rows', 'leads', 'calls', 'comments', 'blocks', 'staff', 'records', 'events', 'employees', 'units', 'rules']) if (Array.isArray(o[k])) return o[k] as Row[];
   if (o.data) return rowsOf(o.data);
   return [];
 }
@@ -265,7 +266,16 @@ export const RECORD_PAGES: RecordPage[] = [
   },
   { key: 'deductions', module: 'hr', title: 'Deductions', icon: 'remove-circle-outline', page: 'deductions', path: '/pms/hr/salary-deductions', web: 'deductions', title_: (r) => first(r, 'full_name', 'staff_name'), subtitle: (r) => join(r.amount != null ? `EGP ${s(r.amount)}` : '', d10(r.deduction_date ?? r.date), first(r, 'reason', 'type')), status: (r) => first(r, 'status') },
   { key: 'bonuses', module: 'hr', title: 'Bonuses', icon: 'add-circle-outline', page: 'deductions', path: '/pms/hr/salary-bonuses', web: 'deductions', title_: (r) => first(r, 'full_name', 'staff_name'), subtitle: (r) => join(r.amount != null ? `EGP ${s(r.amount)}` : '', d10(r.bonus_date ?? r.date ?? r.created_at), first(r, 'reason', 'note')) },
+  { key: 'hr-rules', module: 'hr', title: 'HR rules: lateness', icon: 'options-outline', page: 'hr_rules', path: '/pms/hr/deduction-rules', web: 'hr-rules', title_: (r) => first(r, 'label', 'rule_key'), subtitle: (r) => join(first(r, 'kind'), r.factor != null ? `× ${s(r.factor)} ${first(r, 'penalty_type')}` : ''), status: (r) => (r.active === false ? 'inactive' : 'active') },
+  { key: 'payroll-rules', module: 'hr', title: 'HR rules: payroll', icon: 'options-outline', page: 'hr_rules', path: '/pms/hr/payroll-rules', web: 'hr-rules', title_: (r) => first(r, 'name') || `Rule #${s(r.id)}`, subtitle: (r) => join(first(r, 'effect', 'trigger'), r.amount != null ? (s(r.amount_type) === 'days' ? `${s(r.amount)} day(s)` : egp(r.amount)) : ''), status: (r) => (r.active === false ? 'inactive' : 'active') },
   { key: 'payroll', module: 'hr', title: 'Payroll', icon: 'cash-outline', page: 'payroll', path: '/pms/hr/payroll', web: 'payroll', idOf: (r) => s(r.staff_user_id ?? r.id), title_: (r) => first(r, 'full_name', 'staff_name'), subtitle: (r) => join(r.net_pay != null ? `Net EGP ${s(r.net_pay)}` : '', first(r, 'role')), status: (r) => first(r, 'status') },
+  // ---- Management (the website Management and Finance sections; read here, edited on a computer) ----
+  { key: 'kpi', module: 'management', title: 'KPI', icon: 'locate-outline', page: 'kpi', path: '/pms/kpi', web: 'kpi', title_: (r) => first(r, 'full_name') || `Staff #${s(r.id)}`, subtitle: (r) => join(first(r, 'role'), r.score != null ? `Score ${s(r.score)}%` : '', Array.isArray(r.kpis) ? `${r.kpis.length} KPI${r.kpis.length === 1 ? '' : 's'}` : '') },
+  { key: 'audit-log', module: 'management', title: 'Audit Log', icon: 'clipboard-outline', page: 'audit_log', path: '/pms/audit-log', params: { limit: '100' }, web: 'audit', title_: (r) => s(r.action).replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), subtitle: (r) => join(first(r, 'actor_name'), first(r, 'unit_code'), s(r.created_at) ? new Date(s(r.created_at)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''), status: (r) => first(r, 'category') },
+  { key: 'reports-employees', module: 'management', title: 'Reports: by employee', icon: 'document-text-outline', page: 'reports', path: '/pms/reports/by-employee', web: 'reports', idOf: (r) => s(r.sales_person_id ?? r.id ?? r.name), title_: (r) => first(r, 'full_name', 'name', 'sales_label'), subtitle: (r) => join(egp(r.total_amount), r.reservation_count != null ? `${s(r.reservation_count)} bookings` : '') },
+  { key: 'reports-units', module: 'management', title: 'Reports: by unit', icon: 'business-outline', page: 'reports', path: '/pms/reports/by-unit', web: 'reports', idOf: (r) => s(r.unit_id), title_: (r) => first(r, 'unit_name'), subtitle: (r) => join(first(r, 'project'), egp(r.total_gross), r.total_nights != null ? `${s(r.total_nights)} nights` : '') },
+  { key: 'commissions', module: 'management', title: 'Commissions', icon: 'cash-outline', page: 'commissions', path: '/pms/commissions', web: 'commissions', title_: (r) => first(r, 'full_name') || `Commission #${s(r.id)}`, subtitle: (r) => join(egp(r.amount), r.percentage != null ? `${s(r.percentage)}%` : '', s(r.commission_type).replace(/_/g, ' '), d10(r.created_at)) },
+  { key: 'financial-summary', module: 'management', title: 'Financial summary', icon: 'library-outline', page: 'financial_system', path: '/pms/financial-system/portal', object: true, web: 'financial-system', title_: () => 'Financial summary', subtitle: () => '' },
 ];
 
 export function recordPagesFor(user: StaffUser | null | undefined, module: ModuleKey): RecordPage[] {

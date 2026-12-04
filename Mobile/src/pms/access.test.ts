@@ -1,22 +1,22 @@
 import type { StaffUser } from '@/api/endpoints/staff';
-import { canOpenPage, canPublishUnits, canRunCheckins, canSeeDashboardStats, canWritePage, MOBILE_MODULES, modulePages, staffTabs, visibleModules } from './access';
+import { canOpenPage, canPublishUnits, canRunCheckins, canSeeDashboardStats, canWritePage, modulePages, staffTabs, visibleModules } from './access';
 
 const user = (role: string, extra: Partial<StaffUser> = {}): StaffUser => ({ id: 1, username: 'u', email: 'u@soul.co', full_name: 'U', role, ...extra });
 const keys = (u: StaffUser) => visibleModules(u).map((m) => m.key);
 
 describe('mobile PMS modules from the shared web permissions', () => {
   it('admin sees every module and all five tabs', () => {
-    expect(keys(user('admin'))).toEqual(['dashboard', 'inbox', 'crm', 'inventory', 'bookings', 'operations', 'promo_codes', 'hr']);
+    expect(keys(user('admin'))).toEqual(['dashboard', 'inbox', 'crm', 'inventory', 'bookings', 'operations', 'promo_codes', 'hr', 'management']);
     expect(staffTabs(user('admin'))).toEqual(['dashboard', 'inbox', 'bookings', 'operations', 'more']);
   });
 
   it('operations follows its web role: inbox, units, bookings, operations, own HR pages; no CRM or promo codes', () => {
-    expect(keys(user('operations'))).toEqual(['dashboard', 'inbox', 'inventory', 'bookings', 'operations', 'hr']);
+    expect(keys(user('operations'))).toEqual(['dashboard', 'inbox', 'inventory', 'bookings', 'operations', 'hr', 'management']);
     expect(staffTabs(user('operations'))).toEqual(['dashboard', 'inbox', 'bookings', 'operations', 'more']);
   });
 
   it('hides tabs a role cannot use', () => {
-    expect(keys(user('web_developer'))).toEqual(['dashboard', 'hr']);
+    expect(keys(user('web_developer'))).toEqual(['dashboard', 'hr', 'management']);
     expect(staffTabs(user('web_developer'))).toEqual(['dashboard', 'more']);
   });
 
@@ -26,11 +26,12 @@ describe('mobile PMS modules from the shared web permissions', () => {
     expect(canOpenPage(user('owner'), 'owner_statement')).toBe(false);
   });
 
-  it('HR never includes HR Rules or Job Offers, even for admin', () => {
-    const hr = MOBILE_MODULES.find((m) => m.key === 'hr');
-    expect(hr?.pages).not.toContain('hr_rules');
-    expect(hr?.pages).not.toContain('job_offers');
-    expect(modulePages(user('admin'), 'hr')).not.toEqual(expect.arrayContaining(['hr_rules']));
+  it('HR rules are read in the app by the roles the website allows; Management holds KPI, audit, reports, commissions, finance', () => {
+    expect(modulePages(user('admin'), 'hr')).toContain('hr_rules');
+    expect(modulePages(user('operations'), 'hr')).not.toContain('hr_rules');
+    expect(modulePages(user('admin'), 'management')).toEqual(['kpi', 'audit_log', 'reports', 'commissions', 'financial_system']);
+    expect(modulePages(user('operations'), 'management')).not.toContain('financial_system');
+    expect(modulePages(user('owner'), 'management')).toEqual([]);
   });
 
   it('a user with a custom page_access follows it', () => {

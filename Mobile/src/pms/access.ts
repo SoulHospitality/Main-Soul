@@ -12,7 +12,7 @@ import {
 import type { StaffUser } from '@/api/endpoints/staff';
 import type { IconName } from '@/components/ui';
 
-export type ModuleKey = 'dashboard' | 'inbox' | 'crm' | 'inventory' | 'bookings' | 'operations' | 'promo_codes' | 'hr';
+export type ModuleKey = 'dashboard' | 'inbox' | 'crm' | 'inventory' | 'bookings' | 'operations' | 'promo_codes' | 'hr' | 'management';
 export type StaffTabKey = 'dashboard' | 'inbox' | 'bookings' | 'operations' | 'more';
 
 export interface MobileModule {
@@ -26,7 +26,8 @@ export interface MobileModule {
 }
 
 /**
- * The approved mobile scope (Week 1 brief): HR excludes HR rules and job offers; finance is not in the app.
+ * Every website PMS page except Website & app settings (a desktop editor). Management and HR rules are read views;
+ * their editing stays on a computer. Job posts open from HR as their own screen.
  * Each module lists the website pages of its sidebar section; every one has a screen (native, record list,
  * or a website link for desktop-only tools).
  */
@@ -52,8 +53,9 @@ export const MOBILE_MODULES: readonly MobileModule[] = [
     key: 'hr',
     label: 'HR',
     icon: 'id-card-outline',
-    pages: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll'],
+    pages: ['clock_in', 'users', 'attendance', 'requests', 'holiday_access', 'deductions', 'payslip', 'payroll', 'hr_rules'],
   },
+  { key: 'management', label: 'Management', icon: 'stats-chart-outline', pages: ['kpi', 'audit_log', 'reports', 'commissions', 'financial_system'] },
 ];
 
 const TAB_MODULES: readonly ModuleKey[] = ['dashboard', 'inbox', 'bookings', 'operations'];
