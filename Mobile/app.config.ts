@@ -1,3 +1,4 @@
+import { existsSync } from 'fs';
 import type { ExpoConfig } from 'expo/config';
 
 /** The single place the app's store identity is defined (approved 2026-11-30). */
@@ -25,6 +26,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // Android push (Firebase Cloud Messaging): google-services.json from the Soul Firebase project, when present.
+    ...(existsSync('./google-services.json') ? { googleServicesFile: './google-services.json' } : {}),
     // Clock-in checks the phone is at the office (precise location while the app is open).
     permissions: ['android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION'],
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
@@ -43,6 +46,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
+    ['expo-notifications', { color: '#163d68' }],
     ['expo-location', { locationWhenInUsePermission: 'Soul checks that you are at the office when you clock in or out.' }],
     ['expo-splash-screen', { backgroundColor: '#163d68', image: './assets/images/splash-icon.png', imageWidth: 76 }],
   ],

@@ -354,3 +354,21 @@ Recommend `/clear` before starting Week 2.
   - App: `src/staff-tools.test.tsx` (sign-in, new reservation, operations month, attendance grid, requests calendar).
   - Server: `src/lib/clockApp.test.js`.
 - **Not checked:** native rotation, location and passkeys on a phone.
+
+## 24. Website PMS look, notifications, speed (2026-12-04)
+- **PMS look:** the staff side looks like the website PMS on a phone.
+  - Header: `components/pms/frame.tsx`.
+  - Navy side menu and role dock: the menu data now lives in `Client/src/admin/utils/navSections.js`, imported by the website's Sidebar and MobileDock and by the app (`@pms/navSections`, `pms/nav.ts`).
+  - Building blocks: `components/pms/kit.tsx`.
+  - Outfit font and role colours from `@pms/roleTheme`.
+  - Dashboard per role: the CEO's business numbers; everyone else their own work numbers, no revenue.
+- **One sign-in:** a single form for guests and staff; `/staff-sign-in` shows the same form.
+- **Speed:** photos are fetched at the size shown (`lib/photo.ts`): Google photos with `=w<width>-rw` (WebP, about half the bytes), Cloudinary by the website rule. Long lists render fewer cards at once.
+- **Push notifications:**
+  - Server (migration 182, `lib/push.js`, `routes/pms/pushTokens.js`): every PMS bell notification also goes to the person's phones. New customer messages go to the assigned agents.
+  - Clock-in reminders 15 minutes before the shift and at the start (`lib/shiftReminders.js`, run by the clock job).
+  - App (`notifications/push.ts`): registers after staff sign-in, unregisters on sign-out, and opens the related screen when a notification is tapped.
+  - **Android in the installed app** needs Firebase Cloud Messaging: add `Mobile/google-services.json` and the FCM key in EAS credentials, then build again.
+  - **iPhone** needs an APNs key (from the Apple Developer account) in EAS credentials.
+  - **Expo Go on Android** can't receive pushes; the in-app bell works everywhere.
+- **Not checked:** pushes on a real phone.

@@ -32,7 +32,15 @@ export async function chooseMode(mode: AppMode): Promise<void> {
   set({ mode });
 }
 
+let beforeSignOut: (() => Promise<void>) | null = null;
+/** Runs at the start of every sign-out (push notifications use it to forget this phone). */
+export function onBeforeSignOut(fn: (() => Promise<void>) | null): void {
+  beforeSignOut = fn;
+}
+
 export async function signOut(reason: Exclude<SignedOutReason, null> = 'manual'): Promise<void> {
+  // Stop pushes to this phone first, while the session can still reach the server.
+  await beforeSignOut?.().catch(() => {});
   epoch += 1;
   await tokenStorage.clearCredentials();
   queryClient.clear();

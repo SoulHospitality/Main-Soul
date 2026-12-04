@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { useSession } from '@/auth/session-store';
 import { PmsAccentContext, PmsTypeContext } from '@/components/ui';
+import { useStaffPush } from '@/notifications/push';
 import { useStaffProfileRefresh } from '@/screens/staff';
 import { colors } from '@/theme';
 import { usePmsTheme } from '@/theme/pms';
@@ -14,6 +15,7 @@ export default function StaffLayout() {
   const must = useSession((s) => s.mustChangePassword);
   const theme = usePmsTheme();
   useStaffProfileRefresh();
+  useStaffPush();
   if (must) return <Redirect href="/change-password" />;
   return (
     <PmsTypeContext value={true}>
