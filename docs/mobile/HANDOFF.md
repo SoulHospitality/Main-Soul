@@ -381,3 +381,9 @@ Recommend `/clear` before starting Week 2.
 - **Reviewer accounts**: the guest reviewer exists on production; credentials are in `Desktop/Main-Soul-preserved/store-reviewer-accounts.txt` (not in the repo). The staff reviewer must be created by the CEO in User Management with a role that sees no guest data.
 - **Not tested on a phone**: the new screens, the CV picker, icons and splash. Jest covers the flows (store-flow.test.tsx, parity-flow management tests).
 - **Builds**: EAS Android preview APK 8225e8ab and production AAB bf43d8c6 (project @omartv04/soul-hospitality). iOS needs the Apple Developer account first.
+
+## 26. EAS Update (2026-12-04)
+- `expo-updates` installed; `updates.url` and `runtimeVersion: { policy: 'appVersion' }` in app.config.ts (keys printed by `eas update:configure`); channels development / preview / production in eas.json.
+- Publish: `npm run update:preview -- -m "…"` then `npm run update:production -- -m "…"` (production only with the owner's approval).
+- Bump `version` for any native change, or old builds would receive JavaScript that expects native code they lack.
+- Builds made before this commit can't receive updates; the store builds are made after it.

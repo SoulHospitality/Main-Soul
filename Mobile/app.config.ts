@@ -59,6 +59,10 @@ const config: ExpoConfig = {
     ['expo-splash-screen', { backgroundColor: '#163d68', image: './assets/images/splash-icon.png', imageWidth: 140 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
+  // EAS Update: JavaScript and asset changes reach installed builds without a store release. An update only reaches
+  // builds with the same app version (runtimeVersion follows `version`): bump `version` for every native change.
+  updates: { url: 'https://u.expo.dev/e412841b-9f1a-4fe0-96a8-dd99c25bf9ca' },
+  runtimeVersion: { policy: 'appVersion' },
   // EAS project for development and store builds (not a secret).
   owner: 'omartv04',
   extra: { eas: { projectId: 'e412841b-9f1a-4fe0-96a8-dd99c25bf9ca' } },
