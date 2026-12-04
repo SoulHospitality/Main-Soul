@@ -1,6 +1,16 @@
 -- 185: online-request clock (auto-assign after 1 hour, reminders, urgent after 6 hours, dates freed after a day)
 -- and guest notifications (phones + an in-app list). Additive only: new nullable columns and new tables.
 
+-- Backup first (the request clock starts changing open requests right after this migration): a copy of every open
+-- online request and of recent guest housekeeping requests as they were before. Read-only; drop once no longer needed.
+CREATE TABLE IF NOT EXISTS public.backup_open_requests_20261204 AS
+  SELECT now() AS backed_up_at, b.* FROM public.bookings b WHERE b.status IN ('pending', 'held');
+ALTER TABLE public.backup_open_requests_20261204 ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.backup_guest_housekeeping_20261204 AS
+  SELECT now() AS backed_up_at, t.* FROM public.housekeeping_tasks t
+   WHERE t.source = 'guest_request' AND t.updated_at > now() - interval '2 days';
+ALTER TABLE public.backup_guest_housekeeping_20261204 ENABLE ROW LEVEL SECURITY;
+
 -- Online requests (bookings): when it was assigned and by whom, the reminder trail, and when its nights were freed.
 ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS assigned_at timestamptz;
 ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS auto_assigned boolean NOT NULL DEFAULT false;
