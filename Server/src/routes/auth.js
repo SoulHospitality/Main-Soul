@@ -245,6 +245,8 @@ router.post('/refresh', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid refresh token' });
     }
     const user = { id: payload.sub, email: payload.email };
+    const { isDeletedGuest } = require('../lib/guestAccountDeletion');
+    if (await isDeletedGuest(query, user.id)) return res.status(401).json({ error: 'This account was deleted' });
     res.json({
       accessToken: signGuest(user),
       refreshToken: signGuestRefresh(user),
@@ -370,6 +372,32 @@ router.post('/reset-password', async (req, res, next) => {
       refreshToken: signGuestRefresh(user),
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// The signed-in guest deletes their own account; they type DELETE to confirm (lib/guestAccountDeletion).
+router.post('/account/delete', authGuest, async (req, res, next) => {
+  try {
+    const { CONFIRM_WORD, deleteGuestAccount } = require('../lib/guestAccountDeletion');
+    if (String(req.body?.confirm || '').trim().toUpperCase() !== CONFIRM_WORD) {
+      return res.status(400).json({ error: `Type ${CONFIRM_WORD} to confirm` });
+    }
+    const service = supabaseAuthEnabled() ? getServiceClient() : null;
+    const deleteAuthUser = service
+      ? async (id) => {
+          const { error } = await service.auth.admin.deleteUser(id);
+          if (error && !/not.?found/i.test(error.message || '')) {
+            const err = new Error('Could not delete the sign-in. Please try again.');
+            err.status = 502;
+            throw err;
+          }
+        }
+      : undefined;
+    await deleteGuestAccount(query, req.guest.id, { deleteAuthUser });
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
   }
 });

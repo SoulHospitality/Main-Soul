@@ -63,6 +63,17 @@ function requirePasswordChanged(req, res, next) {
   next();
 }
 
+/** A deleted guest account's tokens stop working at once (lib/guestAccountDeletion). */
+async function guestDeleted(id) {
+  const { query } = require('../config/db');
+  const { isDeletedGuest } = require('../lib/guestAccountDeletion');
+  // A database hiccup must not sign every guest out: the token's own signature already checked out.
+  return isDeletedGuest(query, id).catch((err) => {
+    console.warn('[auth] deleted-guest check failed', err.message);
+    return false;
+  });
+}
+
 async function authGuest(req, res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -73,6 +84,7 @@ async function authGuest(req, res, next) {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET);
       if (payload.kind === 'guest') {
+        if (await guestDeleted(payload.sub)) return res.status(401).json({ error: 'This account was deleted' });
         req.guest = { id: payload.sub, email: payload.email };
         return next();
       }
