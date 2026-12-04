@@ -28,11 +28,19 @@ describe('Clock-in from the Soul app', () => {
     delete process.env.WEBAUTHN_RP_ID;
     const rp = relyingParty(req({ 'x-soul-client': 'app', host: 'soulhospitality.co' }));
     assert.equal(rp.rpID, 'soulhospitality.co');
-    assert.deepEqual(rp.origin, ['https://soulhospitality.co', 'https://www.soulhospitality.co', 'android:apk-key-hash:abc123']);
+    for (const o of ['https://soulhospitality.co', 'https://www.soulhospitality.co', 'android:apk-key-hash:abc123']) assert.ok(rp.origin.includes(o), o);
     delete process.env.ANDROID_APK_KEY_HASHES;
   });
 
   it('refuses a request with no browser origin that is not the app', () => {
     assert.throws(() => relyingParty(req({ host: 'soulhospitality.co' })), /Open the clock-in page/);
+  });
+});
+
+describe('Android app passkeys', () => {
+  it('accepts the Soul Android app (signing key in config/appLinks.js) without any setting', () => {
+    delete process.env.ANDROID_APK_KEY_HASHES;
+    const rp = relyingParty(req({ 'x-soul-client': 'app', host: 'soulhospitality.co' }));
+    assert.ok(rp.origin.includes('android:apk-key-hash:hJUKqxynVYppHjpn3FcB7MatcJcpvuubqs08Sz_M6_s'));
   });
 });

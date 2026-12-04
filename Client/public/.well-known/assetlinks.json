@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.soulhospitality.app",
+      "sha256_cert_fingerprints": ["84:95:0A:AB:1C:A7:55:8A:69:1E:3A:67:DC:57:01:EC:C6:AD:70:97:29:BE:EB:9B:AA:CD:3C:4B:3F:CC:EB:FB"]
+    }
+  }
+]
