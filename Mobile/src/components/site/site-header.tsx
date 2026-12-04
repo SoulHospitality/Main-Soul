@@ -56,8 +56,10 @@ type MenuItem = { key: string; href?: Href; web?: string };
 const MENU_ITEMS: MenuItem[] = [
   { key: 'nav.stays', href: '/guest/explore' },
   { key: 'nav.destinations', href: '/guest/explore' },
-  { key: 'nav.about', web: '/about' },
-  { key: 'nav.becomeAHost', web: '/owners' },
+  { key: 'nav.about', href: '/guest/about' },
+  { key: 'nav.becomeAHost', href: '/guest/host' },
+  { key: 'careers.eyebrow', href: '/guest/careers' },
+  { key: 'nav.faq', href: '/guest/faq' },
   { key: 'nav.contact', href: '/guest/support' },
 ];
 

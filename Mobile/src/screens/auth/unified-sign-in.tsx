@@ -1,12 +1,10 @@
 import { Link, Redirect, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { signIn } from '@/auth/session-service';
 import { Display, Eyebrow } from '@/components/site/editorial';
 import { AppHeader, AppText, PrimaryButton, ScreenContainer, TextInput } from '@/components/ui';
-import { SITE_ORIGIN } from '@/config/contact';
 import { useSiteT } from '@/i18n/site';
 import { colors, fonts, spacing } from '@/theme';
 import { FormNotice, messageOf } from './form';
@@ -87,7 +85,7 @@ export function UnifiedSignIn() {
             onSubmitEditing={submit}
             error={tried && !password ? st('auth.passwordPh') : undefined}
           />
-          <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/forgot-password`).catch(() => {})} style={styles.forgot}>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')} style={styles.forgot}>
             <AppText variant="label" style={styles.link}>
               {st('auth.forgot')}
             </AppText>

@@ -9,6 +9,7 @@ import { signOut } from '@/auth/session-service';
 import { Chip } from '@/components/guest';
 import { AppText, Avatar, ConfirmationDialog, Icon, ScreenContainer, SecondaryButton, type IconName } from '@/components/ui';
 import { useI18n, useT } from '@/i18n';
+import { useSiteT } from '@/i18n/site';
 import { colors, radii, shadows, sizes, spacing } from '@/theme';
 import { FormNotice } from '../auth/form';
 import { Display } from '@/components/site/editorial';
@@ -16,6 +17,7 @@ import { Display } from '@/components/site/editorial';
 export function GuestProfile() {
   const router = useRouter();
   const t = useT();
+  const st = useSiteT();
   const { status, guestUser } = useSession();
   const { language, setLanguage, restartForDirection } = useI18n();
   const [confirming, setConfirming] = useState(false);
@@ -42,6 +44,9 @@ export function GuestProfile() {
         </View>
       ) : null}
       <MenuRow icon="help-buoy-outline" label={t('profile.help')} onPress={() => router.navigate('/guest/support')} />
+      <MenuRow icon="document-text-outline" label={st('legal.terms')} onPress={() => router.push({ pathname: '/guest/legal/[kind]', params: { kind: 'terms' } })} />
+      <MenuRow icon="shield-checkmark-outline" label={st('legal.privacy')} onPress={() => router.push({ pathname: '/guest/legal/[kind]', params: { kind: 'privacy' } })} />
+      <MenuRow icon="receipt-outline" label={st('legal.refund')} onPress={() => router.push({ pathname: '/guest/legal/[kind]', params: { kind: 'refund-policy' } })} />
     </MenuGroup>
   );
 
@@ -114,6 +119,12 @@ export function GuestProfile() {
       {settings}
       <AppText variant="caption">{t('profile.editNote')}</AppText>
       <SecondaryButton title={t('common.signOut')} icon="log-out-outline" onPress={() => setConfirming(true)} />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/guest/delete-account')} style={styles.staff}>
+        <Icon name="trash-outline" size={sizes.iconSm} color={colors.danger} />
+        <AppText variant="label" style={{ color: colors.danger }}>
+          {st('deleteAccount.title')}
+        </AppText>
+      </Pressable>
       {staffEntry}
       <ConfirmationDialog
         visible={confirming}

@@ -12,6 +12,12 @@ export default function GuestLayout() {
       <Stack.Screen name="booking/[id]" />
       <Stack.Screen name="wishlist" />
       <Stack.Screen name="chat" />
+      <Stack.Screen name="legal/[kind]" />
+      <Stack.Screen name="about" />
+      <Stack.Screen name="faq" />
+      <Stack.Screen name="delete-account" />
+      <Stack.Screen name="host" />
+      <Stack.Screen name="careers" />
     </Stack>
   );
 }

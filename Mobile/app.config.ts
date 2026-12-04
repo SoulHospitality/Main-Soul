@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: APP_ID,
     supportsTablet: false,
-    icon: './assets/expo.icon',
+    icon: './assets/images/icon.png',
     // Clock-in passkeys belong to the website's domain; the website's apple-app-site-association lists this app.
     associatedDomains: ['webcredentials:soulhospitality.co'],
     infoPlist: {
@@ -47,8 +47,9 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     ['expo-notifications', { color: '#163d68' }],
+    ['expo-image-picker', { photosPermission: 'Soul uses your photos to attach the ID documents a booking needs.', cameraPermission: 'Soul uses the camera to photograph the ID documents a booking needs.', microphonePermission: false }],
     ['expo-location', { locationWhenInUsePermission: 'Soul checks that you are at the office when you clock in or out.' }],
-    ['expo-splash-screen', { backgroundColor: '#163d68', image: './assets/images/splash-icon.png', imageWidth: 76 }],
+    ['expo-splash-screen', { backgroundColor: '#163d68', image: './assets/images/splash-icon.png', imageWidth: 140 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   // EAS project for development and store builds (not a secret).

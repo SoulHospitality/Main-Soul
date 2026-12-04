@@ -40,6 +40,7 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)/sign-in" />
         <Stack.Screen name="(auth)/sign-up" />
         <Stack.Screen name="(auth)/staff-sign-in" />
+        <Stack.Screen name="(auth)/forgot-password" />
         <Stack.Screen name="guest" />
         {/* Paymob returns here (soulhospitality://payment-result?order=…); the status is read from the server. */}
         <Stack.Screen name="payment-result" />

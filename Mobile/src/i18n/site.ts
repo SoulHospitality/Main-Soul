@@ -29,3 +29,15 @@ export function useSiteT(): SiteT {
   const { language } = useI18n();
   return useCallback((key, vars) => siteText(language, key, vars), [language]);
 }
+
+/** A structured value from the website copy (a policy's sections, a list of lines), in the guest's language. */
+export function siteValue<T = unknown>(language: 'en' | 'ar', key: string): T | undefined {
+  const value = lookup(DICTS[language], key);
+  return (value ?? lookup(DICTS.en, key)) as T | undefined;
+}
+
+/** `sv<string[]>('deleteAccount.removed')` → the website's list for that key. */
+export function useSiteValue() {
+  const { language } = useI18n();
+  return useCallback(<T,>(key: string) => siteValue<T>(language, key), [language]);
+}

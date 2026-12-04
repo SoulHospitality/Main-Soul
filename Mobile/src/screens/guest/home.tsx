@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -16,7 +15,6 @@ import { ListingCard, ListingCardSkeleton } from '@/components/site/listing-card
 import { HeroSearchPanel, useStaySearch } from '@/components/site/search';
 import { SiteHeader } from '@/components/site/site-header';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { SITE_ORIGIN } from '@/config/contact';
 import { env } from '@/config/env';
 import { useI18n } from '@/i18n';
 import { useSiteT, type SiteT } from '@/i18n/site';
@@ -350,6 +348,7 @@ function Interlude({ st, height }: { st: SiteT; height: number }) {
 }
 
 function HostCta({ st }: { st: SiteT }) {
+  const router = useRouter();
   const content = useSiteContent();
   const { language } = useI18n();
   const host = content.data?.host;
@@ -382,13 +381,14 @@ function HostCta({ st }: { st: SiteT }) {
             </View>
           ))}
         </View>
-        <GButton title={st('home.hostCta')} arrow onPress={() => WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/owners`).catch(() => {})} />
+        <GButton title={st('home.hostCta')} arrow onPress={() => router.push('/guest/host')} />
       </View>
     </View>
   );
 }
 
 function Manifesto({ st }: { st: SiteT }) {
+  const router = useRouter();
   const catalog = useCatalog();
   const homes = useQuery({ queryKey: ['units-total'], queryFn: () => listUnits({ limit: 1 }), staleTime: 10 * 60_000 });
   const projectCount = new Set((catalog.data?.items ?? []).map((p) => p.name.toLowerCase())).size;
@@ -404,7 +404,7 @@ function Manifesto({ st }: { st: SiteT }) {
       <AppText variant="secondary" style={styles.note}>
         {st('home.manifestoNote')}
       </AppText>
-      <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/about`).catch(() => {})}>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/guest/about')}>
         <AppText variant="label" style={styles.link}>{`${st('home.manifestoLink')} →`}</AppText>
       </Pressable>
       <AppText style={styles.statement}>{st('home.manifesto')}</AppText>
