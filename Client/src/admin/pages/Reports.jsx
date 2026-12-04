@@ -447,7 +447,7 @@ export default function Reports() {
               </div>
               <div>
                 <div className="text-xs uppercase tracking-wider text-amber-800/80 font-medium">
-                  Open website requests
+                  Open online requests
                 </div>
                 <div className="text-lg font-bold text-amber-900 mt-0.5">
                   {summary.pending_website_requests}

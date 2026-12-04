@@ -46,7 +46,7 @@ export const NAV_SECTIONS = [
     label: 'Bookings',
     items: [
       { path: '/admin/reservations', label: 'Reservations', icon: 'CalendarDays', page: 'reservations', agentLabel: 'My Reservations', managerLabel: 'Team Reservations' },
-      { path: '/admin/website-bookings', label: 'Website Requests', icon: 'Globe', page: 'website_bookings', badge: 'website_pending' },
+      { path: '/admin/website-bookings', label: 'Online requests', icon: 'Globe', page: 'website_bookings', badge: 'website_pending' },
       { path: '/admin/schedule', label: 'Schedule', icon: 'CalendarRange', page: 'schedule' },
     ],
   },

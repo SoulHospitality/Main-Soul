@@ -14,7 +14,7 @@ export const SCOPE_LABELS = {
 
 export const SCOPE_HINTS = {
   reservations: {
-    role: 'Follow the role rule (e.g. finance sees website bookings, operations sees assigned stays).',
+    role: 'Follow the role rule (e.g. finance sees online bookings, operations sees assigned stays).',
     own: 'Only reservations this person sold or created.',
     team: 'Their own plus everyone who reports to them.',
     all: 'Every reservation.',
@@ -23,7 +23,7 @@ export const SCOPE_HINTS = {
     role: 'Follow the role rule.',
     own: 'Only requests assigned to this person.',
     team: 'Requests assigned to them or anyone who reports to them.',
-    all: 'Every website request.',
+    all: 'Every online request.',
   },
   audit_log: {
     team: 'Changes made by them and the people who report to them.',
@@ -74,7 +74,7 @@ export const PAGE_GROUPS = [
     label: 'Bookings',
     pages: [
       { key: 'reservations', label: 'Reservations', levels: RW, scopes: ['role', 'own', 'team', 'all'] },
-      { key: 'website_bookings', label: 'Website Requests', levels: RW, scopes: ['role', 'own', 'team', 'all'] },
+      { key: 'website_bookings', label: 'Online requests', levels: RW, scopes: ['role', 'own', 'team', 'all'] },
       { key: 'schedule', label: 'Schedule', levels: RW },
     ],
   },

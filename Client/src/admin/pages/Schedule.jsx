@@ -389,7 +389,7 @@ function ReservationDetailModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={isWebsitePending ? `Website request` : `Reservation #${titleId}`}
+      title={isWebsitePending ? `Online request` : `Reservation #${titleId}`}
       size="md"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2 w-full">
@@ -438,7 +438,7 @@ function ReservationDetailModal({
           )}
           {isWebsitePending && (
             <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
-              This is a website booking that has not been accepted yet. Open Website Bookings to
+              This is an online booking (website or app) that has not been accepted yet. Open Online requests to
               accept or reject it.
             </p>
           )}

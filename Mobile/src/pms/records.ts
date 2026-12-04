@@ -200,7 +200,7 @@ export const RECORD_PAGES: RecordPage[] = [
   {
     key: 'website-requests',
     module: 'bookings',
-    title: 'Website requests',
+    title: 'Online requests',
     icon: 'globe-outline',
     page: 'website_bookings',
     path: '/pms/website-bookings',

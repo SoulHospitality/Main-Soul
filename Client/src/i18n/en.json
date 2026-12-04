@@ -2061,7 +2061,7 @@
           "card_without_stay": {
             "title": "Card payments with no stay",
             "what": "A guest paid by card more than 2 days ago and no reservation was created from the booking.",
-            "fix": "Open the website booking requests and accept or refund the booking."
+            "fix": "Open Online requests and accept or refund the booking."
           },
           "collection_waiting": {
             "title": "Down payments waiting more than 3 days",

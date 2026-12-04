@@ -5,9 +5,9 @@ export default function WebsiteBookings() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Website Bookings</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Online requests</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Accept or reject website requests assigned to you. Claim new ones from Unassigned.
+          Booking requests from the website and the app. Accept or reject the ones assigned to you; claim new ones from Unassigned.
         </p>
       </div>
       <WebsiteBookingsNav />

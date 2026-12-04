@@ -288,7 +288,7 @@ export default function WebsiteBookingRequests() {
   if (!bookings.length) {
     return (
       <div className="card p-8 text-center text-sm text-gray-500">
-        No assigned website requests yet. Claim one from the Unassigned tab.
+        No assigned online requests yet. Claim one from the Unassigned tab.
       </div>
     );
   }

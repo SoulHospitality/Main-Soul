@@ -108,7 +108,7 @@ describe('record pages', () => {
     expect(JSON.parse(asked('post', '/pms/owner-comments/31/reply')[0]!.data)).toEqual({ body: 'A technician comes tomorrow' });
   });
 
-  it('website requests: rejecting needs a reason; the server’s refusal is shown', async () => {
+  it('online requests: rejecting needs a reason; the server’s refusal is shown', async () => {
     http.onGet('/pms/website-bookings').reply(200, [{ id: 88, guest_name: 'Tarek', status: 'pending', checkin: addDays(TODAY, 4), checkout: addDays(TODAY, 6) }]);
     http.onPost('/pms/website-bookings/88/reject').reply(409, { error: 'This request was already handled' });
     await start(RES, '/staff/records/website-requests/88');
@@ -162,10 +162,10 @@ describe('schedule', () => {
     await waitFor(() => expect(screen).toHavePathname('/staff/bookings/501'));
   });
 
-  it('the Bookings tab links to Schedule and Website requests for reservations staff', async () => {
+  it('the Bookings tab links to Schedule and Online requests for reservations staff', async () => {
     http.onGet('/pms/reservations').reply(200, []);
     await start(RES, '/staff/bookings');
     expect(await screen.findByRole('button', { name: 'Schedule' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Website requests' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Online requests' })).toBeOnTheScreen();
   });
 });

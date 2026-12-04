@@ -82,7 +82,7 @@ export default function WebsiteBookingUnassigned() {
   if (!bookings.length) {
     return (
       <div className="card p-8 text-center text-sm text-gray-500">
-        No unassigned website reservation requests.
+        No unassigned online requests.
       </div>
     );
   }
@@ -90,7 +90,7 @@ export default function WebsiteBookingUnassigned() {
   return (
     <div className="card p-4 space-y-3 border-sky-200 bg-sky-50/30">
       <div>
-        <h2 className="font-semibold text-gray-900">Unassigned website requests</h2>
+        <h2 className="font-semibold text-gray-900">Unassigned online requests</h2>
         <p className="text-xs text-gray-500">
           {isAdmin
             ? 'Assign each request to any reservations agent.'
