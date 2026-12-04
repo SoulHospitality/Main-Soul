@@ -1089,7 +1089,7 @@ router.get('/website-bookings', requireRoles('reservations', 'reservations_web')
          ORDER BY red.created_at DESC
          LIMIT 1
        ) promo ON TRUE
-       WHERE ${where}${scope.clause}
+       WHERE b.deleted_at IS NULL AND (${where})${scope.clause}
        ORDER BY b.created_at DESC
        LIMIT ${limit}`,
       params
@@ -1297,6 +1297,29 @@ router.post('/website-bookings/:id/reject', requireRoles('reservations_web', 're
       },
     });
     res.json(booking);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Delete a request (website or app) with a required reason; the row is kept and hidden (bookingWorkflow).
+router.post('/website-bookings/:id/delete', requireRoles('reservations_web', 'reservations', 'admin'), async (req, res, next) => {
+  try {
+    const reason = String(req.body?.reason || '').trim();
+    const { deleteWebsiteBooking } = require('../../services/bookingWorkflow');
+    const booking = await deleteWebsiteBooking(req.params.id, req.user, reason);
+    await logAudit({
+      userId: req.user.id,
+      action: 'DELETE_WEBSITE_BOOKING',
+      entityType: 'booking',
+      entityId: booking.id,
+      details: {
+        guest_name: booking.guest_name || null,
+        unit_id: booking.unit_id || null,
+        reason,
+      },
+    });
+    res.json({ ok: true, id: booking.id });
   } catch (e) {
     next(e);
   }

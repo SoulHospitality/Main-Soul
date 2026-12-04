@@ -624,6 +624,64 @@ async function rejectWebsiteBooking(bookingId, staffUser, reason = '') {
 }
 
 
+/** Shortest explanation accepted when deleting a request. */
+const DELETE_REASON_MIN = 10;
+
+/**
+ * Deletes an online booking request (website or app) with a written reason. Nothing is removed from the database:
+ * the request is cancelled if still open (its held dates are released) and hidden from Online requests, keeping who
+ * deleted it, when and why. A request that became a reservation, or that money was received for, can't be deleted:
+ * cancel the reservation or reject the request so the refund is followed up.
+ */
+async function deleteWebsiteBooking(bookingId, staffUser, reason = '') {
+  const reasonText = String(reason || '').trim();
+  if (reasonText.length < DELETE_REASON_MIN) {
+    const err = new Error(`Explain why this request is being deleted (at least ${DELETE_REASON_MIN} characters)`);
+    err.status = 400;
+    throw err;
+  }
+  const fail = (status, message) => {
+    const err = new Error(message);
+    err.status = status;
+    throw err;
+  };
+
+  const { rows } = await query(`SELECT * FROM bookings WHERE id = $1`, [bookingId]);
+  const booking = rows[0];
+  if (!booking) fail(404, 'Booking not found');
+  if (booking.deleted_at) fail(409, 'This request was already deleted');
+
+  const { rows: linked } = await query(
+    `SELECT COALESCE(SUM(amount_paid), 0)::float AS paid,
+            COUNT(*) FILTER (WHERE status <> 'cancelled')::int AS live
+       FROM reservations WHERE booking_id = $1`,
+    [bookingId]
+  );
+  const paid = Number(linked[0]?.paid) || 0;
+  const live = Number(linked[0]?.live) || 0;
+  if (booking.status === 'confirmed' || live > 0) {
+    fail(409, 'This request is already a reservation: cancel the reservation instead');
+  }
+  if (['paid', 'refund_noted'].includes(String(booking.payment_status || '')) || paid > 0) {
+    fail(409, 'Money was received for this request: reject it instead so the refund is followed up');
+  }
+
+  assertBookingAssigned(staffUser, booking);
+
+  if (['pending', 'held'].includes(booking.status)) {
+    await cancelWebsiteBooking(bookingId, `[deleted] ${reasonText}`);
+  }
+
+  const { rows: updated } = await query(
+    `UPDATE bookings SET deleted_at = now(), deleted_by = $2, delete_reason = $3
+      WHERE id = $1 AND deleted_at IS NULL
+      RETURNING *`,
+    [bookingId, staffUser?.id || null, reasonText]
+  );
+  if (!updated[0]) fail(409, 'This request was already deleted');
+  return updated[0];
+}
+
 async function assignSalesOnCreate(bookingId) {
   const { rows: bookingRows } = await query(`SELECT * FROM bookings WHERE id = $1`, [bookingId]);
   const booking = bookingRows[0];
@@ -703,6 +761,8 @@ async function assignWebsiteBooking(bookingId, staffUser, options = {}) {
 module.exports = {
   acceptWebsiteBooking,
   rejectWebsiteBooking,
+  deleteWebsiteBooking,
+  DELETE_REASON_MIN,
   cancelWebsiteBooking,
   updateWebsiteBookingCollectedAmount,
   pickSalesAssignee,
