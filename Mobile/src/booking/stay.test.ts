@@ -1,6 +1,14 @@
-import { addDays, monthGrid, nightsBetween, stayProblem } from './stay';
+import { addDays, compactPrice, monthGrid, nightsBetween, stayProblem } from './stay';
 
 describe('stay helpers (UX only; the server quote is the authority)', () => {
+  it('shows nightly prices the way the website calendar does', () => {
+    expect(compactPrice(950)).toBe('950');
+    expect(compactPrice(8000)).toBe('8k');
+    expect(compactPrice(8500)).toBe('8.5k');
+    expect(compactPrice(12345)).toBe('12.3k');
+  });
+
+
   it('counts nights and adds days across months', () => {
     expect(nightsBetween('2027-01-30', '2027-02-02')).toBe(3);
     expect(addDays('2027-02-27', 2)).toBe('2027-03-01');

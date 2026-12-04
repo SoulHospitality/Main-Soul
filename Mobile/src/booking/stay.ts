@@ -19,6 +19,13 @@ export const addDays = (iso: string, days: number) => isoOf(toUtc(iso) + days * 
 export const nightsBetween = (checkin: string, checkout: string) => Math.round((toUtc(checkout) - toUtc(checkin)) / 86_400_000);
 
 /** Today in Cairo, where all the homes are. */
+/** A night's price in a calendar cell, like the website picker: 950 → "950", 8000 → "8k", 8500 → "8.5k". */
+export function compactPrice(amount: number): string {
+  const n = Math.round(amount);
+  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  return String(n);
+}
+
 export function todayInCairo(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

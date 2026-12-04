@@ -3,7 +3,7 @@ import { useSession } from '@/auth/session-store';
 import {
   addToWishlist,
   chatConfig,
-  getAvailability,
+  getDailyPrices, getAvailability,
   getCatalog,
   getQuote,
   getUnit,
@@ -26,6 +26,7 @@ export const guestKeys = {
   offers: ['offers'] as const,
   unit: (slug: string) => ['unit', slug] as const,
   availability: (slug: string, from: string, to: string) => ['availability', slug, from, to] as const,
+  dailyPrices: (slug: string, from: string, to: string) => ['daily-prices', slug, from, to] as const,
   quote: (slug: string, q: object) => ['quote', slug, q] as const,
   bookings: ['bookings', 'mine'] as const,
   wishlist: ['wishlist'] as const,
@@ -65,6 +66,11 @@ export function useFeatured() {
 export const useCatalog = () => useQuery({ queryKey: guestKeys.catalog, queryFn: getCatalog, staleTime: 10 * 60_000 });
 export const useOffers = () => useQuery({ queryKey: guestKeys.offers, queryFn: listOffers });
 export const useUnit = (slug: string) => useQuery({ queryKey: guestKeys.unit(slug), queryFn: () => getUnit(slug), enabled: !!slug });
+
+/** Nightly prices for the calendar only; the stay's total always comes from the server quote. */
+export function useDailyPrices(slug: string, from: string, to: string) {
+  return useQuery({ queryKey: guestKeys.dailyPrices(slug, from, to), queryFn: () => getDailyPrices(slug, from, to), enabled: !!slug, staleTime: 5 * 60_000 });
+}
 
 export function useAvailability(slug: string, from: string, to: string) {
   return useQuery({ queryKey: guestKeys.availability(slug, from, to), queryFn: () => getAvailability(slug, from, to), enabled: !!slug, staleTime: 15_000 });

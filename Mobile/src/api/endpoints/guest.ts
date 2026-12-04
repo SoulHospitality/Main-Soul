@@ -168,6 +168,17 @@ export async function getAvailability(slug: string, from: string, to: string): P
   return data;
 }
 
+/** The guest's price for each night (EGP, with the website's guest markup), as the website calendar shows it. */
+export async function getDailyPrices(slug: string, from: string, to: string): Promise<Record<string, number>> {
+  const { data } = await api.get<{ prices?: Record<string, number | string> }>(`/units/${encodeURIComponent(slug)}/pricing`, { params: { from, to } });
+  const out: Record<string, number> = {};
+  for (const [day, value] of Object.entries(data?.prices ?? {})) {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) out[day.slice(0, 10)] = n;
+  }
+  return out;
+}
+
 export async function getQuote(slug: string, q: { checkin: string; checkout: string; adults: number; teens: number }): Promise<Quote> {
   const { data } = await api.get(`/units/${encodeURIComponent(slug)}/quote`, { params: q });
   return data;

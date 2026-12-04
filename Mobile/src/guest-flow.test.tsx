@@ -123,6 +123,17 @@ describe('quote and promo code', () => {
     expect(screen.getByRole('button', { name: 'Continue to booking' })).toBeEnabled();
   });
 
+  it('the calendar shows each free night’s price from the server, not on taken nights', async () => {
+    const d = nextMonthDays();
+    http.onGet('/units/gaia-1/pricing').reply(200, { prices: { [d.iso(10)]: 8000, [d.iso(11)]: '8500.00', [d.iso(20)]: 9000 } });
+    await openBooking();
+    expect(await screen.findByText('8k')).toBeOnTheScreen();
+    expect(screen.getByText('8.5k')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: new RegExp(`^10 .*EGP 8,000`) })).toBeOnTheScreen();
+    expect(screen.queryByText('9k')).toBeNull(); // the 20th is taken
+    expect(http.history.get.find((r) => r.url === '/units/gaia-1/pricing')?.params).toMatchObject({ from: expect.any(String), to: expect.any(String) });
+  });
+
   it('refuses a range with a taken night before asking for a price', async () => {
     const d = await openBooking();
     await fireEvent.press(screen.getByRole('button', { name: d.label(18) }));

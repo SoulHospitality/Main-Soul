@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { validatePromo } from '@/api/endpoints/guest';
 import { toApiError } from '@/api/errors';
-import { useAvailability, useQuote, useUnit } from '@/api/guest-queries';
+import { useAvailability, useDailyPrices, useQuote, useUnit } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
 import { addDays, nightsBetween, stayProblem, todayInCairo } from '@/booking/stay';
@@ -30,6 +30,7 @@ export function BookStay() {
   const today = todayInCairo();
   const [month, setMonth] = useState(() => (draft.checkin ?? today).slice(0, 7));
   const availability = useAvailability(String(slug), today, addDays(today, WINDOW_DAYS));
+  const dailyPrices = useDailyPrices(String(slug), today, addDays(today, WINDOW_DAYS));
   const blocked = useMemo(() => new Set((availability.data?.blocked ?? []).map((b) => b.date.slice(0, 10))), [availability.data]);
   const [code, setCode] = useState('');
 
@@ -82,6 +83,7 @@ export function BookStay() {
                 checkout={draft.checkout}
                 onChange={({ checkin, checkout }) => draft.setDates(checkin, checkout)}
                 onMonthChange={moveMonth}
+                prices={dailyPrices.data}
               />
             </Card>
           )}
