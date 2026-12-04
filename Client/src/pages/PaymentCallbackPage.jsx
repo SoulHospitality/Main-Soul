@@ -21,7 +21,7 @@ export default function PaymentCallbackPage() {
           description={t('payment.callbackOkBody', {
             booking: bookingId ? t('payment.callbackOkBooking', { id: bookingId }) : '',
           })}
-          note={t('payment.pendingNote')}
+          note={t('payment.callbackOkNote')}
           primaryLabel={t('payment.browseStays')}
           primaryTo="/search"
           secondaryLabel={t('payment.myAccount')}

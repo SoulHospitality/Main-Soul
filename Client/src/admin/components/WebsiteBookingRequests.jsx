@@ -338,6 +338,14 @@ export default function WebsiteBookingRequests() {
                           <div className="text-base font-semibold text-gray-900 leading-snug">
                             {b.guest_name || '—'}
                           </div>
+                          {b.dates_released_at && (
+                            <span
+                              className="mt-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700"
+                              title="No answer for a day, so the nights are bookable again. Accepting checks they are still free."
+                            >
+                              Dates released
+                            </span>
+                          )}
                         </div>
                         <div>
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Phone</div>

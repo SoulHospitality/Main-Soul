@@ -122,6 +122,14 @@ export default function WebsiteBookingUnassigned() {
                     <div className="font-semibold text-gray-900">{b.guest_name || '—'}</div>
                     <div className="text-xs text-gray-600 tabular-nums">{b.guest_phone || '—'}</div>
                     <div className="text-xs text-gray-500 break-all">{b.guest_email || ''}</div>
+                    {b.dates_released_at && (
+                      <span
+                        className="mt-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700"
+                        title="No answer for a day, so the nights are bookable again. Accepting checks they are still free."
+                      >
+                        Dates released
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 pr-3 whitespace-nowrap">
                     <div className="font-medium text-gray-900">
