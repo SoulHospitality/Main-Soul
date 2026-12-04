@@ -1,7 +1,8 @@
+import { use } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { PressScale } from '@/components/motion';
 import { colors, radii, sizes, spacing } from '@/theme';
-import { AppText } from './app-text';
+import { AppText, PmsAccentContext } from './app-text';
 import { Icon, type IconName } from './icon';
 
 interface ButtonProps {
@@ -18,6 +19,7 @@ type Kind = 'primary' | 'secondary' | 'destructive';
 
 function BaseButton({ title, onPress, disabled, loading, icon, style, testID, kind }: ButtonProps & { kind: Kind }) {
   const inactive = !!(disabled || loading);
+  const accent = use(PmsAccentContext);
   const fg = kind === 'secondary' ? colors.primary : colors.onPrimary;
   return (
     <PressScale
@@ -29,13 +31,13 @@ function BaseButton({ title, onPress, disabled, loading, icon, style, testID, ki
       onPress={onPress}
       style={[
         styles.base,
-        kind === 'primary' && { backgroundColor: colors.primary },
+        kind === 'primary' && { backgroundColor: accent ?? colors.primary },
         kind === 'destructive' && { backgroundColor: colors.danger },
         kind === 'secondary' && styles.secondary,
         disabled && styles.disabled,
         style,
       ]}
-      pressedStyle={kind === 'primary' ? { backgroundColor: colors.primaryPressed } : kind === 'secondary' ? { backgroundColor: colors.surfaceSelected } : { opacity: 0.85 }}
+      pressedStyle={kind === 'primary' ? (accent ? { opacity: 0.88 } : { backgroundColor: colors.primaryPressed }) : kind === 'secondary' ? { backgroundColor: colors.surfaceSelected } : { opacity: 0.85 }}
     >
       {/* The label stays laid out (invisible) while loading, so the button keeps its width. */}
       <View style={styles.row}>

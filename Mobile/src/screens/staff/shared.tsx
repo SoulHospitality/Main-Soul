@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { refreshStaffUser } from '@/auth/session-service';
@@ -11,6 +11,7 @@ import { formatDate, formatMoney } from '@/i18n';
 import { canOpenPage } from '@/pms/access';
 import { useSocketStatus, retrySocket } from '@/realtime/socket';
 import { colors, radii, shadows, sizes, spacing } from '@/theme';
+import { pmsColors, pmsFonts } from '@/theme/pms';
 
 /** Staff screens are in English (the web PMS is English); dates and money use the same formatters as the guest app. */
 export const money = (n: number | string | null | undefined, currency?: string | null) => formatMoney(n, currency, 'en');
@@ -70,11 +71,24 @@ export function PageGate({ pages, what, children }: { pages: string[]; what: str
   return <>{children}</>;
 }
 
+/** True when a page is shown as a bottom tab (no back arrow there). */
+export const InTabContext = createContext(false);
+
 export function StackScreen({ title, children, trailing }: { title: string; children: ReactNode; trailing?: ReactNode }) {
   const router = useRouter();
+  const inTab = use(InTabContext);
   return (
     <View style={styles.flex}>
-      <AppHeader title={title} trailing={trailing} onBack={() => (router.canGoBack() ? router.back() : router.replace('/staff'))} />
+      {inTab ? (
+        <View style={styles.tabHead}>
+          <AppText accessibilityRole="header" style={styles.tabTitle}>
+            {title}
+          </AppText>
+          {trailing}
+        </View>
+      ) : (
+        <AppHeader title={title} trailing={trailing} onBack={() => (router.canGoBack() ? router.back() : router.replace('/staff'))} />
+      )}
       {children}
     </View>
   );
@@ -198,7 +212,8 @@ export function ListRow({
   );
 }
 
-export { Segmented } from '@/components/ui';
+// Staff pages use the website PMS pill tabs.
+export { PillTabs as Segmented } from '@/components/pms/kit';
 
 /** The top of a staff tab: a large title, a short line under it, and optional actions on the right. */
 export function StaffHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
@@ -373,6 +388,8 @@ export const RESERVATION_TONE: Record<string, Tone> = {
 export const PAYMENT_TONE: Record<string, Tone> = { paid: 'success', partial: 'warning', pending: 'warning' };
 
 const styles = StyleSheet.create({
+  tabHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  tabTitle: { fontFamily: pmsFonts.semibold, fontSize: 23, lineHeight: 27, letterSpacing: -0.35, color: pmsColors.ink },
   flex: { flex: 1 },
   row: {
     flexDirection: 'row',
@@ -381,10 +398,12 @@ const styles = StyleSheet.create({
     minHeight: 64,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md - 2,
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    backgroundColor: pmsColors.card,
+    borderWidth: 1,
+    borderColor: pmsColors.line,
+    borderRadius: 16,
     borderCurve: 'continuous',
-    boxShadow: shadows.card,
+    boxShadow: '0 10px 32px rgba(40,63,94,0.04)',
   },
   chevron: { alignSelf: 'center' },
   avatarBadge: {
@@ -413,7 +432,7 @@ const styles = StyleSheet.create({
   bar: { height: 12, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted, marginVertical: 3 },
   barThin: { height: 10 },
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingTop: spacing.sm, paddingBottom: spacing.xs },
-  headerTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  headerTitle: { fontFamily: pmsFonts.semibold, fontSize: 23, lineHeight: 27, letterSpacing: -0.35, color: pmsColors.ink },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

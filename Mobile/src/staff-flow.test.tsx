@@ -139,30 +139,31 @@ describe('dashboard', () => {
     http.onGet('/pms/dashboard/stats').reply(200, stats({ monthRevenue: 250000, monthPaid: 200000, pendingPayments: 50000, payoutsDue: 0 }));
     http.onGet('/pms/inbox/badge').reply(200, { badge: 4 });
     await start(ADMIN);
-    expect(await screen.findByLabelText('Arrivals today: 1')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Occupancy this month: 40%')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Chats waiting for a reply: 4')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Revenue this month: EGP 250,000')).toBeOnTheScreen();
-    expect(screen.getByText('Karim Adel')).toBeOnTheScreen();
+    // The website PMS dashboard: business numbers for the CEO.
+    expect(await screen.findByLabelText('Check-ins today: 1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Occupancy (MTD): 40%')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Total reservations: 900')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Chats waiting: 4')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Units not ready: 1')).toBeOnTheScreen();
+    expect(screen.getByText('Laila Mostafa')).toBeOnTheScreen();
     expect(asked('get', '/pms/reservations')).toHaveLength(0);
   });
 
-  it('no money tiles when the server withholds finance', async () => {
+  it('a person given the Dashboard page sees its numbers, never revenue', async () => {
     const custom = { ...OPS, page_access: { dashboard: { level: 'read' } } };
     http.onGet('/pms/dashboard/stats').reply(200, stats(null));
     await start(custom);
-    expect(await screen.findByLabelText('Arrivals today: 1')).toBeOnTheScreen();
-    expect(screen.queryByText('Revenue this month')).toBeNull();
+    expect(await screen.findByLabelText('Check-ins today: 1')).toBeOnTheScreen();
+    expect(screen.queryByText(/Revenue/)).toBeNull();
   });
 
   it('without the Dashboard page: no dashboard request; today comes from the person’s own reservations', async () => {
     http.onGet('/pms/reservations').reply(200, [reservation(), reservation({ id: 503, check_in: addDays(TODAY, -3), check_out: TODAY, guest_name: 'Sara Nabil' }), reservation({ id: 504, status: 'cancelled' })]);
     http.onGet('/pms/inbox/badge').reply(200, { badge: 0 });
     await start(RESERVATIONS);
-    expect(await screen.findByLabelText('Your arrivals today: 1')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Your departures today: 1')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Leaving 1' }));
-    expect(await screen.findByText('Sara Nabil')).toBeOnTheScreen();
+    // Reservations staff: their own work numbers, from their own reservations.
+    expect(await screen.findByLabelText('Arrivals this week: 1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Chats waiting: 0')).toBeOnTheScreen();
     expect(asked('get', '/pms/dashboard/stats')).toHaveLength(0);
   });
 
@@ -171,7 +172,7 @@ describe('dashboard', () => {
     await start(ADMIN);
     expect(await screen.findByText("Couldn't load the dashboard")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByLabelText('Arrivals today: 1')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Check-ins today: 1')).toBeOnTheScreen();
   });
 });
 

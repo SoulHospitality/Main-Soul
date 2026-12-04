@@ -8,6 +8,11 @@ export const fontFiles = {
   'GeneralSans-Semibold': require('../../assets/fonts/GeneralSans-Semibold.ttf'),
   'GeneralSans-Light': require('../../assets/fonts/GeneralSans-Light.ttf'),
   'GeneralSans-Bold': require('../../assets/fonts/GeneralSans-Bold.ttf'),
+  // The website PMS typeface (Outfit, OFL): the staff side uses it, as the website PMS does.
+  'Outfit-Regular': require('@expo-google-fonts/outfit/400Regular/Outfit_400Regular.ttf'),
+  'Outfit-Medium': require('@expo-google-fonts/outfit/500Medium/Outfit_500Medium.ttf'),
+  'Outfit-SemiBold': require('@expo-google-fonts/outfit/600SemiBold/Outfit_600SemiBold.ttf'),
+  'Outfit-Bold': require('@expo-google-fonts/outfit/700Bold/Outfit_700Bold.ttf'),
 } as const;
 
 const regular = 'GeneralSans-Regular';

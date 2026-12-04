@@ -10,6 +10,7 @@ import { CSS_EASE_OUT, haptic } from '@/components/motion';
 import { AppText } from '@/components/ui';
 import { Display } from '@/components/site/editorial';
 import { colors, screenPadding, spacing } from '@/theme';
+import { photo } from '@/lib/photo';
 
 export interface HeroSlide {
   source: ImageSource | number;
@@ -25,7 +26,7 @@ export function toHeroSlides(slides: SiteSlide[], language: 'en' | 'ar'): HeroSl
   return slides.map((s) => {
     const pick = (en?: string, ar?: string) => (language === 'ar' ? ar || en : en || ar) || '';
     return {
-      source: { uri: s.src },
+      source: { uri: photo(s.src, 1440) },
       seconds: Math.min(60, Math.max(2, Number(s.seconds) || 7)),
       lead: pick(s.title_light_en, s.title_light_ar) || undefined,
       em: pick(s.title_em_en, s.title_em_ar) || undefined,

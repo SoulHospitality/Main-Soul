@@ -1,4 +1,4 @@
-export { AppText } from './app-text';
+export { AppText, PmsAccentContext, PmsTypeContext } from './app-text';
 export { Avatar, initialsOf, tintFor } from './avatar';
 export { PrimaryButton, SecondaryButton } from './buttons';
 export { Card } from './card';

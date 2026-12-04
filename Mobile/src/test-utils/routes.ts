@@ -28,11 +28,17 @@ const ROUTES = {
   'staff/(tabs)/bookings': require('../app/staff/(tabs)/bookings').default,
   'staff/(tabs)/operations': require('../app/staff/(tabs)/operations').default,
   'staff/(tabs)/more': require('../app/staff/(tabs)/more').default,
+  'staff/(tabs)/clock': require('../app/staff/(tabs)/clock').default,
+  'staff/(tabs)/schedule': require('../app/staff/(tabs)/schedule').default,
+  'staff/(tabs)/attendance': require('../app/staff/(tabs)/attendance').default,
+  'staff/(tabs)/requests': require('../app/staff/(tabs)/requests').default,
+  'staff/(tabs)/units': require('../app/staff/(tabs)/units').default,
+  'staff/(tabs)/payslip': require('../app/staff/(tabs)/payslip').default,
+  'staff/notifications': require('../app/staff/notifications').default,
   'staff/module/[key]': require('../app/staff/module/[key]').default,
   'staff/inbox/[id]': require('../app/staff/inbox/[id]').default,
   'staff/bookings/[id]': require('../app/staff/bookings/[id]').default,
   'staff/bookings/new': require('../app/staff/bookings/new').default,
-  'staff/clock': require('../app/staff/clock').default,
   'staff/crm/index': require('../app/staff/crm/index').default,
   'staff/crm/[id]': require('../app/staff/crm/[id]').default,
   'staff/inventory/index': require('../app/staff/inventory/index').default,
@@ -46,7 +52,6 @@ const ROUTES = {
   'staff/section/[module]': require('../app/staff/section/[module]').default,
   'staff/records/[key]/index': require('../app/staff/records/[key]/index').default,
   'staff/records/[key]/[id]': require('../app/staff/records/[key]/[id]').default,
-  'staff/schedule': require('../app/staff/schedule').default,
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 export const APP = ROUTES;

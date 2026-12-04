@@ -18,10 +18,9 @@ const REASONS = {
 
 /**
  * The website's sign-in (Client/src/pages/SignInPage.jsx): one form for guests and staff. An email signs a guest in
- * (or staff, if it's a staff email); a Staff ID or username signs staff in. `staffOnly` is the website's staff form
- * (/sign-in?staff=1), reached from Profile → Staff sign-in.
+ * (or staff, if it's a staff email); a Staff ID or username signs staff in. Profile → Staff sign-in opens this form.
  */
-export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
+export function UnifiedSignIn() {
   const router = useRouter();
   const st = useSiteT();
   const { status, signedOutReason } = useSession();
@@ -31,7 +30,7 @@ export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
 
-  if (staffOnly && status === 'staff') return <Redirect href="/staff" />;
+  if (status === 'staff') return <Redirect href="/staff" />;
 
   const submit = async () => {
     setTried(true);
@@ -39,7 +38,7 @@ export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
     setBusy(true);
     setError(null);
     try {
-      const kind = await signIn(identity, password, { staffOnly });
+      const kind = await signIn(identity, password);
       if (kind === 'staff') router.replace('/staff');
       else if (router.canGoBack()) router.back();
       else router.replace('/guest');
@@ -57,16 +56,16 @@ export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
       <AppHeader title="" onBack={close} />
       <ScreenContainer scroll keyboard edges={['left', 'right', 'bottom']}>
         <View style={styles.head}>
-          <Eyebrow dot label={staffOnly ? st('auth.staffAccess') : st('auth.letsGetStarted')} />
-          <Display lead={staffOnly ? st('auth.staffSignInTitle') : st('auth.welcomeBack')} size={40} />
-          <AppText variant="secondary">{staffOnly ? st('auth.staffPmsTitle') : st('auth.signInSubtitle')}</AppText>
+          <Eyebrow dot label={st('auth.letsGetStarted')} />
+          <Display lead={st('auth.welcomeBack')} size={40} />
+          <AppText variant="secondary">{st('auth.signInSubtitle')}</AppText>
         </View>
         {reason ? <FormNotice tone="info" text={reason} /> : null}
         {error ? <FormNotice tone="danger" text={error} /> : null}
         <View style={styles.form}>
           <TextInput
-            label={staffOnly ? st('auth.username') : st('auth.identity')}
-            placeholder={staffOnly ? st('auth.staffUsernamePh') : st('auth.identityPh')}
+            label={st('auth.identity')}
+            placeholder={st('auth.identityPh')}
             value={identity}
             onChangeText={setIdentity}
             autoCapitalize="none"
@@ -74,7 +73,7 @@ export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
             autoComplete="username"
             textContentType="username"
             returnKeyType="next"
-            error={tried && !identity.trim() ? (staffOnly ? st('auth.staffUsernamePh') : st('auth.identityPh')) : undefined}
+            error={tried && !identity.trim() ? st('auth.identityPh') : undefined}
           />
           <TextInput
             label={st('auth.password')}
@@ -88,28 +87,21 @@ export function UnifiedSignIn({ staffOnly = false }: { staffOnly?: boolean }) {
             onSubmitEditing={submit}
             error={tried && !password ? st('auth.passwordPh') : undefined}
           />
-          {!staffOnly ? (
-            <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/forgot-password`).catch(() => {})} style={styles.forgot}>
-              <AppText variant="label" style={styles.link}>
-                {st('auth.forgot')}
-              </AppText>
-            </Pressable>
-          ) : null}
-          <PrimaryButton title={staffOnly ? st('auth.signInToPms') : st('auth.signIn')} onPress={submit} loading={busy} />
-        </View>
-        {!staffOnly ? (
-          <View style={styles.foot}>
-            <AppText variant="secondary">
-              {`${st('auth.noAccount')} `}
-              <Link href="/sign-up" replace style={styles.link}>
-                {st('auth.createTitle')}
-              </Link>
+          <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${SITE_ORIGIN}/forgot-password`).catch(() => {})} style={styles.forgot}>
+            <AppText variant="label" style={styles.link}>
+              {st('auth.forgot')}
             </AppText>
-            <Link href="/staff-sign-in" replace style={styles.staff}>
-              {st('auth.staffSignInCta')}
+          </Pressable>
+          <PrimaryButton title={st('auth.signIn')} onPress={submit} loading={busy} />
+        </View>
+        <View style={styles.foot}>
+          <AppText variant="secondary">
+            {`${st('auth.noAccount')} `}
+            <Link href="/sign-up" replace style={styles.link}>
+              {st('auth.createTitle')}
             </Link>
-          </View>
-        ) : null}
+          </AppText>
+        </View>
       </ScreenContainer>
     </>
   );

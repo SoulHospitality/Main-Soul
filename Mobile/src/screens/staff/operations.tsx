@@ -51,7 +51,7 @@ export function cleanStage(t: CleanTask): { tone: Tone; label: string } {
 
 export function StaffOperations() {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+    <SafeAreaView edges={['left', 'right']} style={styles.root}>
       <PageGate pages={OPS_PAGES} what="Operations">
         <OperationsHub />
       </PageGate>

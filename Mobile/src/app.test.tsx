@@ -4,6 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { api, setRequestLogger } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
+import { pmsDock, pmsMenu } from '@/pms/nav';
 import { APP } from '@/test-utils/routes';
 
 const mockStore = new Map<string, string>();
@@ -47,7 +48,7 @@ describe('navigation', () => {
     expect(await screen.findByRole('button', { name: 'Search Properties' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Profile' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Staff sign-in' }));
-    await waitFor(() => expect(screen).toHavePathname('/staff-sign-in'));
+    await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   });
 
   it('a signed-in staff member still opens straight into the PMS', async () => {
@@ -74,10 +75,10 @@ describe('navigation', () => {
   it('owner cannot enter staff tabs', async () => {
     await renderRouter(APP, { initialUrl: '/staff-sign-in' });
     http.onPost('/staff/auth/login').reply(200, { token: 'own', user: { ...staff, role: 'owner' }, forcePasswordChange: false });
-    await waitFor(() => expect(screen.getByLabelText('Username')).toBeOnTheScreen());
-    await fireEvent.changeText(screen.getByLabelText('Username'), '01000000000');
+    await waitFor(() => expect(screen.getByLabelText('Email or Username')).toBeOnTheScreen());
+    await fireEvent.changeText(screen.getByLabelText('Email or Username'), '01000000000');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'pw');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to PMS' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen.getByText(/Owner accounts can't use the staff app/)).toBeOnTheScreen());
     expect(screen).toHavePathname('/staff-sign-in');
     expect(mockStore.has('soul.staff.token')).toBe(false);
@@ -86,20 +87,21 @@ describe('navigation', () => {
   it('a signed-in staff member lands on the dashboard with their tabs', async () => {
     await startSignedInStaff();
     await waitFor(() => expect(screen).toHavePathname('/staff'));
-    expect(await screen.findByText(/Amira/)).toBeOnTheScreen();
-    expect(screen.getByRole('tab', { name: 'Dashboard' })).toBeSelected();
-    expect(screen.getByRole('tab', { name: 'Inbox' })).toBeOnTheScreen();
-    expect(screen.getByRole('tab', { name: 'More' })).toBeOnTheScreen();
+    expect(await screen.findByText(/Welcome back, Amira/)).toBeOnTheScreen();
+    // The website PMS dock for reservations: Clock in, Inbox, Bookings, Schedule, then Menu.
+    for (const item of pmsDock(staff)) expect(screen.getByRole('tab', { name: item.short })).toBeOnTheScreen();
+    expect(pmsDock(staff).map((i) => i.short)).toEqual(['Clock in', 'Inbox', 'Bookings', 'Schedule']);
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeOnTheScreen();
   });
 
   it('the tab set follows the role', async () => {
     await startSignedInStaff({ ...staff, role: 'web_developer' });
     await waitFor(() => expect(screen).toHavePathname('/staff'));
-    expect(await screen.findByRole('tab', { name: 'Dashboard' })).toBeOnTheScreen();
-    expect(screen.queryByRole('tab', { name: 'Inbox' })).toBeNull();
+    const dev = { ...staff, role: 'web_developer' };
+    expect(await screen.findByRole('button', { name: 'Menu' })).toBeOnTheScreen();
+    for (const item of pmsDock(dev)) expect(screen.getByRole('tab', { name: item.short })).toBeOnTheScreen();
     expect(screen.queryByRole('tab', { name: 'Bookings' })).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Operations' })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'More' })).toBeOnTheScreen();
+    expect(screen.queryByRole('tab', { name: 'Ops' })).toBeNull();
   });
 
   it('423 routes to change-password', async () => {
@@ -116,14 +118,13 @@ describe('navigation', () => {
     expect(screen.getByText(/Your session ended/)).toBeOnTheScreen();
   });
 
-  it('More lists only the modules the role may open', async () => {
-    await startSignedInStaff({ ...staff, role: 'operations' });
-    await fireEvent.press(await screen.findByRole('tab', { name: 'More' }));
-    await waitFor(() => expect(screen).toHavePathname('/staff/more'));
-    expect(await screen.findByRole('button', { name: 'Inventory' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'HR' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Promo codes' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'CRM' })).toBeNull();
+  it('the menu lists every page the role may open, as the website sidebar does', async () => {
+    const ops = { ...staff, role: 'operations' };
+    await startSignedInStaff(ops);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Menu' }));
+    for (const section of pmsMenu(ops)) for (const item of section.items) expect(await screen.findByRole('link', { name: item.label })).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: 'Promo Codes' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Leads & Pipeline' })).toBeNull();
   });
 
   it('a module the role cannot open shows no content', async () => {

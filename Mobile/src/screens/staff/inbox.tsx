@@ -76,7 +76,7 @@ function useInboxLive(openId?: number) {
 
 export function StaffInbox() {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+    <SafeAreaView edges={['left', 'right']} style={styles.root}>
       <PageGate pages={['inbox']} what="the inbox">
         <InboxList />
       </PageGate>

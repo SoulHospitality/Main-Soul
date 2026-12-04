@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { LEAVE_TYPES, type LeaveType, type NewRequest, type RequestKind, type StaffRequest } from '@/api/endpoints/pms-week4';
@@ -7,8 +7,8 @@ import { useAttendance, useCreateRequest, useEmployees, useMyLeave, usePayslip, 
 import { useSession } from '@/auth/session-store';
 import { addDays, todayInCairo } from '@/booking/stay';
 import { Chip, Section } from '@/components/guest';
-import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type IconName, type Tone } from '@/components/ui';
-import { canOpenPage, canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
+import { AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, Modal, PrimaryButton, SearchInput, SecondaryButton, StatusBadge, TextInput, type Tone } from '@/components/ui';
+import { canRequestLeave, canRequestLoan, canRequestWfh, canWritePage } from '@/pms/access';
 import { colors, radii, screenPadding, sizes, spacing } from '@/theme';
 import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, Segmented, SkeletonRows, StackScreen, RowGap } from './shared';
 import { MonthGrid } from './month-grid';
@@ -39,46 +39,19 @@ export function StaffHr() {
   );
 }
 
+/** Every HR page this person may open (clock-in, requests, attendance, directory, payslip, and the record pages). */
 function HrHub() {
-  const router = useRouter();
-  const user = useSession((s) => s.staffUser);
-  const can = (p: string) => canOpenPage(user, p);
-  const rows: { text: string; icon: IconName; href: Href; page: string }[] = [
-    { text: 'Clock in / out', icon: 'finger-print-outline', href: '/staff/clock', page: 'clock_in' },
-    { text: 'My requests', icon: 'document-text-outline', href: '/staff/hr/requests', page: 'requests' },
-    { text: 'Requests to review', icon: 'checkmark-done-outline', href: '/staff/hr/review', page: 'requests' },
-    { text: 'My payslip', icon: 'receipt-outline', href: '/staff/hr/payslip', page: 'payslip' },
-    { text: 'Staff directory', icon: 'people-outline', href: '/staff/hr/directory', page: 'users' },
-    { text: 'Attendance', icon: 'calendar-number-outline', href: '/staff/hr/attendance', page: 'attendance' },
-  ];
   return (
     <ScrollView contentContainerStyle={styles.detail}>
-      <View style={styles.group}>
-        {rows
-          .filter((r) => can(r.page))
-          .map((r, i) => (
-            <HubRow key={r.text} first={i === 0} icon={r.icon} text={r.text} onPress={() => router.push(r.href)} />
-          ))}
-      </View>
       <SectionLinks module="hr" embedded />
     </ScrollView>
   );
 }
 
-function HubRow({ icon, text, onPress, first, external }: { icon: IconName; text: string; onPress: () => void; first: boolean; external?: boolean }) {
-  return (
-    <Pressable accessibilityRole={external ? 'link' : 'button'} accessibilityLabel={text} onPress={onPress} style={({ pressed }) => [styles.item, !first && styles.divider, pressed && styles.pressed]}>
-      <Icon name={icon} color={colors.primary} />
-      <AppText variant="bodyStrong" style={styles.flex}>
-        {text}
-      </AppText>
-      <Icon name={external ? 'open-outline' : 'chevron-forward'} size={sizes.iconSm} color={colors.textSecondary} />
-    </Pressable>
-  );
-}
 
-export function StaffHrSection() {
-  const { section } = useLocalSearchParams<{ section: string }>();
+export function StaffHrSection({ section: forced }: { section?: string } = {}) {
+  const params = useLocalSearchParams<{ section: string }>();
+  const section = forced ?? params.section;
   const map: Record<string, { title: string; page: string; body: React.ReactElement }> = {
     requests: { title: 'My requests', page: 'requests', body: <RequestsWithCalendar mine><MyRequests /></RequestsWithCalendar> },
     review: { title: 'Requests to review', page: 'requests', body: <RequestsWithCalendar mine={false}><ReviewQueue /></RequestsWithCalendar> },

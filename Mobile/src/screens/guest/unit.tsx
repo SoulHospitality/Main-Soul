@@ -20,6 +20,7 @@ import { useFormat, useI18n, useT } from '@/i18n';
 import { useSiteT, type SiteT } from '@/i18n/site';
 import { colors, fonts, radii, screenPadding, spacing } from '@/theme';
 import { SaveButton } from './shared';
+import { photo } from '@/lib/photo';
 
 const REGULATION_KEYS = ['listing.reg0', 'listing.reg1', 'listing.reg2', 'listing.reg3', 'listing.reg4'];
 
@@ -200,7 +201,7 @@ export function UnitDetails() {
               contentContainerStyle={styles.photoRail}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityRole="imagebutton" accessibilityLabel={st('listing.photoAlt', { title: u.title, n: index + 1 })} onPress={() => setGallery(true)} style={[styles.photo, { width: photoW }]}>
-                  <Image source={{ uri: item }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                  <Image source={{ uri: photo(item, 1080) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
                 </Pressable>
               )}
             />
@@ -398,7 +399,7 @@ export function UnitDetails() {
             keyExtractor={(p) => p}
             contentContainerStyle={[styles.galleryList, { paddingBottom: insets.bottom + spacing.xl }]}
             renderItem={({ item, index }) => (
-              <Image source={{ uri: item }} style={styles.galleryPhoto} contentFit="cover" transition={200} accessibilityLabel={st('listing.photoAlt', { title: u.title, n: index + 1 })} />
+              <Image source={{ uri: photo(item, 1440) }} style={styles.galleryPhoto} contentFit="cover" transition={200} accessibilityLabel={st('listing.photoAlt', { title: u.title, n: index + 1 })} />
             )}
           />
         </View>

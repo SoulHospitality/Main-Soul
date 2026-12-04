@@ -1,31 +1,53 @@
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
+import { PmsDock, PmsFrame, PmsTopBar, useOpenNav } from '@/components/pms/frame';
 import { useSession } from '@/auth/session-store';
-import type { IconName } from '@/components/ui';
-import { staffTabs, type StaffTabKey } from '@/pms/access';
-import { TabBar } from '@/screens/tab-bar';
+import { pmsDock } from '@/pms/nav';
+import { InTabContext } from '@/screens/staff/shared';
+import { pmsColors } from '@/theme/pms';
 
-const TABS: Record<StaffTabKey, { route: string; label: string; icon: IconName }> = {
-  dashboard: { route: 'index', label: 'Dashboard', icon: 'grid-outline' },
-  inbox: { route: 'inbox', label: 'Inbox', icon: 'chatbubbles-outline' },
-  bookings: { route: 'bookings', label: 'Bookings', icon: 'calendar-outline' },
-  operations: { route: 'operations', label: 'Operations', icon: 'construct-outline' },
-  more: { route: 'more', label: 'More', icon: 'ellipsis-horizontal-circle-outline' },
+/** Every page that can sit in someone's dock is a tab route; the dock shows that person's four (website rule). */
+const ROUTES = ['index', 'clock', 'inbox', 'bookings', 'schedule', 'operations', 'attendance', 'requests', 'units', 'payslip', 'more'] as const;
+const ROUTE_OF: Record<string, string> = {
+  '/staff': 'index',
+  '/staff/clock': 'clock',
+  '/staff/inbox': 'inbox',
+  '/staff/bookings': 'bookings',
+  '/staff/schedule': 'schedule',
+  '/staff/operations': 'operations',
+  '/staff/attendance': 'attendance',
+  '/staff/requests': 'requests',
+  '/staff/units': 'units',
+  '/staff/payslip': 'payslip',
 };
 
-/** Five tabs at most; a tab the role can't use is not shown and its route can't be opened. */
+/**
+ * The staff side, framed like the website PMS on a phone: header (menu, Soul · <role> PMS, notifications, avatar)
+ * on top, the role's dock at the bottom, the navy side menu with every section behind Menu.
+ */
 export default function StaffTabsLayout() {
   const user = useSession((s) => s.staffUser);
-  const allowed = staffTabs(user);
-  const items = allowed.map((key) => ({ key, ...TABS[key] }));
+  const openNav = useOpenNav();
+  const dock = pmsDock(user);
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar state={props.state} navigateToTab={props.navigateToTab} items={items} />}>
-      {(Object.keys(TABS) as StaffTabKey[]).map((key) => (
-        <Tabs.Screen
-          key={key}
-          name={TABS[key].route}
-          options={{ title: TABS[key].label, href: allowed.includes(key) || key === 'dashboard' ? undefined : null }}
-        />
-      ))}
-    </Tabs>
+    <PmsFrame>
+      <View style={{ flex: 1, backgroundColor: pmsColors.white }}>
+        <PmsTopBar />
+        <InTabContext value={true}>
+          <Tabs
+            screenOptions={{ headerShown: false, lazy: true }}
+            tabBar={(props) => {
+              const name = props.state.routes[props.state.index]?.name;
+              const active = dock.find((d) => 'href' in d.target && ROUTE_OF[String(d.target.href)] === name)?.path ?? '';
+              return <PmsDock active={active} onSelect={openNav} />;
+            }}
+          >
+            {ROUTES.map((route) => (
+              <Tabs.Screen key={route} name={route} />
+            ))}
+          </Tabs>
+        </InTabContext>
+      </View>
+    </PmsFrame>
   );
 }

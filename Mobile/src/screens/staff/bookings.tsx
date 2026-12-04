@@ -53,7 +53,7 @@ export function filterReservations(rows: Reservation[], filter: Filter, search: 
 
 export function StaffBookings() {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+    <SafeAreaView edges={['left', 'right']} style={styles.root}>
       <PageGate pages={['reservations', 'website_bookings', 'schedule']} what="Bookings">
         <BookingsHome />
       </PageGate>

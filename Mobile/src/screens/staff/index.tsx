@@ -27,7 +27,7 @@ export function StaffMore() {
   const [confirming, setConfirming] = useState(false);
   const modules = moreModules(user);
   return (
-    <ScreenContainer scroll>
+    <ScreenContainer scroll edges={['left', 'right']}>
       <StaffHeader title="More" />
       <View style={styles.profile}>
         <Avatar name={user?.full_name || user?.username || 'Staff'} size={sizes.avatarLg - 8} />
@@ -142,3 +142,4 @@ export { StaffSchedule } from './schedule';
 export { useStaffProfileRefresh } from './shared';
 export { StaffNewReservation } from './new-reservation';
 export { StaffClock } from './clock';
+export { StaffNotifications } from './notifications';

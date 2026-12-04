@@ -46,7 +46,7 @@ export function GuestProfile() {
   );
 
   const staffEntry = (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('profile.staff')} onPress={() => router.push('/staff-sign-in')} style={styles.staff}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('profile.staff')} onPress={() => router.push('/sign-in')} style={styles.staff}>
       <Icon name="briefcase-outline" size={sizes.iconSm} color={colors.textSecondary} />
       <AppText variant="secondary" style={styles.flex}>
         {t('profile.team')}

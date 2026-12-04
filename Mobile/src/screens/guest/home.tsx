@@ -21,6 +21,7 @@ import { env } from '@/config/env';
 import { useI18n } from '@/i18n';
 import { useSiteT, type SiteT } from '@/i18n/site';
 import { colors, fonts, radii, screenPadding, sizes, spacing } from '@/theme';
+import { photo } from '@/lib/photo';
 
 /** Website pictures used by the Home sections, served by the same server as the website. */
 const asset = (path: string) => `${env.apiUrl}${path}`;
@@ -138,7 +139,7 @@ function Destinations({ st }: { st: SiteT }) {
           style={styles.rail}
           renderItem={({ item, index }) => (
             <Pressable accessibilityRole="link" accessibilityLabel={`${item.name}, ${item.destination}`} onPress={() => open(item)} style={[styles.destCard, { width: cardW }]}>
-              <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+              <Image source={{ uri: photo(item.image, 900) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
               <View style={[StyleSheet.absoluteFill, styles.destShade]} />
               <View style={styles.destTop}>
                 <AppText variant="index" style={styles.onPhotoSoft}>
@@ -331,7 +332,7 @@ function Interlude({ st, height }: { st: SiteT; height: number }) {
           { animationName: { from: { transform: [{ scale: 1.25 }] }, to: { transform: [{ scale: 1.1 }] } }, animationDuration: 14000, animationFillMode: 'forwards', animationTimingFunction: CSS_EASE_OUT },
         ]}
       >
-        <Image source={{ uri: i?.image || asset('/soul-v2/interlude.jpg') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+        <Image source={{ uri: photo(i?.image, 1440) || asset('/soul-v2/interlude.jpg') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       </Animated.View>
       <View style={[StyleSheet.absoluteFill, styles.interludeShade]} />
       <View style={styles.pad}>
@@ -357,7 +358,7 @@ function HostCta({ st }: { st: SiteT }) {
   return (
     <View style={[styles.section, styles.pad]}>
       <View style={styles.hostPhoto}>
-        <Image source={{ uri: host?.image || asset('/soul-v2/interlude.jpg') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityLabel={st('home.hostImageAlt')} />
+        <Image source={{ uri: photo(host?.image, 1080) || asset('/soul-v2/interlude.jpg') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityLabel={st('home.hostImageAlt')} />
         <View style={[StyleSheet.absoluteFill, styles.hostShade]} />
         <View style={styles.hostChip}>
           <AppText variant="index" style={{ color: colors.onBand }}>

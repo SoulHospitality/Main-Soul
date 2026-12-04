@@ -1,414 +1,140 @@
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import type { StayRow } from '@/api/endpoints/pms';
 import { useDashboardStats, useInboxBadge, useReservations } from '@/api/pms-queries';
+import { useAttendance, useCleans, useOpsCheckins, useOpsCheckouts, useRequests } from '@/api/week4-queries';
 import { useSession } from '@/auth/session-store';
-import { todayInCairo } from '@/booking/stay';
-import { PressScale } from '@/components/motion';
-import { AppText, Avatar, Icon, StatusBadge, type IconName } from '@/components/ui';
-import { canOpenPage, canSeeDashboardStats, visibleModules, type ModuleKey } from '@/pms/access';
-import { useSocketStatus } from '@/realtime/socket';
-import { colors, radii, screenPadding, shadows, sizes, spacing } from '@/theme';
-import { LoadError, money, SkeletonRows } from './shared';
+import { addDays, todayInCairo } from '@/booking/stay';
+import { PageHead, StatCard } from '@/components/pms/kit';
+import { AppText, type IconName } from '@/components/ui';
+import { canOpenPage, canSeeDashboardStats } from '@/pms/access';
+import { useStaffNotifications } from '@/pms/notifications';
+import { pmsColors, pmsFonts, usePmsTheme, type PmsTone } from '@/theme/pms';
+import { ListRow, LoadError, money, SkeletonRows } from './shared';
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'CEO',
-  reservations: 'Reservations',
-  reservations_web: 'Website reservations',
-  reservations_manual: 'Reservations',
-  reservations_manager: 'Reservations manager',
-  operations: 'Operations',
-  operations_supervisor: 'Operations manager',
-  hr: 'HR',
-  hr_supervisor: 'HR manager',
-  finance: 'Finance',
-  finance_manager: 'Finance manager',
-  owners_relations: 'Owner experience',
-  resale: 'Resale',
-  resale_manager: 'Resale manager',
-  unit_acquisition_agent: 'Unit acquisition',
-  unit_acquisition_manager: 'Unit acquisition manager',
-  marketing_pr: 'Marketing & PR',
-  web_developer: 'Web developer',
-};
-
-const MODULE_ROUTES: Partial<Record<ModuleKey, Href>> = {
-  inbox: '/staff/inbox',
-  bookings: '/staff/bookings',
-  operations: '/staff/operations',
-  crm: '/staff/section/crm',
-  inventory: '/staff/section/inventory',
-  promo_codes: '/staff/promo',
-  hr: '/staff/hr',
-};
-
-/** EGP 1,284,000 → "EGP 1.28M" so dashboard figures fit; the full amount stays in the accessibility label. */
-function compactMoney(n: number) {
-  const v = Number(n) || 0;
-  if (Math.abs(v) >= 1e6) return `EGP ${Number((v / 1e6).toFixed(2))}M`;
-  if (Math.abs(v) >= 1e4) return `EGP ${Math.round(v / 1e3)}K`;
-  return money(v);
+interface Tile {
+  key: string;
+  label: string;
+  value: string | number;
+  hint?: string;
+  icon?: IconName;
+  tone?: PmsTone;
+  href?: Href;
 }
 
-function greeting(hour = new Date().getHours()) {
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-}
-
-const LIVE: Record<ReturnType<typeof useSocketStatus>, { color: string; text: string }> = {
-  live: { color: '#5fd39a', text: 'Live' },
-  connecting: { color: colors.onBandSoft, text: 'Connecting' },
-  offline: { color: '#f5b65c', text: 'Reconnecting' },
-  failed: { color: '#ff8a80', text: 'Offline' },
-};
+const longDate = () => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date());
+const d10 = (s: string | null | undefined) => String(s ?? '').slice(0, 10);
 
 /**
- * Every staff member's home. The full dashboard (KPIs, arrivals, departures, units at risk) only for people with
- * the Dashboard page; others get today's arrivals and departures from their own reservations and their inbox.
- * Money appears only when the server sends it (finance roles).
+ * The website PMS dashboard on a phone: "Welcome back" heading, then stat cards. The CEO sees the business numbers
+ * (units, occupancy, ADR, reservations, today's arrivals and departures); everyone else sees the numbers of their
+ * own work: arrivals and departures, cleaning, chats waiting, requests to review, who is late, their bookings.
  */
 export function StaffDashboard() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { staffUser, offline } = useSession();
-  const live = LIVE[useSocketStatus()];
-  const full = canSeeDashboardStats(staffUser);
-  const seesReservations = canOpenPage(staffUser, 'reservations');
-  const seesInbox = canOpenPage(staffUser, 'inbox');
-  const stats = useDashboardStats();
-  const reservations = useReservations(!full);
-  const badge = useInboxBadge();
-  const [today_, setTab] = useState<'arriving' | 'leaving'>('arriving');
-  const name = staffUser?.full_name || staffUser?.username || 'there';
+  const qc = useQueryClient();
+  const theme = usePmsTheme();
+  const user = useSession((s) => s.staffUser);
+  const ceo = canSeeDashboardStats(user);
+  const can = (p: string) => canOpenPage(user, p);
   const today = todayInCairo();
-  const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date());
 
-  // Without the dashboard page: today's arrivals/departures from the person's own (server-scoped) list.
-  const own = useMemo(() => {
-    if (full || !reservations.data) return null;
-    const live_ = reservations.data.filter((r) => r.status !== 'cancelled');
-    const toRow = (r: (typeof live_)[number]): StayRow => ({ id: r.id, guest_name: r.guest_name, unit_name: r.unit_name ?? 'Unit', project: r.project ?? '' });
-    return {
-      arrivals: live_.filter((r) => String(r.check_in).slice(0, 10) === today).map(toRow),
-      departures: live_.filter((r) => String(r.check_out).slice(0, 10) === today).map(toRow),
-    };
-  }, [full, reservations.data, today]);
+  const stats = useDashboardStats();
+  const inbox = useInboxBadge();
+  const checkins = useOpsCheckins('today');
+  const checkouts = useOpsCheckouts('today');
+  const cleans = useCleans('today');
+  const reservations = useReservations(!ceo);
+  const leave = useRequests('leave', false);
+  const wfh = useRequests('wfh', false);
+  const loans = useRequests('loan', false);
+  const att = useAttendance(Number(today.slice(0, 4)), Number(today.slice(5, 7)));
+  const notes = useStaffNotifications();
 
-  const refreshing = stats.isRefetching || reservations.isRefetching || badge.isRefetching;
-  const refresh = () => {
-    if (full) void stats.refetch();
-    else if (seesReservations) void reservations.refetch();
-    if (seesInbox) void badge.refetch();
-  };
-  const openBooking = seesReservations ? (id: number) => router.push(`/staff/bookings/${id}`) : undefined;
-  const shortcuts = visibleModules(staffUser).filter((m) => m.key !== 'dashboard' && MODULE_ROUTES[m.key]);
-  const s = stats.data;
-
-  const arrivals = full ? s?.calendar.checkinsToday : own?.arrivals;
-  const departures = full ? s?.calendar.checkoutsToday : own?.departures;
-  const loadingDay = full ? !s && !stats.error : seesReservations && !own && !reservations.error;
-  const dayError = full ? (!s ? stats.error : null) : !own ? reservations.error : null;
-
-  const tiles: { icon: IconName; label: string; value: string | number; tone?: 'warning'; onPress?: () => void }[] = [];
-  if (full && s) {
-    tiles.push({ icon: 'log-in-outline', label: 'Arrivals today', value: s.calendar.checkinsCount });
-    tiles.push({ icon: 'log-out-outline', label: 'Departures today', value: s.calendar.checkoutsCount });
-    tiles.push({ icon: 'pie-chart-outline', label: 'Occupancy this month', value: `${s.kpis.occupancy_rate_pct}%` });
-    tiles.push({ icon: 'calendar-outline', label: 'Arrivals next 7 days', value: s.calendar.upcomingCheckins });
-  } else if (own) {
-    tiles.push({ icon: 'log-in-outline', label: 'Your arrivals today', value: own.arrivals.length });
-    tiles.push({ icon: 'log-out-outline', label: 'Your departures today', value: own.departures.length });
+  const tiles: Tile[] = [];
+  if (ceo && stats.data) {
+    const k = stats.data.kpis;
+    tiles.push(
+      { key: 'units', label: 'Total units', value: stats.data.units.total, hint: `${stats.data.projectStats.length} projects`, icon: 'business-outline', href: '/staff/units' },
+      { key: 'occ', label: 'Occupancy (MTD)', value: `${Math.round(k.occupancy_rate_pct)}%`, hint: `${k.booked_nights} / ${k.available_nights} nights`, icon: 'calendar-outline' },
+      { key: 'adr', label: 'ADR', value: money(k.adr ?? 0), hint: `RevPAR ${money(k.revpar ?? 0)}`, icon: 'trending-up-outline' },
+      { key: 'res', label: 'Total reservations', value: stats.data.reservations.total, hint: 'Across all projects', icon: 'calendar-number-outline', href: '/staff/bookings' },
+      { key: 'in', label: 'Check-ins today', value: stats.data.calendar.checkinsCount, hint: stats.data.calendar.checkinsCount ? undefined : 'No arrivals today', icon: 'log-in-outline', href: '/staff/operations' },
+      { key: 'out', label: 'Check-outs today', value: stats.data.calendar.checkoutsCount, hint: stats.data.calendar.checkoutsCount ? undefined : 'No departures today', icon: 'log-out-outline', href: '/staff/operations' },
+    );
+    if (k.units_not_ready_today) tiles.push({ key: 'risk', label: 'Units not ready', value: k.units_not_ready_today, hint: 'Guests arriving today', tone: 'red', href: '/staff/operations' });
   }
-  if (seesInbox) {
-    tiles.push({
-      icon: 'chatbubbles-outline',
-      label: 'Chats waiting for a reply',
-      value: badge.data ?? (badge.isLoading ? '…' : '—'),
-      tone: badge.data ? 'warning' : undefined,
-      onPress: () => router.navigate('/staff/inbox'),
-    });
+  if (!ceo && can('ops_checkins')) {
+    const inTodo = (checkins.data ?? []).filter((c) => !c.ops_handed_over && c.status !== 'cancelled').length;
+    const outTodo = (checkouts.data ?? []).filter((c) => c.status !== 'checked_out' && c.status !== 'cancelled').length;
+    tiles.push(
+      { key: 'in', label: 'Check-ins', value: inTodo, hint: `${checkins.data?.length ?? 0} arrivals today`, icon: 'key-outline', href: '/staff/operations' },
+      { key: 'out', label: 'Checkouts', value: outTodo, hint: `${checkouts.data?.length ?? 0} departures today`, icon: 'exit-outline', href: '/staff/operations' },
+    );
   }
+  if (!ceo && can('hk_today')) {
+    const toClean = (cleans.data ?? []).filter((t) => !t.cleaned).length;
+    tiles.push({ key: 'clean', label: 'Cleans', value: toClean, hint: `${cleans.data?.length ?? 0} today`, icon: 'sparkles-outline', href: '/staff/operations' });
+  }
+  if (can('inbox') && inbox.data != null) tiles.push({ key: 'inbox', label: 'Chats waiting', value: inbox.data, hint: 'Need a reply', icon: 'chatbubbles-outline', tone: inbox.data ? 'amber' : undefined, href: '/staff/inbox' });
+  if (!ceo && can('reservations') && reservations.data) {
+    const live = reservations.data.filter((r) => r.status !== 'cancelled');
+    const week = addDays(today, 7);
+    tiles.push(
+      { key: 'arrivals', label: 'Arrivals this week', value: live.filter((r) => d10(r.check_in) >= today && d10(r.check_in) <= week).length, icon: 'calendar-outline', href: '/staff/bookings' },
+      { key: 'pending', label: 'Pending payment', value: live.filter((r) => r.payment_status === 'pending' || r.payment_status === 'partial').length, tone: 'amber', href: '/staff/bookings' },
+      { key: 'confirmed', label: 'Confirmed', value: live.filter((r) => r.status === 'confirmed').length, tone: 'green', href: '/staff/bookings' },
+    );
+  }
+  if (can('requests')) {
+    const review = [...(leave.data ?? []), ...(wfh.data ?? []), ...(loans.data ?? [])].filter((r) => r.status === 'pending' && (r.can_review_slots?.length ?? 0) > 0).length;
+    if (review || ceo) tiles.push({ key: 'review', label: 'Requests to review', value: review, icon: 'document-text-outline', tone: review ? 'amber' : undefined, href: '/staff/hr/review' });
+  }
+  if (can('attendance') && att.data) {
+    const todayCells = Object.entries(att.data.cells).filter(([k]) => k.endsWith(`|${today}`)).map(([, c]) => c.status);
+    tiles.push(
+      { key: 'late', label: 'Late today', value: todayCells.filter((s) => s === 'late').length, tone: 'amber', href: '/staff/attendance' },
+      { key: 'absent', label: 'No show today', value: todayCells.filter((s) => s === 'no_show' || s === 'absent').length, tone: 'red', href: '/staff/attendance' },
+      { key: 'leave', label: 'On holiday today', value: todayCells.filter((s) => s === 'holiday').length, tone: 'sky', href: '/staff/attendance' },
+    );
+  }
+  if (notes.data) tiles.push({ key: 'notes', label: 'Notifications', value: notes.data.unreadCount, hint: 'Unread', icon: 'notifications-outline', href: '/staff/notifications' });
+
+  const loading = (ceo && stats.isLoading) || (!tiles.length && (checkins.isLoading || reservations.isLoading || inbox.isLoading));
+  const refreshing = stats.isRefetching || checkins.isRefetching || reservations.isRefetching;
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['pms'] });
+  const arrivals: StayRow[] = ceo ? (stats.data?.calendar.checkinsToday ?? []) : [];
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.onBand} progressViewOffset={insets.top} />}
-    >
-      {/* The navy band: who you are, what day it is, and whether live updates are on. */}
-      <View style={[styles.band, { paddingTop: insets.top + spacing.md }]}>
-        <View style={styles.bandRow}>
-          <Avatar name={name} />
-          <View style={styles.flex}>
-            <AppText variant="caption" style={styles.onBandSoft}>
-              {dateLine}
-            </AppText>
-            <AppText variant="heading" numberOfLines={1} style={styles.onBand} accessibilityRole="header">
-              {greeting()}, {name.split(' ')[0]}
-            </AppText>
-            <AppText variant="caption" style={styles.onBandSoft}>
-              {ROLE_LABELS[staffUser?.role ?? ''] ?? staffUser?.role}
-            </AppText>
-          </View>
-          <View style={styles.livePill} accessibilityLabel={`Live updates: ${live.text}`}>
-            <View style={[styles.liveDot, { backgroundColor: live.color }]} />
-            <AppText variant="caption" style={styles.onBand}>
-              {live.text}
-            </AppText>
-          </View>
+    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accent} />}>
+      <PageHead eyebrow={`${theme.eyebrow} · Dashboard`} title="Dashboard" subtitle={`Welcome back, ${user?.full_name || user?.username || ''} — ${longDate()}`} />
+      {loading ? (
+        <SkeletonRows count={4} />
+      ) : ceo && stats.error ? (
+        <LoadError error={stats.error} what="the dashboard" onRetry={() => void stats.refetch()} />
+      ) : (
+        <View style={styles.tiles}>
+          {tiles.map((t) => (
+            <StatCard key={t.key} label={t.label} value={t.value} hint={t.hint} icon={t.icon} tone={t.tone} onPress={t.href ? () => router.push(t.href!) : undefined} />
+          ))}
         </View>
-        {offline ? (
-          <View style={styles.offline}>
-            <StatusBadge tone="warning" label="Offline: showing your last session" />
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.body}>
-        {tiles.length ? (
-          <View style={styles.grid}>
-            {tiles
-              .filter((t) => !t.onPress)
-              .map((t) => (
-                <Tile key={t.label} {...t} />
-              ))}
-            {/* Chats waiting: a slim banner across the width, because it leads somewhere. */}
-            {tiles
-              .filter((t) => t.onPress)
-              .map((t) => (
-                <PressScale key={t.label} accessibilityRole="button" accessibilityLabel={`${t.label}: ${t.value}`} onPress={t.onPress} style={styles.banner}>
-                  <View style={[styles.tileIcon, { backgroundColor: t.tone === 'warning' ? colors.warningTint : colors.surfaceSelected, marginBottom: 0 }]}>
-                    <Icon name={t.icon} size={sizes.iconSm} color={t.tone === 'warning' ? colors.warning : colors.primary} />
-                  </View>
-                  <AppText variant="bodyStrong" style={styles.flex}>
-                    {t.label}
-                  </AppText>
-                  <AppText variant="heading" style={t.tone === 'warning' ? { color: colors.warning } : undefined}>
-                    {t.value}
-                  </AppText>
-                  <Icon name="chevron-forward" size={16} color={colors.placeholder} />
-                </PressScale>
-              ))}
-          </View>
-        ) : loadingDay ? (
-          <SkeletonRows count={2} />
-        ) : null}
-
-        {full && s?.kpis.units_not_ready_today ? (
-          <Pressable
-            accessibilityRole="summary"
-            accessibilityLabel={`Units not ready for today's guests: ${s.kpis.units_not_ready_today}`}
-            style={styles.alert}
-          >
-            <Icon name="alert-circle" color={colors.danger} />
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong" style={{ color: colors.danger }}>
-                {s.kpis.units_not_ready_today === 1 ? '1 unit not ready' : `${s.kpis.units_not_ready_today} units not ready`}
-              </AppText>
-              <AppText variant="meta">Guests arrive today and cleaning isn’t finished.</AppText>
-            </View>
-          </Pressable>
-        ) : null}
-
-        {full && s?.finance ? (
-          <View style={styles.moneyCard}>
-            <AppText variant="overline">This month</AppText>
-            <View style={styles.moneyRow}>
-              <View style={styles.flex} accessible accessibilityLabel={`Revenue this month: ${money(s.finance.monthRevenue)}`}>
-                <AppText variant="stat">{compactMoney(s.finance.monthRevenue)}</AppText>
-                <AppText variant="meta">Revenue</AppText>
-              </View>
-              <View style={styles.moneyDivider} />
-              <View style={styles.flex} accessible accessibilityLabel={`Still to collect: ${money(s.finance.pendingPayments)}`}>
-                <AppText variant="stat" style={{ color: colors.warning }}>
-                  {compactMoney(s.finance.pendingPayments)}
-                </AppText>
-                <AppText variant="meta">Still to collect</AppText>
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        {full || seesReservations ? (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <AppText variant="heading">Today</AppText>
-              <View style={styles.segment} accessibilityRole="tablist">
-                {(
-                  [
-                    ['arriving', `Arriving${arrivals ? ` ${arrivals.length}` : ''}`],
-                    ['leaving', `Leaving${departures ? ` ${departures.length}` : ''}`],
-                  ] as const
-                ).map(([key, text]) => (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: today_ === key }}
-                    onPress={() => setTab(key)}
-                    hitSlop={{ top: 6, bottom: 6 }}
-                    style={[styles.segmentItem, today_ === key && styles.segmentOn]}
-                  >
-                    <AppText variant="caption" style={today_ === key ? styles.segmentTextOn : undefined}>
-                      {text}
-                    </AppText>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-            {dayError ? (
-              <LoadError error={dayError} what={full ? 'the dashboard' : 'your reservations'} onRetry={() => (full ? void stats.refetch() : void reservations.refetch())} />
-            ) : loadingDay ? (
-              <SkeletonRows count={2} />
-            ) : (
-              <StayList rows={(today_ === 'arriving' ? arrivals : departures) ?? []} onOpen={openBooking} empty={today_ === 'arriving' ? 'No arrivals today.' : 'No departures today.'} kind={today_} />
-            )}
-          </View>
-        ) : null}
-
-        {full && s?.unitsAtRisk.length ? (
-          <View style={styles.section}>
-            <AppText variant="heading">Not ready yet</AppText>
-            <StayList rows={s.unitsAtRisk} onOpen={openBooking} empty="" kind="arriving" />
-          </View>
-        ) : null}
-
-        {shortcuts.length ? (
-          <View style={styles.section}>
-            <AppText variant="heading">Go to</AppText>
-            <View style={styles.shortcuts}>
-              {shortcuts.map((m) => (
-                <PressScale key={m.key} accessibilityRole="button" accessibilityLabel={m.label} onPress={() => router.navigate(MODULE_ROUTES[m.key]!)} style={styles.shortcut}>
-                  <View style={styles.shortcutIcon}>
-                    <Icon name={m.icon} color={colors.primary} />
-                  </View>
-                  <AppText variant="caption" numberOfLines={2} style={styles.shortcutText}>
-                    {m.label}
-                  </AppText>
-                </PressScale>
-              ))}
-            </View>
-          </View>
-        ) : null}
-      </View>
+      )}
+      {arrivals.length ? (
+        <View style={styles.block}>
+          <AppText style={styles.blockTitle}>Arriving today</AppText>
+          {arrivals.map((r) => (
+            <ListRow key={r.id} avatar={r.guest_name || 'Guest'} title={r.guest_name || `Booking #${r.id}`} subtitle={[r.unit_name, r.project].filter(Boolean).join(' · ')} onPress={() => router.push(`/staff/bookings/${r.id}`)} />
+          ))}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
 
-function Tile({ icon, label, value, tone, onPress }: { icon: IconName; label: string; value: string | number; tone?: 'warning'; onPress?: () => void }) {
-  const accent = tone === 'warning' ? colors.warning : colors.primary;
-  const body = (
-    <>
-      <View style={[styles.tileIcon, { backgroundColor: tone === 'warning' ? colors.warningTint : colors.surfaceSelected }]}>
-        <Icon name={icon} size={sizes.iconSm} color={accent} />
-      </View>
-      <AppText variant="stat" style={tone === 'warning' ? { color: colors.warning } : undefined}>
-        {value}
-      </AppText>
-      <AppText variant="meta" numberOfLines={2}>
-        {label}
-      </AppText>
-    </>
-  );
-  return onPress ? (
-    <PressScale accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={styles.tile}>
-      {body}
-    </PressScale>
-  ) : (
-    <View accessible accessibilityRole="summary" accessibilityLabel={`${label}: ${value}`} style={styles.tile}>
-      {body}
-    </View>
-  );
-}
-
-function StayList({ rows, empty, onOpen, kind }: { rows: StayRow[]; empty: string; onOpen?: (id: number) => void; kind: 'arriving' | 'leaving' }) {
-  if (!rows.length) {
-    return (
-      <View style={styles.emptyDay}>
-        <Icon name={kind === 'arriving' ? 'sunny-outline' : 'moon-outline'} color={colors.textSecondary} />
-        <AppText variant="meta">{empty}</AppText>
-      </View>
-    );
-  }
-  return (
-    <View style={styles.group}>
-      {rows.map((r, i) => (
-        <Pressable
-          key={`${r.id}-${i}`}
-          accessibilityRole={onOpen ? 'button' : undefined}
-          accessibilityLabel={`${r.guest_name ?? 'Guest'}, ${r.unit_name}, ${r.project}`}
-          disabled={!onOpen}
-          onPress={() => onOpen?.(r.id)}
-          style={({ pressed }) => [styles.stay, i > 0 && styles.divider, pressed && styles.pressed]}
-        >
-          <Avatar name={r.guest_name || 'Guest'} size={sizes.avatarSm + 4} />
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
-              {r.guest_name || 'Guest'}
-            </AppText>
-            <AppText variant="meta" numberOfLines={1}>
-              {[r.unit_name, r.project].filter(Boolean).join(' · ')}
-            </AppText>
-          </View>
-          <Icon name={kind === 'arriving' ? 'log-in-outline' : 'log-out-outline'} size={sizes.iconSm} color={colors.textSecondary} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.page },
-  content: { paddingBottom: spacing.xxxl },
-  flex: { flex: 1 },
-  band: { backgroundColor: colors.band, paddingHorizontal: screenPadding, paddingBottom: spacing.xxl + spacing.lg },
-  bandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  onBand: { color: colors.onBand },
-  onBandSoft: { color: colors.onBandSoft },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.12)' },
-  liveDot: { width: 7, height: 7, borderRadius: 4 },
-  offline: { marginTop: spacing.sm },
-  body: { marginTop: -(spacing.xxl + spacing.xs), paddingHorizontal: screenPadding, gap: spacing.lg },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    gap: 2,
-    padding: spacing.sm + 2,
-    borderRadius: radii.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    boxShadow: shadows.raised,
-  },
-  banner: {
-    flexBasis: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.md - 2,
-    borderRadius: radii.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
-  tileIcon: { width: 34, height: 34, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xxs },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md - 2, borderRadius: radii.lg, backgroundColor: colors.dangerTint },
-  moneyCard: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, boxShadow: shadows.card },
-  moneyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  moneyDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
-  section: { gap: spacing.sm },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: radii.full, backgroundColor: colors.surfaceMuted },
-  segmentItem: { paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface, boxShadow: shadows.card },
-  segmentTextOn: { color: colors.text },
-  group: { backgroundColor: colors.surface, borderRadius: radii.lg, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.card },
-  stay: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 60, paddingHorizontal: spacing.md - 2, paddingVertical: spacing.xs },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  pressed: { backgroundColor: colors.surfaceSelected },
-  emptyDay: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface },
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
-  shortcut: { width: '25%', alignItems: 'center', gap: spacing.xxs, paddingHorizontal: 2 },
-  shortcutIcon: { width: 52, height: 52, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, boxShadow: shadows.card, alignItems: 'center', justifyContent: 'center' },
-  shortcutText: { textAlign: 'center', color: colors.text },
+  page: { padding: 16, paddingBottom: 40, gap: 16 },
+  tiles: { gap: 12 },
+  block: { gap: 8 },
+  blockTitle: { fontFamily: pmsFonts.semibold, fontSize: 17, color: pmsColors.ink, marginTop: 4 },
 });

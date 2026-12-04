@@ -9,6 +9,7 @@ import { useFormat } from '@/i18n';
 import { useSiteT } from '@/i18n/site';
 import { colors, fonts, radii, spacing } from '@/theme';
 import { SaveButton } from '../../screens/guest/shared';
+import { photo } from '@/lib/photo';
 
 /** Photos in the website card's order: cover first, then the rest, at most six (Client/src/components/ListingCard.jsx). */
 export function cardPhotos(u: Pick<UnitSummary, 'cover_url' | 'photo_urls'>): string[] {
@@ -63,12 +64,12 @@ export function ListingCard({ unit, onPress, swipe = false }: { unit: UnitSummar
             keyExtractor={(p) => p}
             onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}
             renderItem={({ item }) => (
-              <Image source={{ uri: item }} style={{ width: size.w, height: size.h }} contentFit="cover" transition={200} recyclingKey={item} />
+              <Image source={{ uri: photo(item, 720) }} style={{ width: size.w, height: size.h }} contentFit="cover" transition={200} recyclingKey={item} />
             )}
             style={StyleSheet.absoluteFill}
           />
         ) : photos[0] ? (
-          <Image source={{ uri: photos[0] }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+          <Image source={{ uri: photo(photos[0], 720) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
         ) : (
           <View style={styles.noPhoto}>
             <AppText variant="secondary">{st('listing.noPhoto')}</AppText>

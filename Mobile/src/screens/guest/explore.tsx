@@ -122,6 +122,11 @@ export function GuestExplore() {
         contentContainerStyle={[styles.list, { paddingTop: insets.top + 88, paddingBottom: 140 }]}
         ItemSeparatorComponent={() => <View style={{ height: 48 }} />}
         renderItem={({ item }) => <ListingCard unit={item} swipe onPress={() => router.push(`/guest/unit/${item.slug}`)} />}
+        // Big photo cards: render a few at a time and drop the ones far off screen (smoother scrolling).
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        windowSize={7}
+        removeClippedSubviews
         onEndReachedThreshold={0.6}
         onEndReached={() => units.hasNextPage && !units.isFetchingNextPage && units.fetchNextPage()}
         refreshControl={<RefreshControl refreshing={units.isRefetching && !units.isFetchingNextPage} onRefresh={() => void units.refetch()} tintColor={colors.primary} />}

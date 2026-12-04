@@ -31,6 +31,13 @@ const NATIVE: { module: ModuleKey; page: string; title: string; icon: IconName; 
   { module: 'bookings', page: 'schedule', title: 'Schedule', icon: 'grid-outline', href: '/staff/schedule' },
   { module: 'operations', page: 'ops_checkins', title: 'Today: check-ins, check-outs, cleaning', icon: 'construct-outline', href: '/staff/operations' },
   { module: 'operations', page: 'hk_today', title: 'Today: cleaning', icon: 'sparkles-outline', href: '/staff/operations' },
+  { module: 'promo_codes', page: 'promo_codes', title: 'Promo codes', icon: 'pricetag-outline', href: '/staff/promo' },
+  { module: 'hr', page: 'clock_in', title: 'Clock in / out', icon: 'finger-print-outline', href: '/staff/clock' },
+  { module: 'hr', page: 'requests', title: 'My requests', icon: 'document-text-outline', href: '/staff/hr/requests' },
+  { module: 'hr', page: 'requests', title: 'Requests to review', icon: 'checkmark-done-outline', href: '/staff/hr/review' },
+  { module: 'hr', page: 'attendance', title: 'Attendance', icon: 'calendar-number-outline', href: '/staff/hr/attendance' },
+  { module: 'hr', page: 'users', title: 'Staff directory', icon: 'people-outline', href: '/staff/hr/directory' },
+  { module: 'hr', page: 'payslip', title: 'My payslip', icon: 'receipt-outline', href: '/staff/hr/payslip' },
 ];
 
 // ---------------- Module hub: every page of a website section ----------------
@@ -52,11 +59,13 @@ export function StaffSection() {
 }
 
 /** The list of pages in a section that this person may open (also embedded at the bottom of tab screens). */
-export function SectionLinks({ module, exclude, embedded }: { module: ModuleKey; exclude?: string; embedded?: boolean }) {
+export function SectionLinks({ module, exclude, embedded, skipPages = [] }: { module: ModuleKey; exclude?: string; embedded?: boolean; skipPages?: string[] }) {
   const router = useRouter();
   const user = useSession((s) => s.staffUser);
   const seen = new Set<string>();
-  const native = NATIVE.filter((n) => n.module === module && canOpenPage(user, n.page) && String(n.href) !== exclude && !seen.has(String(n.href)) && seen.add(String(n.href)));
+  const native = NATIVE.filter(
+    (n) => n.module === module && canOpenPage(user, n.page) && !skipPages.includes(n.page) && String(n.href) !== exclude && !seen.has(String(n.href)) && seen.add(String(n.href))
+  );
   const records = recordPagesFor(user, module);
   const web = websiteOnlyFor(user, module);
   const rows = [
