@@ -88,8 +88,8 @@ Questionnaire answers: no violence, no sexual content, no gambling, no drugs, us
 1. **Google Play** ($25 once): create the developer account (organisation, needs the D-U-N-S number) → create app "Soul Hospitality" → fill the sections above → upload the AAB from the production build to **Internal testing** → after testing, promote to Production. New personal accounts need 12 testers for 14 days first; an organisation account doesn't.
 2. **Android push**: create a Firebase project, add the Android app `co.soulhospitality.app`, download `google-services.json`, add it on expo.dev → project → Environment variables as a **file** variable named `GOOGLE_SERVICES_JSON` (production and preview), and upload the FCM V1 service-account key in expo.dev → Credentials → Android. Never commit the file (it's git-ignored). Then rebuild. Until then staff notifications work only in the in-app bell on Android.
 3. **App Store** ($99 a year): enrol as an organisation (D-U-N-S) → then `npx eas-cli build -p ios --profile production` (EAS creates the certificates) → `npx eas-cli submit -p ios` → TestFlight → fill the listing → submit for review.
-4. **App updates without the stores (EAS Update)**: changes to screens, text, styles and images reach installed apps from :
-   - Test first:  (reaches the preview APK).
-   - Then:  (reaches store installs).
+4. **App updates without the stores (EAS Update)**: changes to screens, text, styles and images reach installed apps. From `Mobile/`:
+   - Test first: `npm run update:preview -- -m "what changed"` (reaches the preview APK).
+   - Then: `npm run update:production -- -m "what changed"` (reaches store installs).
    - Phones download it in the background and show it the next time the app is opened from closed (up to two cold starts).
-   - Native changes (a new package with native code, permissions, icon, splash, app.config changes) still need a new store build, **and  in app.config.ts must go up** (1.0.0 → 1.0.1): an update only reaches builds with the same version.
+   - Native changes (a new package with native code, permissions, icon, splash, app.config changes) still need a new store build, **and `version` in app.config.ts must go up** (1.0.0 → 1.0.1): an update only reaches builds with the same version.
