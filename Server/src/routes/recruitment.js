@@ -34,6 +34,17 @@ function parseBool(value, fallback = true) {
   return fallback;
 }
 
+/** What's wrong with an application's contact details, or null. Name, phone and email are all required (and a CV). */
+function applicantError({ fullName, email, phone }) {
+  if (!String(fullName || '').trim() || !String(email || '').trim() || !String(phone || '').trim()) {
+    return 'Full name, phone number and email are required';
+  }
+  const digits = String(phone).replace(/\D/g, '');
+  if (!/^\+?[\d\s-]+$/.test(String(phone).trim()) || digits.length < 7 || digits.length > 15) return 'Enter a valid phone number';
+  if (!/^\S+@\S+\.\S+$/.test(String(email).trim())) return 'Enter a valid email address';
+  return null;
+}
+
 function mapApplication(row) {
   return {
     ...row,
@@ -226,9 +237,8 @@ router.post('/apply', applyUpload, attachCloudinaryUrls, async (req, res, next) 
     const coverLetter = req.body.cover_letter || req.body.coverLetter || null;
     const resumeUrl = file?.path || file?.secure_url || null;
 
-    if (!fullName || !email) {
-      return res.status(400).json({ error: 'Full name and email are required' });
-    }
+    const problem = applicantError({ fullName, email, phone });
+    if (problem) return res.status(400).json({ error: problem });
     if (!resumeUrl) {
       return res.status(400).json({ error: 'CV / resume file is required' });
     }
@@ -280,3 +290,5 @@ router.delete('/applications/:id', ...staffRecruitment, async (req, res, next) =
 });
 
 module.exports = router;
+
+module.exports.applicantError = applicantError;
