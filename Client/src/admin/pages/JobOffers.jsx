@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, ExternalLink, FileText, Plus, Trash2 } from 'lucide-react';
+import { Briefcase, ExternalLink, FileText, Link2, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import Modal from '../components/ui/Modal';
@@ -10,14 +10,27 @@ import EmptyState from '../components/ui/EmptyState';
 import SearchFilter from '../components/ui/SearchFilter';
 import { formatDateTime } from '../utils/formatters';
 
+/** A job post is a name and a description; applicants send their name, phone, email and CV. */
 const EMPTY_JOB = {
   title: '',
-  department: '',
-  location: '',
   description: '',
-  requirements: '',
   is_open: true,
 };
+
+/** The public link to one job post (opens the careers page on that job), for LinkedIn and other job boards. */
+function jobPostLink(job, origin = window.location.origin) {
+  return `${origin}/careers/${job.id}`;
+}
+
+async function copyJobLink(job) {
+  const link = jobPostLink(job);
+  try {
+    await navigator.clipboard.writeText(link);
+    toast.success(job.is_open ? 'Link copied. Paste it in your LinkedIn job post.' : 'Link copied, but this job is closed: reopen it so applicants can apply.');
+  } catch {
+    window.prompt('Copy this link:', link);
+  }
+}
 
 const APP_STATUSES = ['Pending', 'Reviewed', 'Shortlisted', 'Rejected'];
 
@@ -158,10 +171,7 @@ export default function JobOffers() {
     setEditId(job.id);
     setForm({
       title: job.title || '',
-      department: job.department || '',
-      location: job.location || '',
       description: job.description || '',
-      requirements: job.requirements || '',
       is_open: Boolean(job.is_open),
     });
     setModalOpen(true);
@@ -175,15 +185,12 @@ export default function JobOffers() {
 
   function submitJob() {
     if (!form.title.trim() || !form.description.trim()) {
-      toast.error('Title and description are required');
+      toast.error('Name and description are required');
       return;
     }
     saveJob.mutate({
       title: form.title.trim(),
-      department: form.department.trim(),
-      location: form.location.trim(),
       description: form.description.trim(),
-      requirements: form.requirements.trim(),
       is_open: form.is_open,
     });
   }
@@ -310,9 +317,6 @@ export default function JobOffers() {
                         {job.is_open ? 'Live' : 'Closed'}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-soul-muted">
-                      {[job.department, job.location].filter(Boolean).join(' · ') || 'No department or location'}
-                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -322,6 +326,16 @@ export default function JobOffers() {
                     >
                       {job.application_count || 0} application{(job.application_count || 0) === 1 ? '' : 's'}
                       {job.pending_count ? ` · ${job.pending_count} new` : ''}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => copyJobLink(job)}
+                      title={jobPostLink(job)}
+                      aria-label={`Copy link to ${job.title}`}
+                    >
+                      <Link2 className="w-4 h-4" />
+                      Copy link
                     </button>
                     <button type="button" className="btn-secondary" onClick={() => openEdit(job)}>
                       Edit
@@ -435,7 +449,7 @@ export default function JobOffers() {
       >
         <div className="space-y-3">
           <div>
-            <label className="label">Title</label>
+            <label className="label">Name *</label>
             <input
               className="input"
               value={form.title}
@@ -443,40 +457,12 @@ export default function JobOffers() {
               placeholder="Reservations agent"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label">Department</label>
-              <input
-                className="input"
-                value={form.department}
-                onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}
-                placeholder="HR, Operations…"
-              />
-            </div>
-            <div>
-              <label className="label">Location</label>
-              <input
-                className="input"
-                value={form.location}
-                onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                placeholder="Cairo"
-              />
-            </div>
-          </div>
           <div>
-            <label className="label">Description</label>
+            <label className="label">Description *</label>
             <textarea
               className="input min-h-[120px]"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label className="label">Requirements</label>
-            <textarea
-              className="input min-h-[90px]"
-              value={form.requirements}
-              onChange={(e) => setForm((f) => ({ ...f, requirements: e.target.value }))}
             />
           </div>
           <label className="flex items-center gap-2 text-sm text-soul-blue">

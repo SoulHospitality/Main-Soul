@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { FlatList, Linking, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
 import { useSession } from '@/auth/session-store';
+import { SITE_ORIGIN } from '@/config/contact';
 import { PageHead, PillTabs, PmsBadge, PmsButton, PmsCard, StatCard } from '@/components/pms/kit';
 import { AppText, ConfirmationDialog, Icon, Modal, TextInput } from '@/components/ui';
 import { canWritePage } from '@/pms/access';
@@ -12,12 +13,9 @@ import { FormNotice } from '../auth/form';
 import { LoadError, PageGate, SkeletonRows, StackScreen } from './shared';
 
 interface Job {
-  id: number;
+  id: number | string;
   title: string;
-  department: string | null;
-  location: string | null;
   description: string | null;
-  requirements: string | null;
   is_open: boolean;
   application_count?: number;
   pending_count?: number;
@@ -38,7 +36,13 @@ interface Application {
 /** Same statuses as the website (Server/src/routes/recruitment.js STATUS_OPTIONS). */
 const STATUSES = ['Pending', 'Reviewed', 'Shortlisted', 'Rejected'] as const;
 const TONE: Record<string, PmsTone> = { Pending: 'amber', Reviewed: 'sky', Shortlisted: 'green', Rejected: 'red' };
-const EMPTY = { title: '', department: '', location: '', description: '', requirements: '', is_open: true };
+/** A job post is a name and a description; applicants send their name, phone, email and CV. */
+const EMPTY = { title: '', description: '', is_open: true };
+
+/** The public link to one job post (the careers page opens on it), for LinkedIn and other job boards. */
+export function jobPostLink(job: { id: number | string }) {
+  return `${SITE_ORIGIN}/careers/${job.id}`;
+}
 
 /** Job posts (website /admin/job-offers): the careers page's openings and the applications they receive. */
 export function StaffJobs() {
@@ -57,7 +61,7 @@ function JobsBody() {
   const canEdit = useSession((s) => canWritePage(s.staffUser, 'job_offers'));
   const [tab, setTab] = useState<'jobs' | 'applications'>('jobs');
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [editing, setEditing] = useState<(typeof EMPTY & { id?: number }) | null>(null);
+  const [editing, setEditing] = useState<(typeof EMPTY & { id?: number | string }) | null>(null);
   const [deleting, setDeleting] = useState<Job | null>(null);
   const summary = useQuery({ queryKey: ['recruitment', 'summary'], queryFn: async () => (await api.get('/recruitment/summary')).data as { openJobs: number; pendingApplications: number; totalApplications: number } });
   const jobs = useQuery({ queryKey: ['recruitment', 'jobs'], queryFn: async () => ((await api.get('/recruitment/jobs/manage')).data?.items ?? []) as Job[] });
@@ -117,18 +121,33 @@ function JobsBody() {
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <AppText style={styles.title}>{j.title}</AppText>
-                  <AppText variant="secondary">{[j.department, j.location].filter(Boolean).join(' · ')}</AppText>
+                  {j.description ? (
+                    <AppText variant="secondary" numberOfLines={3}>
+                      {j.description}
+                    </AppText>
+                  ) : null}
                 </View>
                 <PmsBadge label={j.is_open ? 'Open' : 'Closed'} tone={j.is_open ? 'green' : 'slate'} />
               </View>
               <AppText variant="secondary">{`${j.application_count ?? 0} applications · ${j.pending_count ?? 0} pending`}</AppText>
+              <View style={styles.row}>
+                <AppText variant="caption" selectable style={styles.flex} numberOfLines={1}>
+                  {jobPostLink(j)}
+                </AppText>
+                <PmsButton
+                  title="Copy link"
+                  icon="link-outline"
+                  variant="secondary"
+                  onPress={() => void Share.share({ message: jobPostLink(j), url: jobPostLink(j), title: j.title }).catch(() => {})}
+                />
+              </View>
               {canEdit ? (
                 <View style={styles.actions}>
                   <View style={[styles.row, styles.flex]}>
                     <Switch value={j.is_open} onValueChange={() => toggle.mutate(j)} accessibilityLabel={`${j.title} open`} />
                     <AppText variant="label">{j.is_open ? 'Accepting applications' : 'Closed'}</AppText>
                   </View>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${j.title}`} onPress={() => setEditing({ id: j.id, title: j.title, department: j.department ?? '', location: j.location ?? '', description: j.description ?? '', requirements: j.requirements ?? '', is_open: j.is_open })} hitSlop={8}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${j.title}`} onPress={() => setEditing({ id: j.id, title: j.title, description: j.description ?? '', is_open: j.is_open })} hitSlop={8}>
                     <Icon name="create-outline" color={pmsColors.ink} />
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${j.title}`} onPress={() => setDeleting(j)} hitSlop={8}>
@@ -204,7 +223,7 @@ function JobsBody() {
   );
 }
 
-function JobForm({ value, onClose, onSaved }: { value: (typeof EMPTY & { id?: number }) | null; onClose: () => void; onSaved: () => void }) {
+function JobForm({ value, onClose, onSaved }: { value: (typeof EMPTY & { id?: number | string }) | null; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState(value ?? EMPTY);
   const [seen, setSeen] = useState(value);
   if (value !== seen) {
@@ -213,7 +232,7 @@ function JobForm({ value, onClose, onSaved }: { value: (typeof EMPTY & { id?: nu
   }
   const save = useMutation({
     mutationFn: async () => {
-      const { id, ...payload } = form as typeof EMPTY & { id?: number };
+      const { id, ...payload } = form as typeof EMPTY & { id?: number | string };
       return id ? api.patch(`/recruitment/jobs/${id}`, payload) : api.post('/recruitment/jobs', payload);
     },
     onSuccess: () => {
@@ -223,13 +242,10 @@ function JobForm({ value, onClose, onSaved }: { value: (typeof EMPTY & { id?: nu
   });
   const set = (k: keyof typeof EMPTY) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   return (
-    <Modal visible={!!value} title={(value as { id?: number } | null)?.id ? 'Edit job post' : 'New job post'} onClose={onClose}>
+    <Modal visible={!!value} title={(value as { id?: number | string } | null)?.id ? 'Edit job post' : 'New job post'} onClose={onClose}>
       <ScrollView style={styles.sheet} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-        <TextInput label="Title *" value={form.title} onChangeText={set('title')} />
-        <TextInput label="Department" value={form.department} onChangeText={set('department')} />
-        <TextInput label="Location" value={form.location} onChangeText={set('location')} />
-        <TextInput label="Description" value={form.description} onChangeText={set('description')} multiline />
-        <TextInput label="Requirements" value={form.requirements} onChangeText={set('requirements')} multiline />
+        <TextInput label="Name *" value={form.title} onChangeText={set('title')} />
+        <TextInput label="Description *" value={form.description} onChangeText={set('description')} multiline />
         <View style={styles.row}>
           <AppText variant="bodyStrong" style={styles.flex}>
             Open for applications
@@ -237,7 +253,7 @@ function JobForm({ value, onClose, onSaved }: { value: (typeof EMPTY & { id?: nu
           <Switch value={form.is_open} onValueChange={(v) => setForm((f) => ({ ...f, is_open: v }))} />
         </View>
         {save.error ? <FormNotice tone="danger" text={toApiError(save.error).message} /> : null}
-        <PmsButton title="Save" icon="checkmark" loading={save.isPending} disabled={!form.title.trim()} onPress={() => save.mutate()} />
+        <PmsButton title="Save" icon="checkmark" loading={save.isPending} disabled={!form.title.trim() || !form.description.trim()} onPress={() => save.mutate()} />
       </ScrollView>
     </Modal>
   );

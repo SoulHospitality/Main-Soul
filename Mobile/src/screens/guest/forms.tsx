@@ -114,13 +114,11 @@ export function BecomeAHost() {
   );
 }
 
+/** A job post: a name (title) and a description. */
 interface Job {
-  id: number;
+  id: number | string;
   title: string;
-  department?: string | null;
-  location?: string | null;
   description?: string | null;
-  requirements?: string | null;
 }
 
 /** Careers (website /careers): open positions and the application with a CV (PDF or photo). */
@@ -142,14 +140,7 @@ export function Careers() {
         jobs.data.map((j) => (
           <Card key={j.id}>
             <AppText variant="heading">{j.title}</AppText>
-            {[j.department, j.location].filter(Boolean).length ? <AppText variant="secondary">{[j.department, j.location].filter(Boolean).join(' · ')}</AppText> : null}
             {j.description ? <AppText selectable>{j.description}</AppText> : null}
-            {j.requirements ? (
-              <>
-                <AppText variant="label">{st('careers.requirements')}</AppText>
-                <AppText selectable>{j.requirements}</AppText>
-              </>
-            ) : null}
             {applying?.id === j.id ? <ApplyForm job={j} onDone={() => setApplying(null)} /> : <PrimaryButton title={st('careers.applyNow')} onPress={() => setApplying(j)} />}
           </Card>
         ))
@@ -158,13 +149,24 @@ export function Careers() {
   );
 }
 
+/** 7 to 15 digits, with an optional +, spaces or dashes (the server checks the same). */
+export function isPhone(v: string) {
+  const digits = v.replace(/\D/g, '');
+  return /^\+?[\d\s-]+$/.test(v.trim()) && digits.length >= 7 && digits.length <= 15;
+}
+
 function ApplyForm({ job, onDone }: { job: Job; onDone: () => void }) {
   const st = useSiteT();
   const [form, setForm] = useState({ fullName: '', email: '', phone: '' });
   const [cv, setCv] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const ready = useMemo(() => Boolean(form.fullName.trim() && /^\S+@\S+\.\S+$/.test(form.email.trim()) && cv), [form, cv]);
+  // Name, phone, email and a CV are all required (Server/src/routes/recruitment.js applicantError).
+  const ready = useMemo(() => Boolean(form.fullName.trim() && isPhone(form.phone) && /^\S+@\S+\.\S+$/.test(form.email.trim()) && cv), [form, cv]);
   const pick = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: false });
+    const res = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/*'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
     if (!res.canceled && res.assets[0]) setCv(res.assets[0]);
   };
   const send = useMutation({
@@ -173,7 +175,7 @@ function ApplyForm({ job, onDone }: { job: Job; onDone: () => void }) {
       body.append('job_id', String(job.id));
       body.append('full_name', form.fullName.trim());
       body.append('email', form.email.trim());
-      if (form.phone.trim()) body.append('phone', form.phone.trim());
+      body.append('phone', form.phone.trim());
       body.append('resume', { uri: cv!.uri, name: cv!.name || 'cv.pdf', type: cv!.mimeType || 'application/pdf' } as unknown as Blob);
       return (await api.post('/recruitment/apply', body, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })).data;
     },
@@ -190,8 +192,8 @@ function ApplyForm({ job, onDone }: { job: Job; onDone: () => void }) {
     <View style={styles.choice}>
       <AppText variant="bodyStrong">{`${st('careers.applyFor')} ${job.title}`}</AppText>
       <TextInput label={st('careers.fullName')} value={form.fullName} onChangeText={(v) => setForm((f) => ({ ...f, fullName: v }))} autoComplete="name" />
-      <TextInput label={st('careers.email')} value={form.email} onChangeText={(v) => setForm((f) => ({ ...f, email: v }))} keyboardType="email-address" autoCapitalize="none" />
-      <TextInput label={st('careers.phone')} value={form.phone} onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))} keyboardType="phone-pad" />
+      <TextInput label={st('careers.phone')} value={form.phone} onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))} keyboardType="phone-pad" autoComplete="tel" />
+      <TextInput label={st('careers.email')} value={form.email} onChangeText={(v) => setForm((f) => ({ ...f, email: v }))} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <SecondaryButton title={cv ? cv.name : st('careers.cv')} icon="document-attach-outline" onPress={() => void pick()} />
       {!cv ? <AppText variant="caption">{st('careers.needCv')}</AppText> : null}
       {send.error ? <FormNotice tone="danger" text={toApiError(send.error).message || st('careers.submitFail')} /> : null}

@@ -421,3 +421,9 @@ App:
 - `app.config.ts` adds the iOS time-sensitive entitlement. It takes effect only in a new iOS build; the Android channel arrives with an EAS update (JS creates it).
 
 Not tested on a phone yet: urgent sound and vibration, and the time-sensitive banner. The jobs start only after the server is deployed, and the migration runs on that deploy.
+
+## 29. Job posts: name + description, required phone, Copy link (2026-12-05)
+- **A job post is now a name and a description.** The PMS forms on the website and in the app no longer ask for Department, Location or Requirements. Old values stay in the database but are no longer shown.
+- **Applicants must give name, phone, email and a CV.** The server enforces this (`applicantError` in `Server/src/routes/recruitment.js`): 7–15 digits for the phone and a valid email.
+- **Each job has a public link, `https://soulhospitality.co/careers/<job id>`**, for LinkedIn and other job boards. It opens the careers page scrolled to that job and highlighted. A link to a closed job says it's no longer open.
+- **Copy link:** the website PMS copies the link to the clipboard. The app opens the phone's share sheet, which has Copy and LinkedIn; the app has no clipboard package, which would need a new build. The link is also shown as selectable text.

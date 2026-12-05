@@ -890,14 +890,15 @@
     "applyFor": "Apply for",
     "fullName": "Full Name",
     "email": "Email",
-    "phone": "Phone",
+    "phone": "Phone number",
     "cv": "CV / Resume",
     "needCv": "Please attach your CV / resume.",
     "success": "Application submitted. Thank you — we will be in touch.",
     "submitFail": "Could not submit application.",
     "cancel": "Cancel",
     "submit": "Submit Application",
-    "submitting": "Submitting..."
+    "submitting": "Submitting...",
+    "closed": "This job is no longer open. Have a look at our other openings below."
   },
   "pms": {
     "fin": {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
@@ -147,6 +148,16 @@ export default function CareersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedJob, setSelectedJob] = useState(null);
+  // A shared job link (/careers/:jobId, e.g. from LinkedIn) scrolls to that job and highlights it.
+  const { jobId } = useParams();
+  const linkedJob = jobId ? jobs.find((j) => String(j.id) === String(jobId)) : null;
+
+  useEffect(() => {
+    if (!linkedJob) return;
+    document.title = `${linkedJob.title} · Soul Hospitality careers`;
+    const el = document.getElementById(`job-${linkedJob.id}`);
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+  }, [linkedJob]);
 
   useEffect(() => {
     let mounted = true;
@@ -191,32 +202,30 @@ export default function CareersPage() {
             </div>
           ) : null}
 
+          {jobId && !loading && !error && !linkedJob ? (
+            <div className="mb-8 rounded-[24px] border border-soul-line bg-white p-6 text-center text-sm text-soul-muted">
+              {t('careers.closed')}
+            </div>
+          ) : null}
+
           {jobs.length ? (
             <ul className="border-t border-soul-line">
               {jobs.map((job, i) => (
                 <Reveal
                   as="li"
                   key={job.id}
+                  id={`job-${job.id}`}
                   delay={Math.min(i, 6) * 70}
-                  className="grid gap-6 border-b border-soul-line py-10 md:grid-cols-[3rem_minmax(0,1fr)_auto] md:gap-10"
+                  className={`grid gap-6 border-b border-soul-line py-10 md:grid-cols-[3rem_minmax(0,1fr)_auto] md:gap-10 ${
+                    linkedJob?.id === job.id ? 'rounded-[24px] bg-white px-6 ring-2 ring-soul-blue' : ''
+                  }`}
                 >
                   <span className="g-index pt-3 text-soul-muted">{String(i + 1).padStart(2, '0')}</span>
                   <div className="min-w-0">
                     <h2 className="g-display text-[clamp(32px,3.4vw,52px)] text-soul-blue">{job.title}</h2>
-                    {(job.department || job.location) && (
-                      <p className="g-index mt-2 text-soul-muted">
-                        {[job.department, job.location].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
                     <p className="mt-5 max-w-3xl whitespace-pre-line text-[15px] leading-[1.8] text-soul-muted">
                       {job.description}
                     </p>
-                    {job.requirements ? (
-                      <p className="mt-4 max-w-3xl whitespace-pre-line text-[15px] leading-[1.8] text-soul-muted/90">
-                        <span className="font-medium text-soul-blue">{t('careers.requirements')} </span>
-                        {job.requirements}
-                      </p>
-                    ) : null}
                   </div>
                   <div className="md:pt-2">
                     <button type="button" onClick={() => setSelectedJob(job)} className="g-btn g-btn-primary">

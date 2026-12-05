@@ -80,6 +80,7 @@ export default function App() {
                 <Route path="/rate/:token" element={<RatePage />} />
                 <Route path="/wishlist" element={<WishlistPage />} />
                 <Route path="/careers" element={<CareersPage />} />
+                <Route path="/careers/:jobId" element={<CareersPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/compounds" element={<Compounds />} />
                 <Route path="/contact" element={<ContactPage />} />

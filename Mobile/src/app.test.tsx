@@ -187,6 +187,36 @@ describe('navigation', () => {
     expect(screen.queryByText('Owner Person')).toBeNull();
   });
 
+  it('Job posts: a name and a description, and Copy link shares the job’s careers link', async () => {
+    const { Share } = jest.requireActual<typeof import('react-native')>('react-native');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    http.onGet('/recruitment/summary').reply(200, { openJobs: 1, pendingApplications: 0, totalApplications: 0 });
+    http.onGet('/recruitment/jobs/manage').reply(200, {
+      items: [{ id: 'job-uuid-1', title: 'Guest Relations', description: 'Welcome our guests.', is_open: true, application_count: 0, pending_count: 0 }],
+    });
+    let saved: unknown = null;
+    http.onPost('/recruitment/jobs').reply((cfg) => {
+      saved = JSON.parse(String(cfg.data));
+      return [201, {}];
+    });
+    await startSignedInStaff({ ...staff, role: 'admin' }, '/staff/jobs');
+    expect(await screen.findByText('Guest Relations')).toBeOnTheScreen();
+    expect(screen.getByText('https://soulhospitality.co/careers/job-uuid-1')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: 'https://soulhospitality.co/careers/job-uuid-1' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'New job post' }));
+    expect(await screen.findByLabelText('Name *')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Department')).toBeNull();
+    expect(screen.queryByLabelText('Requirements')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Name *'), 'Housekeeper');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Description *'), 'Keep our homes spotless.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toEqual({ title: 'Housekeeper', description: 'Keep our homes spotless.', is_open: true }));
+    share.mockRestore();
+  });
+
   it('a module the role cannot open shows no content', async () => {
     await startSignedInStaff({ ...staff, role: 'operations' }, '/staff/module/promo_codes');
     await waitFor(() => expect(screen).toHavePathname('/staff/module/promo_codes'));

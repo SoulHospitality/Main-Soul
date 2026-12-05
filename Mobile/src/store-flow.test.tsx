@@ -107,16 +107,21 @@ describe('website pages inside the app', () => {
     });
   });
 
-  it('careers lists open jobs and sends an application with a CV', async () => {
-    http.onGet('/recruitment/jobs').reply(200, { items: [{ id: 3, title: 'Guest Relations', department: 'Ops', location: 'Cairo' }] });
+  it('careers shows each job’s name and description; applying needs name, phone, email and a CV', async () => {
+    http.onGet('/recruitment/jobs').reply(200, { items: [{ id: 3, title: 'Guest Relations', description: 'Welcome our guests.', department: 'Ops', location: 'Cairo' }] });
     http.onPost('/recruitment/apply').reply(201, { ok: true });
     await renderRouter(APP, { initialUrl: '/guest/careers' });
     expect(await screen.findByText('Guest Relations')).toBeTruthy();
+    expect(screen.getByText('Welcome our guests.')).toBeTruthy();
+    expect(screen.queryByText(/Ops · Cairo/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /Apply Now/ }));
     await fireEvent.changeText(screen.getByLabelText(/full name/i), 'Sara Ali');
     await fireEvent.changeText(screen.getByLabelText(/email/i), 'sara@x.co');
     await fireEvent.press(screen.getByRole('button', { name: /CV|resume/i }));
-    await fireEvent.press(await screen.findByRole('button', { name: /^Submit/ }));
+    // No phone number yet: the application can't be sent.
+    expect(await screen.findByRole('button', { name: /^Submit/ })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText(/phone/i), '0100 123 4567');
+    await fireEvent.press(screen.getByRole('button', { name: /^Submit/ }));
     await waitFor(() => expect(http.history.post.filter((r) => r.url === '/recruitment/apply')).toHaveLength(1));
   });
 });
