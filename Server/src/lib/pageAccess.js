@@ -128,6 +128,8 @@ const API_PAGES = [
   ['/hr/payroll-rules', 'hr_rules'],
   ['/hr/payslip', 'payslip'],
   ['/hr/payroll', 'payroll'],
+  // Job posts live outside /api/pms (routes/recruitment.js); pmsPathOf leaves this prefix as is.
+  ['/api/recruitment', 'job_offers'],
 ].sort((a, b) => b[0].length - a[0].length);
 
 /**

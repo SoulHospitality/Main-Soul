@@ -93,3 +93,17 @@ test('dashboard money is a separate check: CEO and finance roles only', () => {
   assert.equal(canSeeDashboardFinance({ role: 'operations', page_access: { dashboard: { level: 'read' } } }), false);
   assert.equal(canSeeDashboardFinance(null), false);
 });
+
+test('the Job posts page grant opens the recruitment routes (mounted outside /api/pms)', () => {
+  const { grantsRoute } = require('./pageAccess');
+  const marketing = (page_access) => ({ id: 7, role: 'marketing_pr', page_access });
+  const req = (user, method, path) => ({ user, method, baseUrl: '/api/recruitment', path });
+  const writer = marketing({ job_offers: { level: 'write' } });
+  assert.equal(grantsRoute(req(writer, 'POST', '/jobs')), true);
+  assert.equal(grantsRoute(req(writer, 'PATCH', '/jobs/5')), true);
+  assert.equal(grantsRoute(req(writer, 'GET', '/applications')), true);
+  const reader = marketing({ job_offers: { level: 'read' } });
+  assert.equal(grantsRoute(req(reader, 'GET', '/jobs/manage')), true);
+  assert.equal(grantsRoute(req(reader, 'POST', '/jobs')), false);
+  assert.equal(grantsRoute(req(marketing({ website: { level: 'write' } }), 'POST', '/jobs')), false);
+});
