@@ -67,19 +67,21 @@ Take them on a phone from the installed preview build (guest side; don't show re
 ## Google Play: Data safety answers
 Data is encrypted in transit (HTTPS). Users can ask for deletion (link above). No data is sold or shared for advertising. No ads, no tracking, no analytics SDKs.
 
+**Shared with a service provider (since 2026-12-06):** ID photos go to Anthropic (Claude Haiku 5.5) for an automated check that they show an ID or passport. In Play's form, "Photos" is collected **and shared** (purpose: App functionality / Fraud prevention, security and compliance); data is processed for the service only and not used for training. The privacy policy says this.
+
 | Data | Collected | Why | Optional? |
 |---|---|---|---|
 | Name, email, phone | Yes | Account, bookings, contacting the guest | Required for booking |
-| ID document photos | Yes (Photos) | Required by Egyptian law for check-in | Required for booking |
+| ID document photos | Yes (Photos), shared with Anthropic for the AI ID check | Required by Egyptian law for check-in; the AI check that the photo is an ID | Required for booking |
 | Precise location | Yes, staff only | Clock-in at the office | Staff only |
-| Purchase history | Yes | Bookings and receipts | Required for booking |
+| Purchase history | Yes | Bookings, receipts and Soul Points | Required for booking |
 | Messages (chat) | Yes | Customer support | Optional |
 | Files (CV) | Yes | Job applications | Optional |
 | Device IDs (push token) | Yes (staff and signed-in guests) | Notifications | Optional |
 | Payment card details | No (Paymob handles them) | – | – |
 
 ## App Store: privacy "nutrition label"
-Data linked to the user, not used for tracking: Contact info (name, email, phone), User content (photos: ID documents; customer support messages; other: CV), Purchases, Location (precise, staff only), Identifiers (user ID). "Data used to track you": none. Export compliance is answered in the build (`usesNonExemptEncryption: false`).
+Data linked to the user, not used for tracking: Contact info (name, email, phone), User content (photos: ID documents, also sent to Anthropic for the automated ID check; customer support messages; other: CV), Purchases, Location (precise, staff only), Identifiers (user ID). "Data used to track you": none. Export compliance is answered in the build (`usesNonExemptEncryption: false`).
 
 ## Content rating
 Questionnaire answers: no violence, no sexual content, no gambling, no drugs, users can't share content with each other (chat is with the company only), location is shared with the company only (staff). Expected rating: Everyone / 4+.

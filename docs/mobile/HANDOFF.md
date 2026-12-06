@@ -427,3 +427,52 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **Applicants must give name, phone, email and a CV.** The server enforces this (`applicantError` in `Server/src/routes/recruitment.js`): 7–15 digits for the phone and a valid email.
 - **Each job has a public link, `https://soulhospitality.co/careers/<job id>`**, for LinkedIn and other job boards. It opens the careers page scrolled to that job and highlighted. A link to a closed job says it's no longer open.
 - **Copy link:** the website PMS copies the link to the clipboard. The app opens the phone's share sheet, which has Copy and LinkedIn; the app has no clipboard package, which would need a new build. The link is also shown as selectable text.
+
+## 30. Soul Points, CEO dashboard period, AI ID-photo check (2026-12-06, branch feature/store-release)
+- **Soul Points are earned at check-out, not at acceptance.**
+  - 1 point per EGP of the stay (USD stays converted), once per stay.
+  - Every stay whose guest email matches a Soul account earns, walk-ins included.
+  - Owner stays earn nothing.
+  - The award happens in `completeCheckout` (`Server/src/lib/stayLifecycle.js`), so both staff check-out and the housekeeping sweep award it.
+  - Bookings already rewarded under the old rule earn nothing more.
+  - The guest gets a "points_earned" notification.
+- **Spending happens at booking, with no cap.**
+  - Website: "Use my Soul Points" on the payment page. App: the same option at checkout. Either sends `use_points`.
+  - The server works out the discount from the guest's balance and the rate (`planRedemption` in `Server/src/lib/soulPoints.js`). The app and website only show an estimate.
+  - Points that cover the whole stay create a paid booking with method `soul_points`.
+  - Card bookings take the points when Paymob confirms (`routes/payments.js`). If the balance dropped in between, whatever is left is taken.
+  - Points come back when the booking is cancelled, rejected, expired or deleted, or when the accepted stay is cancelled. This is `refundCancelledRedemptions`, run every minute by the hold-expiry job.
+  - A points discount lowers the stay total, like a promo code. Points are not recorded as revenue or as a payment.
+- **Rate:** set as "X points = Y EGP" in a Soul Points section on the promo codes page (website and app).
+  - Stored in `site_settings.soul_points_rate`.
+  - **Spending is off until the CEO saves a rate.** Earning works without one.
+- **Endpoints:**
+  - `GET /api/guest/notifications/points`: balance, EGP value, history.
+  - `GET /api/promo-codes/points-rate`: public.
+  - `GET/PUT /api/pms/promo-codes/points-rate`: needs promo codes page access.
+- **Migration 186** adds:
+  - `soul_points_ledger.reservation_id`;
+  - unique indexes allowing one earn, one redeem and one refund per booking (and one earn per stay);
+  - `bookings.points_used` and `bookings.points_discount_egp`.
+- **Where guests see points:** the app profile always shows the points with their EGP value and history; the website account page does the same.
+- **CEO dashboard period** (website and app): This month, Last month, Last 30 days, This year, or Custom.
+  - The server takes `from`/`to` only from `role: admin` and ignores them for anyone else (`Server/src/lib/dashboardPeriod.js`).
+  - The presets live in `Client/src/admin/utils/dashboardPeriods.js`; the app imports them as `@pms/dashboardPeriods`.
+  - Today's arrivals and departures stay on today.
+  - With no dates picked, figures cover this month to date, and revenue covers the whole calendar month, as before.
+- **AI ID-photo check:**
+  - `POST /api/id-check`: signed-in guests, rate-limited, the photo is held in memory only.
+  - The same check runs again when the booking is sent (`Server/src/lib/idPhotoCheck.js`).
+  - It uses Claude Haiku 5.5 (`claude-haiku-5-5`) at low effort with structured output, through `ANTHROPIC_API_KEY` on Railway.
+  - **It fails open:** no key, a timeout, an error, a refusal, a HEIC file or a file over about 3.7 MB all let the photo through. Staff still review every ID.
+  - The website shrinks photos before the check; the app sends them at 0.7 quality.
+  - The privacy policy (website, en/ar) and the store data-safety answers (`STORE_RELEASE.md`) now say that ID photos go to Anthropic for this check.
+- **Tests:**
+  - Server: 262/263; the only failure is the known HR test.
+  - Server unit tests added for points, period and ID check.
+  - Soul Points end-to-end on a fresh local Postgres: 12/12 checks (earn, redeem, refunds, ledger matches balance).
+  - App: 290/290, plus typecheck and lint clean. Doctor shows only the known version mismatches.
+  - Website: `npx vite build` passes.
+- **Not tested on a phone or live:**
+  - the AI check against real photos (it needs the Railway key);
+  - the app's points card, checkout option and the CEO period sheet.
