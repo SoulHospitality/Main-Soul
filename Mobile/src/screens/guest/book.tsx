@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { validatePromo } from '@/api/endpoints/guest';
@@ -33,6 +33,13 @@ export function BookStay() {
   const dailyPrices = useDailyPrices(String(slug), today, addDays(today, WINDOW_DAYS));
   const blocked = useMemo(() => new Set((availability.data?.blocked ?? []).map((b) => b.date.slice(0, 10))), [availability.data]);
   const [code, setCode] = useState('');
+  // Guide the guest down the page: dates -> guests -> price and total.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const guestsY = useRef(0);
+  const priceY = useRef(0);
+  const guestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollTo = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.sm), animated: true });
+  useEffect(() => () => { if (guestTimer.current) clearTimeout(guestTimer.current); }, []);
 
   const minNights = unit.data?.min_nights ?? 1;
   const maxGuests = unit.data?.guests ?? 12;
@@ -53,12 +60,24 @@ export function BookStay() {
 
   const problemText =
     problem === 'minNights' ? t('book.minNights', { count: minNights }) : problem === 'blocked' ? t('book.blockedInRange') : draft.checkin && !draft.checkout ? t('book.checkOut') : t('book.pickDates');
+  const isWarning = problem === 'minNights' || problem === 'blocked';
+  const onDates = (checkin: string | null, checkout: string | null) => {
+    draft.setDates(checkin, checkout);
+    const ok = !stayProblem({ checkin, checkout, minNights, blocked, today });
+    if (ok) setTimeout(() => scrollTo(guestsY.current), 150);
+  };
+  const onGuests = (adults: number, teens: number) => {
+    draft.setGuests(adults, teens);
+    if (guestTimer.current) clearTimeout(guestTimer.current);
+    // Wait until the guest stops tapping, then show the price and total.
+    guestTimer.current = setTimeout(() => { if (priceY.current) scrollTo(priceY.current); }, 1200);
+  };
   const canContinue = !!quote.data?.available && !quote.isFetching;
 
   return (
     <View style={styles.root}>
       <AppHeader title={draft.title || t('book.title')} onBack={() => (router.canGoBack() ? router.back() : router.replace(`/guest/unit/${slug}`))} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <BookingSteps step={0} />
         <TripSummary
           photo={unit.data?.cover_url ?? unit.data?.photo_urls?.[0]}
@@ -81,23 +100,30 @@ export function BookStay() {
                 blocked={blocked}
                 checkin={draft.checkin}
                 checkout={draft.checkout}
-                onChange={({ checkin, checkout }) => draft.setDates(checkin, checkout)}
+                onChange={({ checkin, checkout }) => onDates(checkin, checkout)}
                 onMonthChange={moveMonth}
                 prices={dailyPrices.data}
               />
             </Card>
           )}
-          {problem ? <AppText variant="secondary">{problemText}</AppText> : <AppText variant="secondary">{t('common.nights', { count: nightsBetween(draft.checkin!, draft.checkout!) })}</AppText>}
+          {problem ? (
+            <AppText variant={isWarning ? 'bodyStrong' : 'secondary'} style={isWarning ? styles.warning : undefined} accessibilityRole={isWarning ? 'alert' : undefined}>
+              {problemText}
+            </AppText>
+          ) : <AppText variant="secondary">{t('common.nights', { count: nightsBetween(draft.checkin!, draft.checkout!) })}</AppText>}
         </Section>
 
+        <View onLayout={(e) => { guestsY.current = e.nativeEvent.layout.y; }}>
         <Section title={t('book.guests')}>
           <Card>
-            <Stepper label={t('book.adults')} value={draft.adults} min={1} max={Math.max(1, maxGuests - draft.teens)} onChange={(n) => draft.setGuests(n, draft.teens)} hint={t('book.maxGuests', { count: maxGuests })} />
-            <Stepper label={t('book.teens')} value={draft.teens} min={0} max={Math.max(0, maxGuests - draft.adults)} onChange={(n) => draft.setGuests(draft.adults, n)} />
+            <Stepper label={t('book.adults')} value={draft.adults} min={1} max={Math.max(1, maxGuests - draft.teens)} onChange={(n) => onGuests(n, draft.teens)} hint={t('book.maxGuests', { count: maxGuests })} />
+            <Stepper label={t('book.teens')} value={draft.teens} min={0} max={Math.max(0, maxGuests - draft.adults)} onChange={(n) => onGuests(draft.adults, n)} />
           </Card>
         </Section>
+        </View>
 
         {quoteParams ? (
+          <View onLayout={(e) => { priceY.current = e.nativeEvent.layout.y; }}>
           <Section title={t('book.price')}>
             <Card>
               {quote.isLoading ? (
@@ -143,6 +169,7 @@ export function BookStay() {
             ) : null}
             <AppText variant="caption">{t('book.priceNote')}</AppText>
           </Section>
+          </View>
         ) : null}
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
@@ -168,6 +195,7 @@ const styles = StyleSheet.create({
   dateChip: { flex: 1, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.sm, gap: 2, borderWidth: 1, borderColor: colors.border },
   promoRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   flex: { flex: 1 },
+  warning: { color: colors.danger },
   apply: { paddingHorizontal: spacing.md },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: screenPadding, paddingTop: spacing.sm, backgroundColor: colors.surface, boxShadow: shadows.raised },
 });
