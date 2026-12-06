@@ -372,7 +372,7 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
   }
 
   try {
-    await sendBookingAcceptedEmail(updated[0]);
+    await sendBookingAcceptedEmail({ ...updated[0], amount_paid: amountPaid });
   } catch (emailErr) {
     console.error('[email] Acceptance email failed:', emailErr.message);
   }

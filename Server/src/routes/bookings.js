@@ -237,6 +237,10 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
       await assignSalesOnCreate(booking.id);
     } catch (_) {}
     require('../services/guestNotifications').bookingReceived(booking);
+    // Booking email to the guest; never holds up the response.
+    require('../services/guestEmails')
+      .sendBookingReceivedEmail(booking)
+      .catch((mailErr) => console.error('[email] booking received email failed:', mailErr.message));
 
     res.status(201).json({ mode: 'hold', booking, message: 'Request received — awaiting confirmation' });
   } catch (err) {

@@ -174,6 +174,10 @@ router.post('/paymob-webhook', async (req, res, next) => {
       await assignSalesOnCreate(booking.id);
     } catch (_) {}
     require('../services/guestNotifications').bookingReceived(booking);
+    // Booking email to the guest; never holds up the response.
+    require('../services/guestEmails')
+      .sendBookingReceivedEmail(booking)
+      .catch((mailErr) => console.error('[email] booking received email failed:', mailErr.message));
 
     res.json({ ok: true, booking_id: booking.id });
   } catch (err) {
