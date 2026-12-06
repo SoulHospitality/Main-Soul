@@ -75,8 +75,13 @@ export const EMPTY_MANUAL_RESERVATION_FORM = {
   apply_service: false,
 };
 
-/** Currency / InstaPay account checks shared by every manual-create screen. */
-export function manualReservationPaymentError(form) {
+/** InstaPay stays need the transfer proof; cash, other, owner stays and USD (paid as cash) don't. */
+export function needsTransferProof(form) {
+  return form.payment_method === 'instapay' && !form.is_owner_reservation && form.currency !== 'USD';
+}
+
+/** Currency / InstaPay account / transfer proof checks shared by every manual-create screen. */
+export function manualReservationPaymentError(form, proof) {
   if (form.currency === 'USD' && !(Number(form.exchange_rate) > 0)) {
     return 'The live USD rate is still loading — try again in a moment';
   }
@@ -87,6 +92,9 @@ export function manualReservationPaymentError(form) {
     !form.bank_account
   ) {
     return 'Choose the ADIB or CIB account for InstaPay';
+  }
+  if (needsTransferProof(form) && !proof) {
+    return 'Upload the InstaPay transfer proof';
   }
   return null;
 }
@@ -915,11 +923,12 @@ export default function ManualReservationForm({
             />
           </div>
 
+          {needsTransferProof(form) ? (
           <div>
-            <Label>Transfer proof</Label>
+            <Label>Transfer proof *</Label>
             <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-[#e6ebf2] px-3 py-2.5 text-sm text-[#5b6b80] hover:border-[#1e5fbf] hover:bg-[#eef4ff]">
               <Upload className="h-4 w-4" />
-              <span>{transferProof?.name || 'Upload image or PDF (optional)'}</span>
+              <span>{transferProof?.name || 'Upload the InstaPay screenshot or PDF'}</span>
               <input
                 type="file"
                 accept="image/*,.pdf"
@@ -928,6 +937,7 @@ export default function ManualReservationForm({
               />
             </label>
           </div>
+          ) : null}
 
           <div className="rounded-[10px] border border-[#e6ebf2] bg-[#f6f8fb] p-3 text-sm">
             <div className="flex justify-between py-1">

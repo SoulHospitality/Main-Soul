@@ -1555,7 +1555,7 @@ export default function Reservations() {
       return toast.error('Enter the utilities per night for this stay (0 if none)');
     if (!form.is_owner_reservation && form.payment_method === 'other' && !form.payment_method_note?.trim())
       return toast.error('Add a comment for the Other payment method');
-    const paymentError = manualReservationPaymentError(form);
+    const paymentError = manualReservationPaymentError(form, transferProof);
     if (paymentError) return toast.error(paymentError);
     const payload = {
       ...form,

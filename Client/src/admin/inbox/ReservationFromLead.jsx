@@ -96,7 +96,7 @@ export default function ReservationFromLead({ open, onClose, lead, customer, uni
     if (!form.is_owner_reservation && form.payment_method === 'other' && !form.payment_method_note?.trim()) {
       return toast.error('Add a comment for the Other payment method');
     }
-    const paymentError = manualReservationPaymentError(form);
+    const paymentError = manualReservationPaymentError(form, proof);
     if (paymentError) return toast.error(paymentError);
     const unit = units.find((u) => String(u.id) === String(form.unit_id));
     const payload = {

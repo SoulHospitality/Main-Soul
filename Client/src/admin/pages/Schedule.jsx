@@ -1132,7 +1132,7 @@ export default function Schedule() {
     if (!createForm.is_owner_reservation && createForm.payment_method === 'other' && !createForm.payment_method_note?.trim()) {
       return toast.error('Add a comment for the Other payment method');
     }
-    const paymentError = manualReservationPaymentError(createForm);
+    const paymentError = manualReservationPaymentError(createForm, createProof);
     if (paymentError) return toast.error(paymentError);
     const payload = {
       ...createForm,
