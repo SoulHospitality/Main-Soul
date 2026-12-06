@@ -23,6 +23,8 @@ import {
   reviewRequest,
   savePromoCode,
   setPromoActive,
+  getPointsRate,
+  savePointsRate,
   startClean,
   todayCleans,
   type CollectMethod,
@@ -168,6 +170,18 @@ export function useSavePromo() {
   return useMutation({
     mutationFn: (v: { input: PromoInput; id?: number }) => savePromoCode(v.input, v.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: w4Keys.promos }),
+  });
+}
+
+export function usePointsRate() {
+  return useQuery({ queryKey: ['pms', 'soul-points-rate'], queryFn: getPointsRate, enabled: useCan('promo_codes') });
+}
+
+export function useSavePointsRate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: savePointsRate,
+    onSuccess: (rate) => qc.setQueryData(['pms', 'soul-points-rate'], rate),
   });
 }
 

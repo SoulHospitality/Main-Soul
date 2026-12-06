@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import type { PromoCode, PromoInput } from '@/api/endpoints/pms-week4';
 import { toApiError } from '@/api/errors';
-import { usePromoActive, usePromoCodes, useSavePromo } from '@/api/week4-queries';
+import { usePointsRate, usePromoActive, usePromoCodes, useSavePointsRate, useSavePromo } from '@/api/week4-queries';
 import { useSession } from '@/auth/session-store';
 import { todayInCairo } from '@/booking/stay';
 import { Chip } from '@/components/guest';
@@ -59,6 +59,7 @@ function PromoList() {
             ))}
           </View>
           {canWrite ? <PrimaryButton title="New promo code" icon="add" onPress={() => router.push('/staff/promo/new')} /> : null}
+          <PointsRateCard canWrite={canWrite} />
         </View>
       }
       ListEmptyComponent={list.isLoading ? <SkeletonRows /> : list.error ? <LoadError error={list.error} what="promo codes" onRetry={() => void list.refetch()} /> : <EmptyState icon="pricetag-outline" title="No promo codes" />}
@@ -75,6 +76,62 @@ function PromoList() {
         );
       }}
     />
+  );
+}
+
+/** Soul Points rate: how many points equal how many EGP when a guest spends points at booking. */
+function PointsRateCard({ canWrite }: { canWrite: boolean }) {
+  const rate = usePointsRate();
+  const save = useSavePointsRate();
+  const [draft, setDraft] = useState<{ points: string; egp: string } | null>(null);
+  const current = rate.data ?? null;
+  const values = draft ?? { points: current ? String(current.points) : '', egp: current ? String(current.egp) : '' };
+  const p = Number(values.points);
+  const e = Number(values.egp);
+  const valid = p > 0 && e > 0;
+  const error = save.error ? toApiError(save.error).message : null;
+  return (
+    <Card>
+      <AppText variant="bodyStrong">Soul Points</AppText>
+      <AppText variant="secondary">
+        Guests earn 1 point per EGP when they check out. Set what points are worth when a guest uses them at booking.
+      </AppText>
+      {rate.isLoading ? (
+        <LoadingIndicator />
+      ) : (
+        <>
+          <View style={styles.rateRow}>
+            <View style={styles.flex}>
+              <TextInput label="Points" value={values.points} onChangeText={(v) => setDraft({ ...values, points: v })} keyboardType="number-pad" editable={canWrite} />
+            </View>
+            <AppText variant="bodyStrong" style={styles.equals}>=</AppText>
+            <View style={styles.flex}>
+              <TextInput label="EGP" value={values.egp} onChangeText={(v) => setDraft({ ...values, egp: v })} keyboardType="decimal-pad" editable={canWrite} />
+            </View>
+          </View>
+          <AppText variant="caption">
+            {current
+              ? `Now: ${current.points.toLocaleString('en-US')} points = EGP ${current.egp.toLocaleString('en-US')}`
+              : 'Spending points is off until a rate is saved. Guests still earn points.'}
+          </AppText>
+          {error ? <AppText variant="secondary" style={styles.error}>{error}</AppText> : null}
+          {canWrite ? (
+            <View style={styles.rateActions}>
+              <PrimaryButton
+                title="Save rate"
+                loading={save.isPending}
+                disabled={!valid}
+                onPress={() => save.mutate({ points: p, egp: e }, { onSuccess: () => setDraft(null) })}
+                style={styles.flex}
+              />
+              {current ? (
+                <SecondaryButton title="Switch off" disabled={save.isPending} onPress={() => save.mutate(null, { onSuccess: () => setDraft(null) })} style={styles.flex} />
+              ) : null}
+            </View>
+          ) : null}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -263,6 +320,9 @@ const styles = StyleSheet.create({
   header: { gap: spacing.sm, paddingVertical: spacing.sm },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  rateRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  equals: { paddingBottom: spacing.md },
+  rateActions: { flexDirection: 'row', gap: spacing.sm },
   detail: { padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xxxl },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   error: { color: colors.danger },

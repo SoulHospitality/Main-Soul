@@ -340,6 +340,20 @@ export async function savePromoCode(input: PromoInput, id?: number): Promise<Pro
   return data;
 }
 
+export type PointsRate = { points: number; egp: number } | null;
+
+/** Soul Points rate ("X points = Y EGP"); null when spending points is off. */
+export async function getPointsRate(): Promise<PointsRate> {
+  const { data } = await api.get<{ rate: PointsRate }>('/pms/promo-codes/points-rate');
+  return data?.rate ?? null;
+}
+
+/** Saves the rate, or switches spending off with null. The server validates it. */
+export async function savePointsRate(rate: { points: number; egp: number } | null): Promise<PointsRate> {
+  const { data } = await api.put<{ rate: PointsRate }>('/pms/promo-codes/points-rate', rate ?? { enabled: false });
+  return data?.rate ?? null;
+}
+
 export async function setPromoActive(id: number, active: boolean): Promise<PromoCode> {
   const { data } = await api.put<PromoCode>(`/pms/promo-codes/${id}`, { active });
   return data;

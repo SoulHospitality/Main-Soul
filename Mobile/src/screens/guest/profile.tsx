@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guestMe } from '@/api/endpoints/auth';
-import { useGuestNotifications } from '@/api/guest-queries';
+import { useGuestNotifications, useGuestPoints } from '@/api/guest-queries';
+import type { PointsEntry } from '@/api/endpoints/guest';
 import { useSession } from '@/auth/session-store';
 import { signOut } from '@/auth/session-service';
 import { Chip } from '@/components/guest';
 import { AppText, Avatar, ConfirmationDialog, Icon, ScreenContainer, SecondaryButton, type IconName } from '@/components/ui';
-import { useI18n, useT } from '@/i18n';
+import { useFormat, useI18n, useT } from '@/i18n';
 import { useSiteT } from '@/i18n/site';
 import { colors, radii, shadows, sizes, spacing } from '@/theme';
 import { FormNotice } from '../auth/form';
@@ -25,6 +26,7 @@ export function GuestProfile() {
   const signedIn = status === 'guest' && !!guestUser;
   const me = useQuery({ queryKey: ['guest', 'me'], queryFn: guestMe, enabled: signedIn });
   const notifications = useGuestNotifications();
+  const points = useGuestPoints();
 
   const settings = (
     <MenuGroup title={t('profile.settings')}>
@@ -94,13 +96,12 @@ export function GuestProfile() {
             </AppText>
           </View>
         </View>
-        {profile?.phone || profile?.soul_points ? (
-          <View style={styles.bandStats}>
-            {profile?.phone ? <BandStat label={t('profile.phone')} value={profile.phone} /> : null}
-            {profile?.soul_points ? <BandStat label={t('profile.points')} value={String(profile.soul_points)} /> : null}
-          </View>
-        ) : null}
+        <View style={styles.bandStats}>
+          {profile?.phone ? <BandStat label={t('profile.phone')} value={profile.phone} /> : null}
+          <BandStat label={t('profile.points')} value={fmtPoints(points.data?.balance ?? Number(profile?.soul_points ?? 0))} />
+        </View>
       </View>
+      <PointsCard balance={points.data?.balance ?? Number(profile?.soul_points ?? 0)} value={points.data?.value_egp ?? 0} history={points.data?.history ?? []} />
       <MenuGroup title={t('profile.account')}>
         <MenuRow icon="calendar-outline" label={t('profile.myBookings')} onPress={() => router.navigate('/guest/bookings')} />
         <MenuRow icon="heart-outline" label={t('profile.wishlist')} onPress={() => router.push('/guest/wishlist')} />
@@ -133,6 +134,61 @@ export function GuestProfile() {
         onCancel={() => setConfirming(false)}
       />
     </ScreenContainer>
+  );
+}
+
+const fmtPoints = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US');
+
+const REASONS = ['stay_checkout', 'reservation_accepted', 'redeem', 'redeem_refund'] as const;
+
+function PointsCard({ balance, value, history }: { balance: number; value: number; history: PointsEntry[] }) {
+  const t = useT();
+  const f = useFormat();
+  return (
+    <View style={styles.group}>
+      <AppText variant="overline" style={styles.groupTitle}>
+        {t('profile.pointsTitle')}
+      </AppText>
+      <View style={[styles.groupCard, styles.pointsCard]}>
+        <View style={styles.pointsHead}>
+          <View style={styles.menuIcon}>
+            <Icon name="sparkles-outline" size={sizes.iconSm} color={colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="title" selectable style={styles.tabular}>
+              {fmtPoints(balance)}
+            </AppText>
+            {value > 0 ? (
+              <AppText variant="secondary" style={{ color: colors.success }}>
+                {t('profile.pointsWorth', { amount: f.money(value) })}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+        <AppText variant="secondary">{t('profile.pointsBody')}</AppText>
+        <AppText variant="bodyStrong">{t('profile.pointsHistory')}</AppText>
+        {history.length ? (
+          history.slice(0, 10).map((h) => (
+            <View key={h.id} style={styles.pointsRow}>
+              <View style={styles.flex}>
+                <AppText variant="body">
+                  {t(`profile.pointsReason.${(REASONS as readonly string[]).includes(h.reason) ? h.reason : 'other'}` as 'profile.pointsReason.other')}
+                </AppText>
+                <AppText variant="caption" numberOfLines={1}>
+                  {[h.listing_title, f.date(h.created_at)].filter(Boolean).join(' · ')}
+                </AppText>
+              </View>
+              <AppText variant="bodyStrong" style={[styles.tabular, { color: h.points < 0 ? colors.danger : colors.success }]}>
+                {h.points > 0 ? '+' : ''}
+                {fmtPoints(h.points)}
+              </AppText>
+            </View>
+          ))
+        ) : (
+          <AppText variant="secondary">{t('profile.pointsEmpty')}</AppText>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -183,6 +239,10 @@ function MenuRow({ icon, label, onPress, badge }: { icon: IconName; label: strin
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  pointsCard: { padding: spacing.md, gap: spacing.sm },
+  pointsHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pointsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   badge: {
     minWidth: 22,
     height: 22,

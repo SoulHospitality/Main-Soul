@@ -17,6 +17,8 @@ export interface StayRow {
 }
 
 export interface DashboardStats {
+  /** The period the figures cover; custom only when the CEO picked dates. */
+  period?: { from: string; to: string; custom: boolean };
   units: { total: number };
   reservations: { total: number };
   finance: { monthRevenue: number; monthPaid: number; pendingPayments: number; payoutsDue: number } | null;
@@ -51,8 +53,9 @@ export interface DashboardStats {
   }[];
 }
 
-export async function dashboardStats(): Promise<DashboardStats> {
-  const { data } = await api.get<DashboardStats>('/pms/dashboard/stats');
+/** Dates are only honoured for the CEO; the server ignores them for anyone else. */
+export async function dashboardStats(range?: { from: string; to: string } | null): Promise<DashboardStats> {
+  const { data } = await api.get<DashboardStats>('/pms/dashboard/stats', { params: range ?? undefined });
   return data;
 }
 

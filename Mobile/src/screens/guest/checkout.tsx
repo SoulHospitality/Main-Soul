@@ -7,9 +7,9 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guestMe } from '@/api/endpoints/auth';
-import { createBooking, type BookingResult, type PaymentMethod } from '@/api/endpoints/guest';
+import { checkIdPhoto, createBooking, type BookingResult, type PaymentMethod } from '@/api/endpoints/guest';
 import { toApiError } from '@/api/errors';
-import { guestKeys, useQuote, useUnit } from '@/api/guest-queries';
+import { guestKeys, useGuestPoints, useQuote, useUnit } from '@/api/guest-queries';
 import { useSession } from '@/auth/session-store';
 import { useBookingDraft } from '@/booking/draft';
 import { BookingSteps, PriceBreakdown, Section, SuccessMark, TripSummary } from '@/components/guest';
@@ -45,7 +45,17 @@ export function Checkout() {
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [tried, setTried] = useState(false);
   const [result, setResult] = useState<Extract<BookingResult, { mode: 'hold' }> | null>(null);
+  const [usePoints, setUsePoints] = useState(false);
+  const [checkingId, setCheckingId] = useState(false);
+  const [idRejected, setIdRejected] = useState(false);
+  const points = useGuestPoints();
   const sending = useRef(false);
+  // Shown as an estimate; the server works out the real points discount when the booking is sent.
+  const baseTotal = Number(draft.promo?.discounted_total ?? quote.data?.total_egp ?? 0) || 0;
+  const pointsValue = points.data?.value_egp ?? 0;
+  const pointsDiscount = usePoints ? Math.min(pointsValue, Math.floor(baseTotal)) : 0;
+  const payable = Math.max(0, baseTotal - pointsDiscount);
+  const coveredByPoints = usePoints && pointsDiscount > 0 && payable <= 0;
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -62,13 +72,15 @@ export function Checkout() {
         guest_email: values.email.trim(),
         guest_phone: values.phone.trim(),
         notes: values.notes.trim(),
-        payment_method: method!,
+        payment_method: coveredByPoints ? 'cash' : method!,
         promo_code: draft.promo?.code,
+        use_points: usePoints,
         idPhotos: photos,
       });
     },
     onSuccess: async (res) => {
       qc.invalidateQueries({ queryKey: guestKeys.bookings });
+      qc.invalidateQueries({ queryKey: ['guest-points'] });
       if (res.mode === 'paymob') {
         await WebBrowser.openAuthSessionAsync(res.checkoutUrl, APP_PAYMENT_RETURN);
         router.replace({ pathname: '/payment-result', params: { order: res.merchantOrderId } });
@@ -131,7 +143,7 @@ export function Checkout() {
     phone: values.phone.trim().replace(/\D/g, '').length < 8 ? t('checkout.needPhone') : undefined,
     email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) ? t('checkout.needEmail') : undefined,
     photos: !photos.length ? t('checkout.needId') : undefined,
-    method: !method ? t('checkout.needMethod') : undefined,
+    method: !method && !coveredByPoints ? t('checkout.needMethod') : undefined,
   };
   const valid = !Object.values(errors).some(Boolean);
 
@@ -151,7 +163,18 @@ export function Checkout() {
     });
     if (res.canceled) return;
     const added = res.assets.map((a, i) => ({ uri: a.uri, name: a.fileName || `id-${Date.now()}-${i}.jpg`, type: a.mimeType || 'image/jpeg' }));
-    setPhotos((p) => [...p, ...added].slice(0, MAX_ID_PHOTOS));
+    // AI check on the server: keep only photos that look like an ID or passport (fail-open).
+    setIdRejected(false);
+    setCheckingId(true);
+    let verdicts: boolean[];
+    try {
+      verdicts = await Promise.all(added.map((p) => checkIdPhoto(p)));
+    } finally {
+      setCheckingId(false);
+    }
+    const accepted = added.filter((_, i) => verdicts[i]);
+    if (accepted.length < added.length) setIdRejected(true);
+    setPhotos((p) => [...p, ...accepted].slice(0, MAX_ID_PHOTOS));
   };
 
   const methods: { key: PaymentMethod; title: string; hint: string; icon: React.ComponentProps<typeof Icon>['name'] }[] = [
@@ -159,7 +182,7 @@ export function Checkout() {
     { key: 'cash', title: t('checkout.cash'), hint: t('checkout.cashHint'), icon: 'cash-outline' },
     ...(env.cardPayments ? [{ key: 'paymob_card' as const, title: t('checkout.card'), hint: t('checkout.cardHint'), icon: 'card-outline' as const }] : []),
   ];
-  const total = draft.promo?.discounted_total ?? quote.data?.total_egp;
+  const total = baseTotal ? payable : undefined;
   const submitError = submit.error ? (submit.error instanceof Error && !('kind' in submit.error) ? submit.error.message : toApiError(submit.error).message) : null;
 
   return (
@@ -176,6 +199,18 @@ export function Checkout() {
         {quote.data?.available ? (
           <Card>
             <PriceBreakdown quote={quote.data} discountedTotal={draft.promo?.discounted_total} promoLine={draft.promo ? draft.promo.code : undefined} />
+            {pointsDiscount > 0 ? (
+              <View style={styles.pointsLines}>
+                <View style={styles.line}>
+                  <AppText variant="body" style={{ color: colors.success }}>{t('checkout.pointsLine')}</AppText>
+                  <AppText variant="bodyStrong" style={[styles.tabular, { color: colors.success }]}>− {f.money(pointsDiscount, quote.data.currency)}</AppText>
+                </View>
+                <View style={styles.line}>
+                  <AppText variant="bodyStrong">{t('checkout.toPay')}</AppText>
+                  <AppText variant="bodyStrong" style={styles.tabular}>{f.money(payable, quote.data.currency)}</AppText>
+                </View>
+              </View>
+            ) : null}
           </Card>
         ) : null}
 
@@ -198,17 +233,44 @@ export function Checkout() {
               </View>
             ))}
             {photos.length < MAX_ID_PHOTOS ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t('checkout.addPhoto')} onPress={pickPhotos} style={[styles.photo, styles.addPhoto]}>
-                <Icon name="camera-outline" color={colors.primary} />
-                <AppText variant="caption">{t('checkout.addPhoto')}</AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={checkingId ? t('checkout.idChecking') : t('checkout.addPhoto')}
+                accessibilityState={{ busy: checkingId, disabled: checkingId }}
+                disabled={checkingId}
+                onPress={pickPhotos}
+                style={[styles.photo, styles.addPhoto, checkingId && styles.dim]}
+              >
+                <Icon name={checkingId ? 'hourglass-outline' : 'camera-outline'} color={colors.primary} />
+                <AppText variant="caption">{checkingId ? t('checkout.idChecking') : t('checkout.addPhoto')}</AppText>
               </Pressable>
             ) : null}
           </View>
+          {idRejected ? <FormNotice tone="danger" text={t('checkout.idNotId')} /> : null}
           {tried && errors.photos ? <AppText variant="secondary" style={styles.error}>{errors.photos}</AppText> : null}
         </Section>
 
         <Section title={t('checkout.payment')}>
-          {methods.map((m) => (
+          {pointsValue > 0 ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={t('checkout.usePoints')}
+              accessibilityState={{ checked: usePoints }}
+              onPress={() => setUsePoints((v) => !v)}
+              style={[styles.method, usePoints && styles.pointsOn]}
+            >
+              <Icon name="sparkles-outline" color={colors.success} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{t('checkout.usePoints')}</AppText>
+                <AppText variant="secondary">
+                  {t('checkout.usePointsSub', { points: Math.round(points.data?.balance ?? 0).toLocaleString('en-US'), amount: f.money(pointsValue) })}
+                </AppText>
+              </View>
+              <Icon name={usePoints ? 'checkbox' : 'square-outline'} color={colors.success} />
+            </Pressable>
+          ) : null}
+          {coveredByPoints ? <FormNotice tone="info" text={t('checkout.pointsCoverAll')} /> : null}
+          {coveredByPoints ? null : methods.map((m) => (
             <Pressable
               key={m.key}
               accessibilityRole="radio"
@@ -232,7 +294,7 @@ export function Checkout() {
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
         <PrimaryButton
-          title={method === 'paymob_card' && total ? t('checkout.pay', { amount: f.money(total, quote.data?.currency) }) : t('checkout.submit')}
+          title={method === 'paymob_card' && total && !coveredByPoints ? t('checkout.pay', { amount: f.money(total, quote.data?.currency) }) : t('checkout.submit')}
           loading={submit.isPending}
           onPress={send}
         />
@@ -262,6 +324,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   methodOn: { borderColor: colors.primary, borderWidth: 2 },
+  pointsOn: { borderColor: colors.success, borderWidth: 2, backgroundColor: colors.successTint },
+  pointsLines: { gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  tabular: { fontVariant: ['tabular-nums'] },
+  dim: { opacity: 0.6 },
   flex: { flex: 1 },
   error: { color: colors.danger },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: screenPadding, paddingTop: spacing.sm, backgroundColor: colors.surface, boxShadow: shadows.raised },

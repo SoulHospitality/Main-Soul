@@ -128,6 +128,8 @@ export interface BookingInput {
   notes: string;
   payment_method: PaymentMethod;
   promo_code?: string;
+  /** Spend Soul Points; the server works out the discount from the guest's balance. */
+  use_points?: boolean;
   idPhotos: { uri: string; name: string; type: string }[];
 }
 
@@ -282,6 +284,7 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
     return_to: 'app',
   };
   if (input.promo_code) fields.promo_code = input.promo_code;
+  if (input.use_points) fields.use_points = '1';
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   for (const photo of input.idPhotos) form.append('id_photos', photo as unknown as Blob);
   const { data } = await api.post('/bookings/checkout', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 });
@@ -313,6 +316,47 @@ export async function guestNotifications(): Promise<{ items: GuestNotification[]
   const { data } = await api.get('/guest/notifications');
   const items: GuestNotification[] = Array.isArray(data?.items) ? data.items : [];
   return { items, unread: Number(data?.unread) || items.filter((n) => !n.read_at).length };
+}
+
+export interface PointsEntry {
+  id: number;
+  points: number;
+  reason: string;
+  created_at: string;
+  listing_title: string | null;
+}
+
+export interface PointsSummary {
+  balance: number;
+  rate: { points: number; egp: number } | null;
+  value_egp: number;
+  history: PointsEntry[];
+}
+
+/** The signed-in guest's Soul Points: balance, what it is worth in EGP, and the history. */
+export async function guestPoints(): Promise<PointsSummary> {
+  const { data } = await api.get('/guest/notifications/points');
+  return {
+    balance: Number(data?.balance) || 0,
+    rate: data?.rate ?? null,
+    value_egp: Number(data?.value_egp) || 0,
+    history: Array.isArray(data?.history) ? data.history : [],
+  };
+}
+
+/**
+ * Asks the server whether a photo shows an ID or passport. False only when the check clearly says it doesn't;
+ * any error resolves true (the server checks again when the booking is sent).
+ */
+export async function checkIdPhoto(photo: { uri: string; name: string; type: string }): Promise<boolean> {
+  try {
+    const form = new FormData();
+    form.append('photo', photo as unknown as Blob);
+    const { data } = await api.post('/id-check', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 30_000 });
+    return data?.ok !== false;
+  } catch {
+    return true;
+  }
 }
 
 export async function markGuestNotificationsRead(): Promise<void> {

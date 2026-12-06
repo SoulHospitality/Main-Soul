@@ -11,6 +11,7 @@ import {
   getSiteContent,
   getUnitReviews,
   guestNotifications,
+  guestPoints,
   markGuestNotificationsRead,
   listUnits,
   myBookings,
@@ -97,6 +98,11 @@ export function useMyBookings() {
 export function useGuestNotifications() {
   const signedIn = useSession((s) => s.status === 'guest');
   return useQuery({ queryKey: ['guest-notifications'], queryFn: guestNotifications, enabled: signedIn, refetchInterval: 60_000 });
+}
+
+export function useGuestPoints() {
+  const signedIn = useSession((s) => s.status === 'guest');
+  return useQuery({ queryKey: ['guest-points'], queryFn: guestPoints, enabled: signedIn });
 }
 
 export function useMarkGuestNotificationsRead() {

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/auth/session-store';
 import { canOpenPage, canSeeDashboardStats } from '@/pms/access';
 import { useSocketEvent, useSocketStatus } from '@/realtime/socket';
@@ -54,9 +54,14 @@ function usePollWhenOffline(ms = 30_000): number | false {
 
 // ---------- Dashboard ----------
 
-export function useDashboardStats() {
+export function useDashboardStats(range?: { from: string; to: string } | null) {
   const enabled = useSession((s) => canSeeDashboardStats(s.staffUser));
-  return useQuery({ queryKey: pmsKeys.dashboard, queryFn: dashboardStats, enabled });
+  return useQuery({
+    queryKey: [...pmsKeys.dashboard, range?.from ?? '', range?.to ?? ''],
+    queryFn: () => dashboardStats(range),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useInboxBadge() {
