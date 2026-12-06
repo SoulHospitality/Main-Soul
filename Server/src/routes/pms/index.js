@@ -26,6 +26,7 @@ const {
   passwordPolicyMessage,
 } = require('../../lib/staffIdentity');
 const { bumpStaffAuthSessions } = require('../../lib/staffAuthSessions');
+const { instapayProofMissing } = require('../../lib/paymentProof');
 
 const { resolveDriveFolderPhotos } = require('../../services/drivePhotos');
 const { resolveListingStatus } = require('../../lib/unitCompleteness');
@@ -2169,6 +2170,9 @@ router.post(
 
     const proofPath = req.file?.path || req.file?.secure_url || b.transfer_proof_path || null;
     const proofName = req.file?.originalname || b.transfer_proof_name || null;
+    if (instapayProofMissing({ paymentMethod, isOwner: truthyFlag(b.is_owner_reservation), isHold, proofPath })) {
+      return res.status(400).json({ error: 'Upload the InstaPay transfer proof' });
+    }
 
     const beachAccessFeesFinal = Number(beachAccessFees) || 0;
 
