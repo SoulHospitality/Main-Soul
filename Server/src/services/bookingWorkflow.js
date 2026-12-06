@@ -385,12 +385,7 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
 
   require('./guestNotifications').bookingConfirmed(updated[0]);
 
-  try {
-    const { awardPointsForBooking } = require('../lib/soulPoints');
-    await awardPointsForBooking(updated[0], { reason: 'reservation_accepted' });
-  } catch (pointsErr) {
-    console.error('[points] Award failed:', pointsErr.message);
-  }
+  // Soul Points are earned at check-out now (lib/stayLifecycle → awardPointsForStay), not on acceptance.
 
   return {
     ...updated[0],

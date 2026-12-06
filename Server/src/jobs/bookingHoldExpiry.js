@@ -14,6 +14,9 @@ function startBookingHoldExpiryJob() {
            AND payment_status IS DISTINCT FROM 'paid'`
       );
       if (rowCount) console.log(`[hold-expiry] cancelled ${rowCount} held bookings`);
+      // Soul Points spent on bookings that were cancelled, rejected, expired or deleted go back to the guest.
+      const refunded = await require('../lib/soulPoints').refundCancelledRedemptions();
+      if (refunded) console.log(`[points] refunded points for ${refunded} cancelled bookings`);
     } catch (err) {
       console.error('[hold-expiry]', err.message);
     }

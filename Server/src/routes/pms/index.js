@@ -3424,8 +3424,17 @@ router.get('/dashboard/stats', async (req, res, next) => {
     const now = new Date();
     const { todayCairo, addCalendarDays, shiftMonth, adjustPayoutsDue } = require('../../lib/dates');
     const today = todayCairo(now);
-    const calendarMonthStart = `${today.slice(0, 7)}-01`;
-    const monthStart = clampFromDate(calendarMonthStart);
+    // Period for the figures: this month to date, or dates the CEO picked (anyone else's dates are ignored).
+    const { dashboardPeriod } = require('../../lib/dashboardPeriod');
+    const period = dashboardPeriod({
+      from: req.query.from,
+      to: req.query.to,
+      isCeo: role === 'admin',
+      today,
+      clampFrom: clampFromDate,
+    });
+    if (period.error) return res.status(400).json({ error: period.error });
+    const monthStart = period.from;
     const nextWeekStr = addCalendarDays(today, 7);
 
     const [
@@ -3523,7 +3532,7 @@ router.get('/dashboard/stats', async (req, res, next) => {
 
     
     const kpiFrom = monthStart;
-    const kpiTo = today;
+    const kpiTo = period.to;
     const totalUnitsCount = Number(totalUnitsRes.rows[0].cnt) || 0;
     const daySpan = Math.max(
       1,
@@ -3606,7 +3615,7 @@ router.get('/dashboard/stats', async (req, res, next) => {
             )
           : Promise.resolve({ rows: [] }),
         showFinance
-          ? channelRevenueSummary({ from: monthStart, to: today, agentId })
+          ? channelRevenueSummary({ from: monthStart, to: period.to, agentId })
           : Promise.resolve({ channels: [], totals: { count: 0, gross: 0, commission: 0, net: 0 } }),
       ]);
 
@@ -3667,7 +3676,8 @@ router.get('/dashboard/stats', async (req, res, next) => {
       // One definition with the Financial System: this month's stays by check-in (full bill, this month only),
       // money actually received (successful, approved), and what guests still owe from the full bill.
       const { reservationBill } = require('../../lib/reservationBill');
-      const monthEnd = shiftMonth(monthStart, 1);
+      // Default: the whole calendar month by check-in (as before). A picked period ends on its last day.
+      const monthEnd = period.custom ? addCalendarDays(period.to, 1) : shiftMonth(monthStart, 1);
       const [monthStays, monthPaid, openStays] = await Promise.all([
         booksOpen
           ? query(
@@ -3729,6 +3739,7 @@ router.get('/dashboard/stats', async (req, res, next) => {
       ? recentRes.rows
       : recentRes.rows.map(({ total_amount, ...row }) => row);
     res.json({
+      period: { from: period.from, to: period.to, custom: period.custom },
       units: { total: totalUnitsCount },
       reservations: { total: totalReservations },
       finance: showFinance ? finance : null,

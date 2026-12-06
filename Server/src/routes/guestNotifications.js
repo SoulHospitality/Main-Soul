@@ -40,6 +40,16 @@ router.delete('/push-tokens', async (req, res, next) => {
   }
 });
 
+// Soul Points: balance, its EGP value at today's rate, and the history.
+router.get('/points', async (req, res, next) => {
+  try {
+    const { pointsSummary } = require('../lib/soulPoints');
+    res.json(await pointsSummary(req.guest.id));
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(

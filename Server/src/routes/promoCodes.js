@@ -4,6 +4,16 @@ const { optionalGuest } = require('../middleware/auth');
 
 const router = express.Router();
 
+// Public: the Soul Points rate, so the booking page can say what points are worth.
+router.get('/points-rate', async (_req, res, next) => {
+  try {
+    const { getPointsRate } = require('../lib/soulPoints');
+    res.json({ rate: await getPointsRate() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/validate', optionalGuest, async (req, res, next) => {
   try {
     const { code, amount, email, phone, unit_id: unitId, unit_slug: unitSlug } = req.body || {};

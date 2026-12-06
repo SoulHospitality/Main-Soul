@@ -54,6 +54,10 @@ async function completeCheckout(reservationId, { actorId = null } = {}) {
      WHERE NOT EXISTS (SELECT 1 FROM housekeeping_tasks WHERE reservation_id = $1 AND source = 'checkout')`,
     [stay.id, stay.unit_id, JSON.stringify(CHECKLIST), cleanDate, actorId]
   );
+  // Soul Points for the guest, once per stay (never blocks the checkout).
+  await require('./soulPoints')
+    .awardPointsForStay(stay.id)
+    .catch((err) => console.error('[points] award at checkout failed', err.message));
   return true;
 }
 

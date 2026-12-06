@@ -119,6 +119,7 @@ function createApp() {
   app.use('/api/host-requests', require('./routes/hostRequests'));
   app.use('/api/wishlist', wishlistRoutes);
   app.use('/api/guest/notifications', require('./routes/guestNotifications'));
+  app.use('/api/id-check', require('./routes/idCheck'));
   app.use('/api/promo-codes', promoRoutes);
   app.use('/api/site-popup', require('./routes/sitePopup'));
   app.use('/api/offers', require('./routes/offers'));

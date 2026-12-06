@@ -44,6 +44,28 @@ router.get('/promo-codes', requireRoles('admin'), async (_req, res, next) => {
   }
 });
 
+// Soul Points rate ("X points = Y EGP"), set on the promo codes page. Declared before /promo-codes/:id.
+router.get('/promo-codes/points-rate', requireRoles('admin'), async (_req, res, next) => {
+  try {
+    const { getPointsRate } = require('../../lib/soulPoints');
+    res.json({ rate: await getPointsRate() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/promo-codes/points-rate', requireRoles('admin'), async (req, res, next) => {
+  try {
+    const { setPointsRate } = require('../../lib/soulPoints');
+    const off = req.body?.enabled === false;
+    const rate = await setPointsRate(off ? null : { points: req.body?.points, egp: req.body?.egp }, req.user?.id || null);
+    res.json({ rate });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    next(err);
+  }
+});
+
 router.get('/promo-codes/:id', requireRoles('admin'), async (req, res, next) => {
   try {
     const { rows } = await query(`SELECT * FROM promo_codes WHERE id = $1`, [req.params.id]);

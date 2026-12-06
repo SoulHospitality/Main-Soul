@@ -30,6 +30,7 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
       notes,
       promo_code,
       callback_url,
+      use_points,
     } = req.body;
 
     const { rows: units } = await query(`SELECT * FROM units WHERE slug = $1 AND status = 'published'`, [slug]);
@@ -87,9 +88,30 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
       }
     }
 
+    // Soul Points: the server works out the discount from the guest's own balance and the saved rate.
+    let pointsPlan = { pointsUsed: 0, discount: 0 };
+    if (/^(1|true|yes|on)$/i.test(String(use_points ?? '')) && req.guest?.id) {
+      const { getPointsRate, planRedemption } = require('../lib/soulPoints');
+      const rate = await getPointsRate();
+      const { rows: me } = await query(`SELECT soul_points FROM profiles WHERE id = $1 AND deleted_at IS NULL`, [req.guest.id]);
+      pointsPlan = planRedemption({ balance: Number(me[0]?.soul_points) || 0, total, rate });
+      total -= pointsPlan.discount;
+    }
+    const paidByPoints = pointsPlan.discount > 0 && total <= 0;
+
     const photoUrls = (req.files || []).map((f) => f.path || f.secure_url).filter(Boolean);
 
-    if (payment_method === 'paymob_card' || payment_method === 'card') {
+    // AI check that the ID photos are IDs (fail-open: only a clear "not an ID" stops the booking).
+    if ((req.files || []).length) {
+      const { anyNotId, NOT_ID_MESSAGE } = require('../lib/idPhotoCheck');
+      if (await anyNotId(req.files)) {
+        const { destroyCloudinaryUrl } = require('../config/cloudinary');
+        await Promise.all(photoUrls.map((u) => Promise.resolve(destroyCloudinaryUrl(u)).catch(() => {})));
+        return res.status(400).json({ error: NOT_ID_MESSAGE, code: 'id_photo_rejected' });
+      }
+    }
+
+    if ((payment_method === 'paymob_card' || payment_method === 'card') && !paidByPoints) {
       const orderId = merchantOrderId();
       const payload = {
         slug: unit.slug,
@@ -111,6 +133,8 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
         user_id: req.guest?.id || null,
         promo_code: promoApplied?.code || null,
         amount_before_promo: quote.total_egp,
+        points_used: pointsPlan.pointsUsed,
+        points_discount_egp: pointsPlan.discount,
         // Card sessions started in the mobile app return there after Paymob (lib/cardReturn.js).
         ...(req.body.return_to === 'app' ? { return_to: 'app' } : {}),
       };
@@ -150,7 +174,7 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
          guest_name, guest_email, guest_phone, status, notes, currency, hold_expires_at,
          payment_status, payment_method, unit_id, id_photo_urls,
          adults, children, nanny_count)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,'EGP',NULL,'pending',$12,$13,$14,$15,$16,$17)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,'EGP',NULL,$18,$12,$13,$14,$15,$16,$17)
        RETURNING *`,
       [
         unit.slug,
@@ -164,18 +188,30 @@ router.post('/checkout', authGuest, upload.array('id_photos', 10), attachCloudin
         guest_email,
         guest_phone,
         notes,
-        payment_method,
+        paidByPoints ? 'soul_points' : payment_method,
         unit.id,
         photoUrls,
         adultCount,
         teenCount,
         nannyCount,
+        paidByPoints ? 'paid' : 'pending',
       ]
     );
 
     const booking = rows[0];
     if (quote.offer?.id && booking?.id) {
       await query(`UPDATE bookings SET offer_id = $2, offer_discount_egp = $3 WHERE id = $1`, [booking.id, quote.offer.id, quote.offer.discount_egp || 0]).catch(() => {});
+    }
+    if (pointsPlan.pointsUsed > 0) {
+      try {
+        const { redeemPoints } = require('../lib/soulPoints');
+        await redeemPoints({ profileId: req.guest.id, bookingId: booking.id, points: pointsPlan.pointsUsed });
+        await query(`UPDATE bookings SET points_used = $2, points_discount_egp = $3 WHERE id = $1`, [booking.id, pointsPlan.pointsUsed, pointsPlan.discount]);
+        Object.assign(booking, { points_used: pointsPlan.pointsUsed, points_discount_egp: pointsPlan.discount });
+      } catch (pointsErr) {
+        await query(`UPDATE bookings SET status = 'cancelled', cancellation_reason = $2 WHERE id = $1`, [booking.id, pointsErr.message || 'Soul Points rejected']);
+        return res.status(pointsErr.status || 400).json({ error: pointsErr.message });
+      }
     }
     if (promoApplied?.code) {
       try {

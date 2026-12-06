@@ -1,5 +1,5 @@
 const express = require('express');
-const { pool } = require('../config/db');
+const { pool, query } = require('../config/db');
 const { verifyPaymobHmac } = require('../config/paymob');
 
 const router = express.Router();
@@ -153,6 +153,19 @@ router.post('/paymob-webhook', async (req, res, next) => {
         });
       } catch (promoErr) {
         console.warn('[payments] promo redeem failed', promoErr.message);
+      }
+    }
+
+    // Soul Points the guest chose at checkout. The card was charged the discounted total already, so take
+    // what is left of the points even if the balance dropped since then (never below zero).
+    const pointsUsed = Math.floor(Number(checkoutPayload?.points_used) || 0);
+    if (pointsUsed > 0 && checkoutPayload?.user_id && booking) {
+      try {
+        const { redeemPoints } = require('../lib/soulPoints');
+        const taken = await redeemPoints({ profileId: checkoutPayload.user_id, bookingId: booking.id, points: pointsUsed, allowLess: true });
+        await query(`UPDATE bookings SET points_used = $2, points_discount_egp = $3 WHERE id = $1`, [booking.id, taken, Number(checkoutPayload.points_discount_egp) || 0]);
+      } catch (pointsErr) {
+        console.warn('[payments] points redeem failed', pointsErr.message);
       }
     }
 
