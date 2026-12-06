@@ -96,18 +96,22 @@ async function checkTimers(now, s) {
   const managers = () => usersWithRoles(['manager', 'admin']);
 
   const open = await q.all(
-    "SELECT * FROM inbox_conversations WHERE status = 'needs_reply' AND awaiting_since IS NOT NULL AND sla_due_at IS NOT NULL",
+    // Runs every 15 s: fetch only the columns the timers use (this was SELECT *, a large share of database egress).
+    `SELECT id, customer_id, assigned_user_id, sla_start_at, sla_due_at, sla_warned, sla_breached, reassign_count, escalation_level
+     FROM inbox_conversations WHERE status = 'needs_reply' AND awaiting_since IS NOT NULL AND sla_due_at IS NOT NULL`,
   );
   for (const conv of open) {
     if (now < conv.sla_start_at) continue; // still outside business hours
-    const name = await customerName(conv);
+    // Look the name up only when a notification is actually sent (it was fetched for every row, every 15 s).
+    let name;
+    const nameOf = async () => (name ??= await customerName(conv));
 
     if (!conv.sla_warned && now >= conv.sla_due_at - warnBeforeMs && now < conv.sla_due_at) {
       await tx(async () => {
         await q.run('UPDATE inbox_conversations SET sla_warned = 1 WHERE id = ?', conv.id);
         await slaEvent(conv, 'warning', now);
       });
-      await notify(await assigneeIds(conv.id, conv.assigned_user_id), { kind: 'sla_warning', title: 'Reply needed soon', body: name, conversationId: conv.id });
+      await notify(await assigneeIds(conv.id, conv.assigned_user_id), { kind: 'sla_warning', title: 'Reply needed soon', body: await nameOf(), conversationId: conv.id });
       broadcast('conversation', { id: conv.id });
     }
 
@@ -119,7 +123,7 @@ async function checkTimers(now, s) {
         );
         await slaEvent(conv, 'breach', now);
       });
-      await notify(await assigneeIds(conv.id, conv.assigned_user_id), { kind: 'sla_breach', title: 'SLA breached', body: name, conversationId: conv.id });
+      await notify(await assigneeIds(conv.id, conv.assigned_user_id), { kind: 'sla_breach', title: 'SLA breached', body: await nameOf(), conversationId: conv.id });
       let movedTo = null;
       if (s.reassign_on_breach && conv.reassign_count < s.max_auto_reassign) {
         const next = (await availableAgents(conv.assigned_user_id ? [conv.assigned_user_id] : []))[0];
@@ -131,7 +135,7 @@ async function checkTimers(now, s) {
       await notify(await supervisors(), {
         kind: 'sla_breach',
         title: movedTo ? `SLA breach - moved to ${movedTo}` : 'SLA breach - no agent available to take over',
-        body: name,
+        body: await nameOf(),
         conversationId: conv.id,
       });
       broadcast('conversation', { id: conv.id });
@@ -143,14 +147,14 @@ async function checkTimers(now, s) {
         await q.run("UPDATE inbox_conversations SET escalation_level = 1, priority = 'urgent' WHERE id = ?", conv.id);
         await slaEvent(conv, 'escalation_supervisor', now);
       });
-      await notify(await supervisors(), { kind: 'escalation', title: `Customer waiting ${s.escalate_supervisor_min}+ min`, body: name, conversationId: conv.id });
+      await notify(await supervisors(), { kind: 'escalation', title: `Customer waiting ${s.escalate_supervisor_min}+ min`, body: await nameOf(), conversationId: conv.id });
       broadcast('conversation', { id: conv.id });
     } else if (conv.escalation_level < 2 && waitedMin >= s.escalate_manager_min) {
       await tx(async () => {
         await q.run("UPDATE inbox_conversations SET escalation_level = 2, priority = 'urgent' WHERE id = ?", conv.id);
         await slaEvent(conv, 'escalation_manager', now);
       });
-      await notify(await managers(), { kind: 'escalation', title: `Customer waiting ${s.escalate_manager_min}+ min`, body: name, conversationId: conv.id });
+      await notify(await managers(), { kind: 'escalation', title: `Customer waiting ${s.escalate_manager_min}+ min`, body: await nameOf(), conversationId: conv.id });
       broadcast('conversation', { id: conv.id });
     }
   }
