@@ -5,8 +5,10 @@ import { Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, useWindowD
 import { api } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { addDays, todayInCairo } from '@/booking/stay';
-import { AppText, Icon } from '@/components/ui';
+import { PmsButton, PmsChip } from '@/components/pms/kit';
+import { AppText, Icon, Modal, TextInput } from '@/components/ui';
 import { canOpenPage } from '@/pms/access';
+import { activeFilterCount, EMPTY_FILTERS, filterScheduleUnits, STAY_KINDS, type ScheduleFilters } from '@/pms/schedule-filters';
 import { colors, fonts, radii, spacing } from '@/theme';
 import { LoadError, PageGate, SkeletonRows, StackScreen } from './shared';
 
@@ -16,6 +18,7 @@ export interface ScheduleUnit {
   unit_number?: string | null;
   project?: string | null;
   compound?: string | null;
+  beds?: number | null;
 }
 export interface ScheduleStay {
   id: number;
@@ -81,6 +84,9 @@ function Timeline() {
   const today = todayInCairo();
   const [from, setFrom] = useState(() => addDays(today, -3));
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<ScheduleFilters>(EMPTY_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = activeFilterCount(filters);
   const to = addDays(from, DAYS);
   const colW = landscape ? 64 : 52;
   const sideW = landscape ? 170 : 112;
@@ -106,13 +112,23 @@ function Timeline() {
     return m;
   }, [prices.data]);
 
+  // Blocked nights (owner / manual blocks) only matter for "Available only", so they load just then.
+  const blocks = useQuery({
+    queryKey: ['pms', 'calendar-blocks', from, to],
+    queryFn: async () => (await api.get<{ unit_id: string; date: string }[]>('/pms/calendar-blocks', { params: { from, to } })).data ?? [],
+    enabled: filters.availableOnly && canOpenPage(user, 'schedule'),
+    placeholderData: (prev) => prev,
+  });
+  const blocked = useMemo(() => new Set((blocks.data ?? []).map((b) => `${b.unit_id}|${String(b.date).slice(0, 10)}`)), [blocks.data]);
+  const projects = useMemo(() => [...new Set((q.data?.units ?? []).map((u) => (u.project || u.compound || '').trim()).filter(Boolean))].sort(), [q.data]);
+
   const term = search.trim().toLowerCase();
   const rows = useMemo(() => {
     const stays = (q.data?.reservations ?? []).filter((r) => r.status !== 'cancelled');
-    return (q.data?.units ?? [])
-      .filter((u) => !term || [u.unit_number, u.title, u.project, u.compound].join(' ').toLowerCase().includes(term) || stays.some((s) => s.unit_id === u.id && String(s.guest_name ?? '').toLowerCase().includes(term)))
-      .map((u) => ({ u, stays: stays.filter((s) => s.unit_id === u.id) }));
-  }, [q.data, term]);
+    const searched = (q.data?.units ?? []).filter((u) => !term || [u.unit_number, u.title, u.project, u.compound].join(' ').toLowerCase().includes(term) || stays.some((s) => s.unit_id === u.id && String(s.guest_name ?? '').toLowerCase().includes(term)));
+    const shown = filterScheduleUnits(searched, stays, filters, { from, to, today, tomorrow: addDays(today, 1), prices: priceOf, blocked });
+    return shown.map((u) => ({ u, stays: stays.filter((s) => s.unit_id === u.id) }));
+  }, [q.data, term, filters, from, to, today, priceOf, blocked]);
 
   const days = Array.from({ length: DAYS }, (_, i) => addDays(from, i));
   const todayAt = dayIndex(from, today);
@@ -138,6 +154,15 @@ function Timeline() {
           <Icon name="search" size={16} color={colors.textSecondary} />
           <RNTextInput value={search} onChangeText={setSearch} placeholder="Unit, project or guest" placeholderTextColor={colors.placeholder} style={styles.searchInput} accessibilityLabel="Search the schedule" />
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={filterCount ? `Filters, ${filterCount} on` : 'Filters'}
+          onPress={() => setFiltersOpen(true)}
+          style={[styles.filterBtn, filterCount ? styles.filterBtnOn : null]}
+        >
+          <Icon name="options-outline" size={18} color={filterCount ? colors.onPrimary : colors.primary} />
+          {filterCount ? <AppText variant="caption" style={styles.filterCount}>{String(filterCount)}</AppText> : null}
+        </Pressable>
         <View style={styles.nav}>
           <Pressable accessibilityRole="button" accessibilityLabel="Earlier" onPress={() => setFrom(addDays(from, -28))} style={styles.navBtn}>
             <Icon name="chevron-back" size={18} color={colors.primary} />
@@ -177,6 +202,50 @@ function Timeline() {
           </View>
         </ScrollView>
       </View>
+
+      <Modal visible={filtersOpen} title="Filter the schedule" onClose={() => setFiltersOpen(false)}>
+        <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+          <AppText variant="index">Stays</AppText>
+          <View style={styles.chips}>
+            {STAY_KINDS.map((k) => (
+              <PmsChip key={k.key || 'all'} label={k.label} selected={filters.kind === k.key} onPress={() => setFilters((f) => ({ ...f, kind: k.key }))} />
+            ))}
+          </View>
+          <View style={styles.chips}>
+            <PmsChip icon="checkmark-circle-outline" label="Available only" selected={filters.availableOnly} onPress={() => setFilters((f) => ({ ...f, availableOnly: !f.availableOnly }))} />
+          </View>
+          {projects.length > 1 ? (
+            <>
+              <AppText variant="index">Project</AppText>
+              <View style={styles.chips}>
+                <PmsChip label="All" selected={!filters.project} onPress={() => setFilters((f) => ({ ...f, project: '' }))} />
+                {projects.map((p) => (
+                  <PmsChip key={p} label={p} selected={filters.project === p} onPress={() => setFilters((f) => ({ ...f, project: p }))} />
+                ))}
+              </View>
+            </>
+          ) : null}
+          <AppText variant="index">Bedrooms</AppText>
+          <View style={styles.chips}>
+            {['', '1', '2', '3', '4', '5'].map((b) => (
+              <PmsChip key={b || 'any'} label={b === '' ? 'Any' : b === '5' ? '5+' : b} selected={filters.bedrooms === b} onPress={() => setFilters((f) => ({ ...f, bedrooms: b }))} />
+            ))}
+          </View>
+          <AppText variant="index">Price per night (EGP)</AppText>
+          <View style={styles.priceRow}>
+            <View style={styles.flex}>
+              <TextInput label="From" value={filters.priceMin} onChangeText={(v) => setFilters((f) => ({ ...f, priceMin: v.replace(/[^\d]/g, '') }))} keyboardType="number-pad" placeholder="Any" />
+            </View>
+            <View style={styles.flex}>
+              <TextInput label="To" value={filters.priceMax} onChangeText={(v) => setFilters((f) => ({ ...f, priceMax: v.replace(/[^\d]/g, '') }))} keyboardType="number-pad" placeholder="Any" />
+            </View>
+          </View>
+          <View style={styles.sheetActions}>
+            <PmsButton variant="secondary" title="Clear" onPress={() => setFilters(EMPTY_FILTERS)} disabled={!filterCount} style={styles.flex} />
+            <PmsButton title={`Show ${rows.length} homes`} onPress={() => setFiltersOpen(false)} style={styles.flex} />
+          </View>
+        </ScrollView>
+      </Modal>
 
       {q.isLoading ? (
         <SkeletonRows />
@@ -279,6 +348,14 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.page },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 40, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.sm },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, paddingVertical: 6 },
+  filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 38, minWidth: 38, paddingHorizontal: 10, borderRadius: radii.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
+  filterBtnOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filterCount: { color: colors.onPrimary, fontFamily: fonts.semibold },
+  sheet: { maxHeight: 560 },
+  sheetBody: { gap: spacing.sm, paddingBottom: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  priceRow: { flexDirection: 'row', gap: spacing.sm },
+  sheetActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   navBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   todayBtn: { paddingHorizontal: spacing.sm, minHeight: 36, justifyContent: 'center', borderRadius: radii.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },

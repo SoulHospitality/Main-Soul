@@ -148,6 +148,68 @@ export function PillTabs<K extends string>({ items, value, onChange }: { items: 
   );
 }
 
+/** A page's main sections in one full-width bar: icon over label, the chosen one navy (Operations). */
+export function IconTabs<K extends string>({ items, value, onChange }: { items: { key: K; label: string; icon: IconName }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <View style={styles.iconTabs} accessibilityRole="tablist">
+      {items.map((it) => {
+        const on = it.key === value;
+        return (
+          <Pressable
+            key={it.key}
+            accessibilityRole="tab"
+            accessibilityLabel={it.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(it.key)}
+            style={({ pressed }) => [styles.iconTab, on && styles.iconTabOn, pressed && !on && styles.chipPressed]}
+          >
+            <Icon name={it.icon} size={19} color={on ? pmsColors.white : pmsColors.muted} />
+            <AppText numberOfLines={1} style={[styles.iconTabText, on && { color: pmsColors.white }]}>
+              {it.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** App status tones (StatusBadge) in the PMS badge colours. */
+export const pmsToneOf = (tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral'): PmsTone =>
+  ({ success: 'green', warning: 'amber', danger: 'red', info: 'sky', neutral: 'slate' } as const)[tone];
+
+/** A status capsule with a coloured dot: "● Ready to hand over". */
+export function PmsStatus({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }) {
+  const t = pmsColors[pmsToneOf(tone)];
+  return (
+    <View style={[styles.status, { backgroundColor: t.bg }]}>
+      <View style={[styles.statusDot, { backgroundColor: t.fg }]} />
+      <AppText numberOfLines={1} style={[styles.badgeText, { color: t.fg }]}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** A choice capsule (payment method, agent, filter): white with a hairline, navy when chosen. */
+export function PmsChip({ label, selected, onPress, icon }: { label: string; selected: boolean; onPress: () => void; icon?: IconName }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && !selected && styles.chipPressed]}
+    >
+      {icon ? <Icon name={icon} size={15} color={selected ? pmsColors.white : pmsColors.ink} /> : null}
+      <AppText numberOfLines={1} style={[styles.chipText, selected && { color: pmsColors.white }]}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 /** .badge-* */
 export function PmsBadge({ label, tone = 'slate' }: { label: string; tone?: PmsTone }) {
   const t = pmsColors[tone];
@@ -190,6 +252,16 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: pmsColors.ink, borderColor: pmsColors.ink },
   pillText: { fontFamily: pmsFonts.medium, fontSize: 14, color: pmsColors.ink },
   pillCount: { fontFamily: pmsFonts.semibold, fontSize: 12, color: pmsColors.muted },
+  iconTabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: pmsColors.white, borderWidth: 1, borderColor: pmsColors.line },
+  iconTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, paddingHorizontal: 2, borderRadius: 12 },
+  iconTabOn: { backgroundColor: pmsColors.ink, boxShadow: '0 6px 16px rgba(15,28,46,0.18)' },
+  iconTabText: { fontFamily: pmsFonts.medium, fontSize: 11.5, color: pmsColors.muted },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, maxWidth: '100%' },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: pmsColors.white, borderWidth: 1, borderColor: pmsColors.line },
+  chipOn: { backgroundColor: pmsColors.ink, borderColor: pmsColors.ink },
+  chipPressed: { backgroundColor: pmsColors.line },
+  chipText: { fontFamily: pmsFonts.medium, fontSize: 13, color: pmsColors.ink },
   badge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontFamily: pmsFonts.medium, fontSize: 12 },
 });

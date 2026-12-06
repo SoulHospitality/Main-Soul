@@ -7,6 +7,7 @@ import { refreshStaffUser } from '@/auth/session-service';
 import { useSession } from '@/auth/session-store';
 import { Pulse } from '@/components/motion';
 import { AppHeader, AppText, Avatar, EmptyState, ErrorState, Icon, StatusBadge, type IconName, type Tone } from '@/components/ui';
+import { PmsStatus } from '@/components/pms/kit';
 import { formatDate, formatMoney } from '@/i18n';
 import { canOpenPage } from '@/pms/access';
 import { useSocketStatus, retrySocket } from '@/realtime/socket';
@@ -138,6 +139,7 @@ export function ListRow({
   unread,
   onPress,
   accessibilityLabel,
+  pmsBadge = false,
 }: {
   title: string;
   subtitle?: string;
@@ -151,6 +153,8 @@ export function ListRow({
   unread?: number;
   onPress?: () => void;
   accessibilityLabel?: string;
+  /** Show the badge as a PMS status capsule (dot + tint) instead of the app badge. */
+  pmsBadge?: boolean;
 }) {
   return (
     <Pressable
@@ -192,7 +196,7 @@ export function ListRow({
         ) : null}
         {badge || unread ? (
           <View style={styles.rowBadges}>
-            {badge ? <StatusBadge tone={badge.tone} label={badge.label} /> : null}
+            {badge ? pmsBadge ? <PmsStatus tone={badge.tone} label={badge.label} /> : <StatusBadge tone={badge.tone} label={badge.label} /> : null}
             {unread ? (
               <View style={styles.unread}>
                 <AppText variant="caption" style={styles.unreadText}>

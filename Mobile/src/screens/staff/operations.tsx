@@ -7,20 +7,21 @@ import type { CheckinComment, CleanTask, CollectMethod, OpsCheckin, OpsCheckout,
 import { toApiError } from '@/api/errors';
 import { useCheckinComments, useCleans, useOpsAction, useOpsAgents, useOpsCheckins, useOpsCheckouts, type OpsAction } from '@/api/week4-queries';
 import { useSession } from '@/auth/session-store';
-import { Chip, Section } from '@/components/guest';
-import { type IconName, AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, PrimaryButton, SecondaryButton, StatusBadge, type Tone } from '@/components/ui';
+import { Section } from '@/components/guest';
+import { IconTabs, PmsButton, PmsChip, PmsStatus } from '@/components/pms/kit';
+import { type IconName, AppText, Card, ConfirmationDialog, EmptyState, Icon, LoadingIndicator, type Tone } from '@/components/ui';
 import { canOpenPage, canOps } from '@/pms/access';
 import { colors, radii, screenPadding, spacing, type } from '@/theme';
-import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap, StaffHeader, Segmented, MoneyStrip, StayHero } from './shared';
+import { day, Field, fullDay, label, ListRow, LoadError, money, NoAccess, PageGate, SkeletonRows, StackScreen, RowGap, StaffHeader, MoneyStrip, StayHero } from './shared';
 import { SectionLinks } from './records';
 
 type OpsSection = 'checkins' | 'checkouts' | 'cleans' | 'comments' | 'more';
 const OPS_PAGES = ['ops_checkins', 'hk_today', 'ops_comments', 'unit_inspections', 'ops_team'];
-const SECTIONS: { key: OpsSection; text: string; page: string }[] = [
-  { key: 'checkins', text: 'Arrivals', page: 'ops_checkins' },
-  { key: 'checkouts', text: 'Departures', page: 'ops_checkins' },
-  { key: 'cleans', text: 'Cleaning', page: 'hk_today' },
-  { key: 'comments', text: 'Comments', page: 'ops_comments' },
+const SECTIONS: { key: OpsSection; text: string; page: string; icon: IconName }[] = [
+  { key: 'checkins', text: 'Arrivals', page: 'ops_checkins', icon: 'log-in-outline' },
+  { key: 'checkouts', text: 'Departures', page: 'ops_checkins', icon: 'log-out-outline' },
+  { key: 'cleans', text: 'Cleaning', page: 'hk_today', icon: 'sparkles-outline' },
+  { key: 'comments', text: 'Comments', page: 'ops_comments', icon: 'chatbubble-ellipses-outline' },
 ];
 const RANGES: { key: OpsRange; text: string }[] = [
   { key: 'today', text: 'Today' },
@@ -61,16 +62,20 @@ export function StaffOperations() {
 
 function OperationsHub() {
   const user = useSession((s) => s.staffUser);
-  const sections = [...SECTIONS.filter((s) => canOpenPage(user, s.page)), { key: 'more' as const, text: 'More', page: '' }];
+  const sections = [...SECTIONS.filter((s) => canOpenPage(user, s.page)), { key: 'more' as const, text: 'More', page: '', icon: 'grid-outline' as IconName }];
   const [section, setSection] = useState<OpsSection>(sections[0]!.key);
   const [range, setRange] = useState<OpsRange>('today');
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
         <StaffHeader title="Operations" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
-        <Segmented items={sections.map((s) => ({ key: s.key, label: s.text }))} value={section} onChange={setSection} />
+        <IconTabs items={sections.map((s) => ({ key: s.key, label: s.text, icon: s.icon }))} value={section} onChange={setSection} />
         {section !== 'comments' && section !== 'more' ? (
-          <Segmented items={RANGES.map((r) => ({ key: r.key, label: r.text }))} value={range} onChange={setRange} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {RANGES.map((r) => (
+              <PmsChip key={r.key} label={r.text} selected={range === r.key} onPress={() => setRange(r.key)} />
+            ))}
+          </ScrollView>
         ) : null}
       </View>
       {section === 'checkins' ? <CheckinList range={range} /> : null}
@@ -134,6 +139,7 @@ function CheckinList({ range }: { range: OpsRange }) {
           avatar={c.guest_name || 'Guest'}
           title={c.guest_name || `Booking #${c.id}`}
           subtitle={`${unitOf(c)}\n${day(c.check_in)} · ${c.ops_assignee_name ? `Agent: ${c.ops_assignee_name}` : 'No agent yet'}`}
+          pmsBadge
           badge={checkinStage(c)}
           onPress={() => router.push(`/staff/ops/checkin/${c.id}`)}
         />
@@ -156,6 +162,7 @@ function CheckoutList({ range }: { range: OpsRange }) {
           avatar={c.guest_name || 'Guest'}
           title={c.guest_name || `Booking #${c.id}`}
           subtitle={`${unitOf(c)}\n${day(c.check_out)} · ${c.ops_checkout_assignee_name ? `Agent: ${c.ops_checkout_assignee_name}` : 'No agent yet'}`}
+          pmsBadge
           badge={c.status === 'checked_out' ? { tone: 'success', label: 'Checked out' } : { tone: 'warning', label: label(c.status) }}
           onPress={() => router.push(`/staff/ops/checkout/${c.id}`)}
         />
@@ -180,6 +187,7 @@ function CleanList({ range }: { range: OpsRange }) {
           subtitle={[t.clean_date ? day(t.clean_date) : null, t.guest_name ? `Next guest: ${t.guest_name}` : null, t.assignee_name ? `Agent: ${t.assignee_name}` : 'No agent yet']
             .filter(Boolean)
             .join(' · ')}
+          pmsBadge
           badge={cleanStage(t)}
           onPress={() => router.push(`/staff/ops/clean/${t.task_id}`)}
         />
@@ -195,8 +203,8 @@ function CommentList() {
   return (
     <View style={styles.flex}>
       <View style={[styles.chips, styles.pad]}>
-        <Chip label="To review" selected={status === 'pending'} onPress={() => setStatus('pending')} />
-        <Chip label="All" selected={status === 'all'} onPress={() => setStatus('all')} />
+        <PmsChip label="To review" selected={status === 'pending'} onPress={() => setStatus('pending')} />
+        <PmsChip label="All" selected={status === 'all'} onPress={() => setStatus('all')} />
       </View>
       <OpsList
         query={q}
@@ -208,6 +216,7 @@ function CommentList() {
             avatar={c.guest_name || 'Guest'}
           title={c.guest_name || `Booking #${c.id}`}
             subtitle={`${unitOf(c)} · ${c.comment_by_name ?? ''}\n${c.comment ?? ''}`}
+            pmsBadge
             badge={c.reviewed ? { tone: 'success', label: 'Reviewed' } : { tone: 'warning', label: 'To review' }}
             onPress={() => router.push(`/staff/ops/comment/${c.id}`)}
           />
@@ -284,12 +293,12 @@ function AssignBox({ current, onAssign, busy }: { current: number | null; onAssi
       ) : (
         <View style={styles.wrap}>
           {(agents.data ?? []).map((a) => (
-            <Chip key={a.id} label={`${a.full_name || a.username}${a.id === current ? ' (now)' : ''}`} selected={pick === a.id} onPress={() => setPick(a.id)} />
+            <PmsChip key={a.id} label={`${a.full_name || a.username}${a.id === current ? ' (now)' : ''}`} selected={pick === a.id} onPress={() => setPick(a.id)} />
           ))}
         </View>
       )}
       {changing ? <NoteInput value={reason} onChange={setReason} placeholder="Reason for changing the agent (required)" /> : null}
-      <SecondaryButton
+      <PmsButton variant="secondary"
         title="Assign"
         icon="person-add-outline"
         disabled={pick === null || pick === current || (changing && !reason.trim())}
@@ -341,8 +350,8 @@ function ContactButtons({ phone }: { phone: string | null }) {
   if (!phone) return null;
   return (
     <View style={styles.contact}>
-      <SecondaryButton title="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${phone}`)} style={styles.flex} />
-      <SecondaryButton title="WhatsApp" icon="logo-whatsapp" onPress={() => Linking.openURL(`https://wa.me/${phone.replace(/\D/g, '')}`)} style={styles.flex} />
+      <PmsButton variant="secondary" title="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${phone}`)} style={styles.flex} />
+      <PmsButton variant="secondary" title="WhatsApp" icon="logo-whatsapp" onPress={() => Linking.openURL(`https://wa.me/${phone.replace(/\D/g, '')}`)} style={styles.flex} />
     </View>
   );
 }
@@ -405,17 +414,17 @@ function CheckinDetail({ id }: { id: number }) {
           <AppText variant="secondary">The full remaining balance, {money(c.remaining_amount)}, is recorded. Split or custom bills are done on the website.</AppText>
           <View style={styles.wrap}>
             {(['cash', 'instapay', 'bank_transfer'] as const).map((m) => (
-              <Chip key={m} label={label(m)} selected={method === m} onPress={() => setMethod(m)} />
+              <PmsChip key={m} label={label(m)} selected={method === m} onPress={() => setMethod(m)} />
             ))}
           </View>
           {method === 'instapay' ? (
             <View style={styles.wrap}>
-              <Chip label="ADIB account" selected={account === 'adib'} onPress={() => setAccount('adib')} />
-              <Chip label="CIB account" selected={account === 'cib'} onPress={() => setAccount('cib')} />
+              <PmsChip label="ADIB account" selected={account === 'adib'} onPress={() => setAccount('adib')} />
+              <PmsChip label="CIB account" selected={account === 'cib'} onPress={() => setAccount('cib')} />
             </View>
           ) : null}
           <NoteInput value={collectNote} onChange={setCollectNote} placeholder="Note (optional)" />
-          <PrimaryButton
+          <PmsButton
             title="Record payment"
             disabled={!collectReady}
             loading={action.isPending}
@@ -436,14 +445,14 @@ function CheckinDetail({ id }: { id: number }) {
         <Section title="Hand over">
           <NoteInput value={comment} onChange={setComment} placeholder={isAgent ? 'Check-in comment (required)' : 'Check-in comment'} />
           {isAgent ? (
-            <SecondaryButton
+            <PmsButton variant="secondary"
               title="Save comment"
               disabled={!comment.trim()}
               loading={action.isPending}
               onPress={() => !action.isPending && action.mutate({ kind: 'comment', id, comment })}
             />
           ) : null}
-          <PrimaryButton
+          <PmsButton
             title="Hand over the keys"
             disabled={!c.can_handover || (isAgent && !comment.trim() && !c.ops_handover_comment)}
             loading={action.isPending}
@@ -486,7 +495,7 @@ function CheckoutDetail({ id }: { id: number }) {
       ) : null}
       {write && open ? (
         <>
-          <PrimaryButton title="Complete check-out" loading={action.isPending} onPress={() => ask({ title: 'Complete the check-out?', message: 'The stay is closed and the unit goes to cleaning.', confirm: 'Check out', run: { kind: 'checkout', id } })} />
+          <PmsButton title="Complete check-out" loading={action.isPending} onPress={() => ask({ title: 'Complete the check-out?', message: 'The stay is closed and the unit goes to cleaning.', confirm: 'Check out', run: { kind: 'checkout', id } })} />
           <AppText variant="caption">A held deposit must be refunded or settled first; that is done on the website.</AppText>
         </>
       ) : null}
@@ -506,7 +515,7 @@ function CleanDetail({ id }: { id: number }) {
   return (
     <ScrollView contentContainerStyle={styles.detail} keyboardShouldPersistTaps="handled">
       <AppText variant="title">{unitOf(t)}</AppText>
-      <StatusBadge {...cleanStage(t)} />
+      <PmsStatus {...cleanStage(t)} />
       <Card>
         <Field name="Clean date" value={t.clean_date ? fullDay(t.clean_date) : null} />
         <Field name="Next guest" value={t.guest_name} />
@@ -518,10 +527,10 @@ function CleanDetail({ id }: { id: number }) {
         <AssignBox current={t.assigned_to} busy={action.isPending} onAssign={(staffId, reason) => ask({ title: 'Assign this clean?', confirm: 'Assign', run: { kind: 'assign-clean', id, staffId, reason } })} />
       ) : null}
       {write && !t.cleaned && !t.in_progress ? (
-        <PrimaryButton title="Start cleaning" loading={action.isPending} onPress={() => !action.isPending && action.mutate({ kind: 'start-clean', id })} />
+        <PmsButton title="Start cleaning" loading={action.isPending} onPress={() => !action.isPending && action.mutate({ kind: 'start-clean', id })} />
       ) : null}
       {write && t.in_progress ? (
-        <PrimaryButton title="Mark as cleaned" loading={action.isPending} onPress={() => ask({ title: 'Mark the unit as cleaned?', message: 'The unit becomes ready for the next guest.', confirm: 'Mark cleaned', run: { kind: 'finish-clean', id } })} />
+        <PmsButton title="Mark as cleaned" loading={action.isPending} onPress={() => ask({ title: 'Mark the unit as cleaned?', message: 'The unit becomes ready for the next guest.', confirm: 'Mark cleaned', run: { kind: 'finish-clean', id } })} />
       ) : null}
       {dialog}
     </ScrollView>
@@ -538,7 +547,7 @@ function CommentDetail({ id }: { id: number }) {
   return (
     <ScrollView contentContainerStyle={styles.detail}>
       <AppText variant="title">{c.guest_name || 'Guest'}</AppText>
-      <StatusBadge tone={c.reviewed ? 'success' : 'warning'} label={c.reviewed ? 'Reviewed' : 'To review'} />
+      <PmsStatus tone={c.reviewed ? 'success' : 'warning'} label={c.reviewed ? 'Reviewed' : 'To review'} />
       <Card>
         <Field name="Unit" value={unitOf(c)} />
         <Field name="Check-in" value={fullDay(c.check_in)} />
@@ -551,7 +560,7 @@ function CommentDetail({ id }: { id: number }) {
       </Card>
       {error}
       {write ? (
-        <SecondaryButton
+        <PmsButton variant="secondary"
           title={c.reviewed ? 'Mark as not reviewed' : 'Mark as reviewed'}
           icon={c.reviewed ? 'arrow-undo-outline' : 'checkmark-done-outline'}
           loading={action.isPending}

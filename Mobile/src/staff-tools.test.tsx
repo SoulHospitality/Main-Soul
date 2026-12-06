@@ -127,7 +127,7 @@ describe('operations ranges', () => {
   it('shows check-ins for this month from the server', async () => {
     http.onGet('/pms/ops/checkins-today').reply(200, { items: [] });
     await start(OPS, '/staff/operations');
-    await fireEvent.press(await screen.findByRole('tab', { name: 'This month' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'This month' }));
     await waitFor(() => expect(asked('get', '/pms/ops/checkins-today').some((r) => r.params?.range === 'month')).toBe(true));
   });
 });
