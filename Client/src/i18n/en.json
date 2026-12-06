@@ -382,7 +382,9 @@
     "closeDrawerButton": "Close drawer",
     "decreaseAria": "Decrease {{label}}",
     "increaseAria": "Increase {{label}}",
-    "removeFile": "Remove {{name}}"
+    "removeFile": "Remove {{name}}",
+    "idChecking": "Checking your photo…",
+    "idNotId": "This doesn't look like an ID or passport. Please upload another photo."
   },
   "payment": {
     "noData": "No booking data found",
@@ -452,7 +454,12 @@
     "callbackOkBooking": " (booking {{id}})",
     "callbackFailBody": "Something went wrong with the payment gateway. You can return to the listing and try again, or inquire on WhatsApp.",
     "myAccount": "My account",
-    "callbackOkNote": "You'll find the details in My account."
+    "callbackOkNote": "You'll find the details in My account.",
+    "usePoints": "Use my Soul Points",
+    "usePointsSub": "You have {{points}} points, worth {{amount}}.",
+    "pointsLine": "Soul Points",
+    "pointsCoverAll": "Your Soul Points cover this whole stay. No payment needed.",
+    "pointsSuccess": "Your request is in and paid with Soul Points. We will confirm it shortly."
   },
   "checkout": {
     "title": "Checkout",
@@ -556,7 +563,7 @@
     "hello": "Hello, {{name}}",
     "logout": "Logout",
     "pointsTitle": "Soul Points",
-    "pointsBody": "You earn 1 Soul Point for every 1 EGP on an accepted reservation. Points can later be exchanged for vouchers and free nights.",
+    "pointsBody": "You earn 1 Soul Point for every 1 EGP of your stay, once you check out. Use them for a discount when you book.",
     "hkTitle": "Request housekeeping",
     "hkBody": "You're currently staying{{unit}}. You already receive one housekeeping visit; request another for a time during your stay.",
     "hkPending": "You already have a housekeeping request in progress. You can request another after it is completed.",
@@ -571,7 +578,7 @@
     "stay": "Stay",
     "unit": "Unit {{number}}",
     "currentStay": "Current stay",
-    "totalPoints": "Total {{amount}} EGP · {{points}} Soul Points when accepted",
+    "totalPoints": "Total {{amount}} EGP · {{points}} Soul Points after check-out",
     "emptyTrips": "No reservations yet.",
     "wishlist": "Wishlist",
     "wishlistLocal": "Saved on this device. Sign in to sync across devices.",
@@ -579,7 +586,17 @@
     "wishlistEmpty": "Save homes while browsing — sign in to sync across devices.",
     "unitSuffix": " in unit {{number}}",
     "savedOnDevice": "Saved on this device.",
-    "toSyncAcrossDevices": "to sync across devices."
+    "toSyncAcrossDevices": "to sync across devices.",
+    "pointsWorth": "Worth {{amount}} EGP on your next booking",
+    "pointsHistory": "Points history",
+    "pointsHistoryEmpty": "No points yet. Your first stay with us earns them.",
+    "pointsReason": {
+      "stay_checkout": "Stay completed",
+      "reservation_accepted": "Reservation",
+      "redeem": "Used on a booking",
+      "redeem_refund": "Returned (booking cancelled)",
+      "other": "Adjustment"
+    }
   },
   "about": {
     "titleBefore": "About",
@@ -669,8 +686,8 @@
             "h": "Information we collect",
             "p": [
               "Contact details: your name, mobile number and email address when you create an account, book, message us on WhatsApp or chat with our website assistant.",
-              "Identity documents: a national ID or passport for every guest. Gated compounds require these to issue entry permits, and Egyptian regulations require us to register guests.",
-              "Booking details: dates, unit, number of guests, special requests and your booking history with us.",
+              "Identity documents: a national ID or passport for every guest. Gated compounds require these to issue entry permits, and Egyptian regulations require us to register guests. When you upload one, an automated check by our AI provider, Anthropic, confirms that the photo shows an ID or passport. Anthropic processes the image only to give that answer and does not use it to train its models.",
+              "Booking details: dates, unit, number of guests, special requests, your booking history with us and your Soul Points balance and history.",
               "Payment information: card payments are processed by our licensed payment provider, Paymob. We never see or store your full card number or CVV. For InstaPay, bank transfer or cash we keep the payment reference and amount.",
               "Technical data: your browser type, device and pages visited, plus small items saved in your browser (such as language, wishlist and sign-in) so the website works correctly."
             ]
@@ -690,6 +707,7 @@
             "p": [
               "Compound management and security: guest names and ID copies, only to issue entry permits.",
               "Payment providers and banks: Paymob and our banks, to process payments and refunds.",
+              "Anthropic (AI provider): the ID photos you upload, only for the automated check that they show an ID or passport.",
               "Property owners: only the stay dates and booking value needed for their statements. Owners do not receive your ID or contact details.",
               "Authorities: when the law requires it.",
               "We do not sell or rent your personal information to anyone."

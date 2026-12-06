@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CloudUpload, FileImage, FileText, X } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
+import { looksLikeId } from '../../lib/idCheck';
 
 const ACCEPT = 'image/png,image/jpeg,image/jpg,image/webp,application/pdf,.pdf';
 const MAX_FILES = 10;
@@ -38,8 +39,9 @@ export default function IdentityPhotoUpload({
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
 
-  function takeFiles(fileList) {
+  async function takeFiles(fileList) {
     setError('');
     const incoming = Array.from(fileList || []).filter(isAllowedFile);
     if (!incoming.length) {
@@ -51,7 +53,18 @@ export default function IdentityPhotoUpload({
       setError(t('booking.tooBig', { mb: MAX_MB }));
       return;
     }
-    const next = [...files, ...incoming].slice(0, maxFiles);
+    // AI check: keep only photos that look like an ID or passport.
+    setChecking(true);
+    let verdicts;
+    try {
+      verdicts = await Promise.all(incoming.map((f) => looksLikeId(f)));
+    } finally {
+      setChecking(false);
+    }
+    const accepted = incoming.filter((_, i) => verdicts[i]);
+    if (accepted.length < incoming.length) setError(t('booking.idNotId'));
+    if (!accepted.length) return;
+    const next = [...files, ...accepted].slice(0, maxFiles);
     onChange?.(next);
   }
 
@@ -109,10 +122,11 @@ export default function IdentityPhotoUpload({
           </p>
           <button
             type="button"
+            disabled={checking}
             onClick={() => inputRef.current?.click()}
-            className="mt-4 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
+            className="mt-4 inline-flex disabled:cursor-wait disabled:opacity-60 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
           >
-            {t('booking.browse')}
+            {checking ? t('booking.idChecking') : t('booking.browse')}
           </button>
           <input
             ref={inputRef}
@@ -156,7 +170,16 @@ export default function IdentityPhotoUpload({
           </ul>
         )}
 
-        {error && <p className="mt-3 text-xs font-medium text-rose-600">{error}</p>}
+        {checking && (
+          <p className="mt-3 text-xs font-medium text-slate-500" role="status">
+            {t('booking.idChecking')}
+          </p>
+        )}
+        {error && (
+          <p className="mt-3 text-sm font-semibold text-rose-600" role="alert">
+            {error}
+          </p>
+        )}
       </div>
 
       <p className="text-sm font-bold leading-5 text-red-600">{t('booking.idMandatory')}</p>

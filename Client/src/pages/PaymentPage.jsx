@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Banknote, Building2, Calendar, CreditCard, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, Building2, Calendar, CreditCard, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import CheckoutAuthGate from '../components/booking/CheckoutAuthGate';
 import BookingRequestSuccess from '../components/booking/BookingRequestSuccess';
-import { createBookingCheckout } from '../api/http';
+import api, { createBookingCheckout } from '../api/http';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 
@@ -22,6 +22,20 @@ export default function PaymentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [successCard, setSuccessCard] = useState(null);
+  const [points, setPoints] = useState(null);
+  const [usePoints, setUsePoints] = useState(false);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let live = true;
+    api
+      .get('/guest/notifications/points')
+      .then(({ data }) => live && setPoints(data))
+      .catch(() => live && setPoints(null));
+    return () => {
+      live = false;
+    };
+  }, [user]);
 
   const policies = Array.from({ length: 10 }, (_, i) => t(`payment.policy${i}`));
 
@@ -82,12 +96,18 @@ export default function PaymentPage() {
     promoCode,
   } = checkoutState;
 
+  // Shown as an estimate; the server works out the real discount from the guest's balance when booking.
+  const pointsValue = Number(points?.value_egp) || 0;
+  const pointsDiscount = usePoints ? Math.min(pointsValue, Math.floor(Number(finalTotalAmount) || 0)) : 0;
+  const payableTotal = Math.max(0, (Number(finalTotalAmount) || 0) - pointsDiscount);
+  const coveredByPoints = usePoints && pointsDiscount > 0 && payableTotal <= 0;
+
   async function handleConfirmReservation() {
     if (!user) {
       setMessage(t('payment.needAuth'));
       return;
     }
-    if (!selectedMethod) {
+    if (!selectedMethod && !coveredByPoints) {
       setMessage(t('payment.needMethod'));
       return;
     }
@@ -122,14 +142,15 @@ export default function PaymentPage() {
           .filter(Boolean)
           .join('\n')
       );
-      payload.append('payment_method', selectedMethod);
+      payload.append('payment_method', coveredByPoints ? 'cash' : selectedMethod);
+      if (usePoints) payload.append('use_points', '1');
       if (promoCode) payload.append('promo_code', promoCode);
       payload.append('callback_url', `${window.location.origin}/checkout/payment/callback`);
       identityDocuments.forEach((file) => payload.append('id_photos', file));
 
       const data = await createBookingCheckout(payload);
 
-      if (selectedMethod === 'paymob_card') {
+      if (selectedMethod === 'paymob_card' && !coveredByPoints) {
         if (data.redirectToPaymob && data.checkoutUrl) {
           window.location.assign(data.checkoutUrl);
           return;
@@ -138,7 +159,7 @@ export default function PaymentPage() {
         return;
       }
 
-      if (selectedMethod === 'instapay') {
+      if (selectedMethod === 'instapay' && !coveredByPoints) {
         setSuccessCard({
           description: t('payment.instapaySuccess'),
         });
@@ -146,7 +167,7 @@ export default function PaymentPage() {
       }
 
       setSuccessCard({
-        description: t('payment.cashSuccess'),
+        description: coveredByPoints ? t('payment.pointsSuccess') : t('payment.cashSuccess'),
       });
     } catch (err) {
       setMessage(err.response?.data?.error || err.message || t('payment.unable'));
@@ -252,10 +273,16 @@ export default function PaymentPage() {
                       <span className="font-semibold">− {money(discountAmount)}</span>
                     </div>
                   ) : null}
+                  {pointsDiscount > 0 ? (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>{t('payment.pointsLine')}</span>
+                      <span className="font-semibold">− {money(pointsDiscount)}</span>
+                    </div>
+                  ) : null}
                   <div className="mt-2 flex items-baseline justify-between border-t border-soul-line pt-3">
                     <span className="text-sm font-bold text-soul-blue">{t('payment.finalTotal')}</span>
                     <span className="font-num text-xl font-semibold text-soul-blue">
-                      {money(finalTotalAmount)}
+                      {money(payableTotal)}
                     </span>
                   </div>
                 </div>
@@ -290,6 +317,36 @@ export default function PaymentPage() {
                   {t('payment.signedInAs', { who: user.email || user.full_name })}
                 </p>
 
+                {pointsValue > 0 ? (
+                  <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+                    <input
+                      type="checkbox"
+                      checked={usePoints}
+                      onChange={(e) => {
+                        setUsePoints(e.target.checked);
+                        setMessage('');
+                      }}
+                      className="mt-1 h-4 w-4 accent-emerald-700"
+                    />
+                    <span>
+                      <span className="flex items-center gap-1.5 text-sm font-bold text-soul-blue">
+                        <Sparkles className="h-4 w-4 text-emerald-700" /> {t('payment.usePoints')}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-5 text-soul-muted">
+                        {t('payment.usePointsSub', {
+                          points: Number(points.balance || 0).toLocaleString('en-US'),
+                          amount: money(pointsValue),
+                        })}
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
+
+                {coveredByPoints ? (
+                  <p className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+                    {t('payment.pointsCoverAll')}
+                  </p>
+                ) : (
                 <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <MethodCard
                     active={selectedMethod === 'instapay'}
@@ -327,8 +384,9 @@ export default function PaymentPage() {
                     t={t}
                   />
                 </div>
+                )}
 
-                {selectedMethod === 'instapay' || selectedMethod === 'cash' ? (
+                {coveredByPoints ? null : selectedMethod === 'instapay' || selectedMethod === 'cash' ? (
                   <div className="mt-6 rounded-2xl border-2 border-red-500 bg-red-50 p-4 sm:p-5">
                     <div className="flex gap-3">
                       <ShieldCheck className="h-6 w-6 flex-shrink-0 text-red-600" />
@@ -339,7 +397,7 @@ export default function PaymentPage() {
                         <p className="mt-2 text-sm font-semibold leading-6 text-red-700 sm:text-[15px]">
                           {t('payment.depositWarningBody', {
                             method: methodLabel,
-                            amount: money(Math.round((Number(finalTotalAmount) || 0) * 0.5)),
+                            amount: money(Math.round(payableTotal * 0.5)),
                           })}
                         </p>
                         <p className="mt-2 text-sm font-medium leading-6 text-red-700">
@@ -372,7 +430,7 @@ export default function PaymentPage() {
                 <button
                   type="button"
                   onClick={handleConfirmReservation}
-                  disabled={!selectedMethod || submitting}
+                  disabled={(!selectedMethod && !coveredByPoints) || submitting}
                   className="mt-6 inline-flex items-center justify-center rounded-full bg-soul-blue px-6 py-3 text-sm font-semibold uppercase tracking-[0.16em] text-white hover:bg-soul-blue-dark disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? t('payment.processing') : t('payment.confirm')}

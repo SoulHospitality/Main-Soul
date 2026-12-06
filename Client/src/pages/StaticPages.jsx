@@ -50,7 +50,7 @@ export function FaqPage() {
   );
 }
 
-const LEGAL_UPDATED = '2026-11-22';
+const LEGAL_UPDATED = '2026-12-06';
 
 export function LegalPage({ kind }) {
   const { t, localeTag } = useLocale();

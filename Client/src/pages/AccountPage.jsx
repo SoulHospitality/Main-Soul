@@ -42,6 +42,7 @@ export default function AccountPage() {
   const { user, signOut } = useAuth();
   const [trips, setTrips] = useState([]);
   const [points, setPoints] = useState(0);
+  const [pointsInfo, setPointsInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hkBookingId, setHkBookingId] = useState(null);
   const [hkDate, setHkDate] = useState('');
@@ -53,12 +54,14 @@ export default function AccountPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [tripsRes, meRes] = await Promise.all([
+      const [tripsRes, meRes, pointsRes] = await Promise.all([
         api.get('/bookings/mine'),
         api.get('/auth/me'),
+        api.get('/guest/notifications/points').catch(() => null),
       ]);
       setTrips(tripsRes.data.items || []);
-      setPoints(Number(meRes.data?.profile?.soul_points) || 0);
+      setPoints(Number(pointsRes?.data?.balance ?? meRes.data?.profile?.soul_points) || 0);
+      setPointsInfo(pointsRes?.data || null);
     } catch {
       setTrips([]);
     } finally {
@@ -160,9 +163,37 @@ export default function AccountPage() {
         <section className="mt-10 rounded-2xl border border-soul-line bg-white p-6">
           <h2 className="font-display text-2xl text-soul-blue">{t('account.pointsTitle')}</h2>
           <p className="mt-2 text-3xl font-semibold text-soul-blue">{money(points)}</p>
+          {Number(pointsInfo?.value_egp) > 0 && (
+            <p className="mt-1 text-sm font-semibold text-emerald-700">
+              {t('account.pointsWorth', { amount: money(pointsInfo.value_egp) })}
+            </p>
+          )}
           <p className="mt-2 max-w-xl text-sm leading-6 text-soul-muted">
             {t('account.pointsBody')}
           </p>
+          <h3 className="mt-6 text-sm font-bold text-soul-blue">{t('account.pointsHistory')}</h3>
+          {pointsInfo?.history?.length ? (
+            <ul className="mt-2 divide-y divide-soul-line">
+              {pointsInfo.history.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-soul-blue">
+                      {t(`account.pointsReason.${['stay_checkout', 'reservation_accepted', 'redeem', 'redeem_refund'].includes(h.reason) ? h.reason : 'other'}`)}
+                    </span>
+                    <span className="block truncate text-xs text-soul-muted">
+                      {[h.listing_title, String(h.created_at || '').slice(0, 10)].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className={`font-num font-semibold ${Number(h.points) < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                    {Number(h.points) > 0 ? '+' : ''}
+                    {money(h.points)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-soul-muted">{t('account.pointsHistoryEmpty')}</p>
+          )}
         </section>
 
         {activeStay && (

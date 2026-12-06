@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Building2, CalendarDays, DollarSign, LogIn, LogOut,
@@ -16,6 +17,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { currency, formatDate, unitDisplay } from '../utils/formatters';
 import { getRoleTheme } from '../utils/roleTheme';
 import { PMS_LABELS } from '../utils/permissions';
+import { DASHBOARD_PRESETS, cairoToday, presetRange, periodLabel } from '../utils/dashboardPeriods';
 
 
 const PROJECT_COLORS = ['#283f5e', '#134e5e', '#F28C28', '#2a9d8f', '#6b8cae', '#16233a', '#e8913a'];
@@ -93,12 +95,21 @@ export default function Dashboard() {
   const theme = getRoleTheme(user?.role);
   const { isAdmin } = usePermissions();
   const canSeeFinance = isAdmin;
+  // CEO only: pick the period the figures cover (the server ignores dates from anyone else).
+  const isCeo = user?.role === 'admin';
+  const [preset, setPreset] = useState('this_month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [customRange, setCustomRange] = useState(null);
+  const range = !isCeo ? null : preset === 'custom' ? customRange : presetRange(preset, cairoToday());
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: () => api.get('/dashboard/stats').then(r => r.data),
+  const { data, isLoading, error, isFetching } = useQuery({
+    queryKey: ['dashboard', range?.from || '', range?.to || ''],
+    queryFn: () => api.get('/dashboard/stats', { params: range || undefined }).then(r => r.data),
     refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
   });
+  const periodText = data?.period?.custom ? periodLabel(data.period.from, data.period.to) : 'MTD';
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return (
@@ -134,6 +145,48 @@ export default function Dashboard() {
         </p>
       </div>
 
+      {isCeo && (
+        <div className="card flex flex-wrap items-center gap-2 p-3" aria-busy={isFetching}>
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-soul-muted">Period</span>
+          {DASHBOARD_PRESETS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              aria-pressed={preset === p.key}
+              onClick={() => setPreset(p.key)}
+              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+                preset === p.key
+                  ? 'border-soul-blue bg-soul-blue text-white'
+                  : 'border-soul-line bg-white text-soul-blue hover:bg-soul-blue-50'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+          {preset === 'custom' && (
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (customFrom && customTo && customFrom <= customTo) setCustomRange({ from: customFrom, to: customTo });
+              }}
+            >
+              <input type="date" className="input w-auto py-1.5" aria-label="From" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} />
+              <span className="text-sm text-soul-muted">to</span>
+              <input type="date" className="input w-auto py-1.5" aria-label="To" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} />
+              <button type="submit" className="btn-primary py-1.5" disabled={!customFrom || !customTo || customFrom > customTo}>
+                Apply
+              </button>
+            </form>
+          )}
+          {data?.period && (
+            <span className="ml-auto text-xs text-soul-muted">
+              {periodLabel(data.period.from, data.period.to)} · today’s arrivals and departures stay on today
+            </span>
+          )}
+        </div>
+      )}
+
       
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
@@ -144,7 +197,7 @@ export default function Dashboard() {
         />
         <StatCard
           icon={CalendarDays} iconBg="bg-orange-50" iconColor="text-orange-600"
-          title="Occupancy (MTD)"
+          title={`Occupancy (${periodText})`}
           value={`${data?.kpis?.occupancy_rate_pct ?? 0}%`}
           sub={`${data?.kpis?.booked_nights ?? 0} / ${data?.kpis?.available_nights ?? 0} nights`}
         />
@@ -197,7 +250,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatCard
             icon={DollarSign}  iconBg="bg-emerald-100" iconColor="text-emerald-600"
-            title="Revenue This Month"
+            title={data?.period?.custom ? `Revenue (${periodText})` : 'Revenue This Month'}
             value={currency(data?.finance?.monthRevenue)}
             sub={`${currency(data?.finance?.monthPaid)} collected`}
           />
@@ -219,7 +272,7 @@ export default function Dashboard() {
       {canSeeFinance && (data?.revenueByChannel?.channels || []).length > 0 && (
         <div className="card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold text-gray-900">Revenue by channel (MTD)</h3>
+            <h3 className="font-semibold text-gray-900">Revenue by channel ({periodText})</h3>
             <p className="text-xs text-soul-muted">
               Gross {currency(data.revenueByChannel.totals?.gross)} · Commission{' '}
               {currency(data.revenueByChannel.totals?.commission)} · Net{' '}

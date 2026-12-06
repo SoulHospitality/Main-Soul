@@ -10,6 +10,7 @@ import EmptyState from '../components/ui/EmptyState';
 import WebsitePopupSection from '../components/WebsitePopupSection';
 import ScopePicker from '../components/ScopePicker';
 import OffersSection from '../components/OffersSection';
+import SoulPointsRateSection from '../components/SoulPointsRateSection';
 import { currency, formatDate, formatDateTime } from '../utils/formatters';
 
 const EMPTY_FORM = {
@@ -297,6 +298,8 @@ export default function PromoCodes() {
       </div>
 
       <OffersSection />
+
+      <SoulPointsRateSection />
 
       <WebsitePopupSection />
 
