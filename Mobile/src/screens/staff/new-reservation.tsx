@@ -137,6 +137,7 @@ function ReservationForm() {
     if (!owner && utilities.trim() === '') return 'Enter the utilities per night for this stay (0 if none)';
     if (!owner && method === 'other' && !methodNote.trim()) return 'Add a comment for the Other payment method';
     if (!owner && method === 'instapay' && !bank) return 'Choose the ADIB or CIB account for InstaPay';
+    if (!owner && method === 'instapay' && !proof) return 'Upload the InstaPay transfer proof';
     return null;
   };
 
@@ -169,7 +170,8 @@ function ReservationForm() {
         bank_account: method === 'instapay' ? bank : '',
         currency: 'EGP',
       };
-      if (proof) {
+      // The proof belongs to InstaPay only (cash and other methods have none).
+      if (proof && method === 'instapay') {
         const fd = new FormData();
         for (const [k, v] of Object.entries(payload)) {
           if (v !== '' && v !== null && v !== undefined) fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
@@ -295,13 +297,15 @@ function ReservationForm() {
                 </View>
               ) : null}
               {method === 'other' ? <TextInput label="Payment comment *" value={methodNote} onChangeText={setMethodNote} multiline /> : null}
+              {method === 'instapay' ? (
               <Pressable accessibilityRole="button" onPress={() => void (proof ? setProof(null) : pickProof())} style={styles.picker}>
                 <Icon name={proof ? 'checkmark-circle' : 'image-outline'} size={18} color={proof ? colors.success : colors.primary} />
                 <AppText variant="bodyStrong" style={styles.flex}>
-                  {proof ? `Transfer proof: ${proof.name}` : 'Add transfer proof (optional)'}
+                  {proof ? `Transfer proof: ${proof.name}` : 'Add the InstaPay transfer proof *'}
                 </AppText>
                 {proof ? <Icon name="close" size={18} color={colors.textSecondary} /> : null}
               </Pressable>
+              ) : null}
             </>
           ) : null}
           <TextInput label="Notes" value={notes} onChangeText={setNotes} multiline />

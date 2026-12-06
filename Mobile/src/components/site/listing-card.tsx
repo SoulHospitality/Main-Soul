@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type { UnitSummary } from '@/api/endpoints/guest';
 import { gradient } from '@/components/gradient';
 import { PressScale } from '@/components/motion';
@@ -51,44 +51,55 @@ export function ListingCard({ unit, onPress, swipe = false }: { unit: UnitSummar
 
   const onLayout = (e: LayoutChangeEvent) => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) });
 
+  // With swipe, the photos sit outside the card button: inside it the button takes the touch on a phone and
+  // the sideways swipe never reaches the photo strip. Screen readers use the card button below instead.
+  const photoArea = (
+    <View style={styles.photo} onLayout={onLayout} accessibilityElementsHidden={swipe} importantForAccessibility={swipe ? 'no-hide-descendants' : 'auto'}>
+      {photos.length && swipe && w > 0 ? (
+        <FlatList
+          data={photos}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(p) => p}
+          onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          renderItem={({ item }) => (
+            <Pressable onPress={onPress} accessible={false}>
+              <Image source={{ uri: photo(item, 720) }} style={{ width: size.w, height: size.h }} contentFit="cover" transition={200} recyclingKey={item} />
+            </Pressable>
+          )}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : photos[0] ? (
+        <Image source={{ uri: photo(photos[0], 720) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+      ) : (
+        <View style={styles.noPhoto}>
+          <AppText variant="secondary">{st('listing.noPhoto')}</AppText>
+        </View>
+      )}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
+      {reviews > 0 ? (
+        <View style={styles.rating}>
+          <AppText variant="caption" style={styles.ratingText}>{`★ ${rating.toFixed(1)}`}</AppText>
+        </View>
+      ) : null}
+      {photos.length > 1 ? (
+        <View style={styles.bars} pointerEvents="none">
+          {photos.map((p, i) => (
+            <View key={p} style={[styles.bar, { backgroundColor: i === index ? colors.onBand : 'rgba(255,255,255,0.35)' }]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <View style={styles.card}>
+    {swipe ? photoArea : null}
     <PressScale accessibilityRole="button" accessibilityLabel={`${unit.title}, ${place}`} onPress={onPress} scaleTo={0.985}>
-      <View style={styles.photo} onLayout={onLayout}>
-        {photos.length && swipe && w > 0 ? (
-          <FlatList
-            data={photos}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(p) => p}
-            onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}
-            renderItem={({ item }) => (
-              <Image source={{ uri: photo(item, 720) }} style={{ width: size.w, height: size.h }} contentFit="cover" transition={200} recyclingKey={item} />
-            )}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : photos[0] ? (
-          <Image source={{ uri: photo(photos[0], 720) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-        ) : (
-          <View style={styles.noPhoto}>
-            <AppText variant="secondary">{st('listing.noPhoto')}</AppText>
-          </View>
-        )}
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
-        {reviews > 0 ? (
-          <View style={styles.rating}>
-            <AppText variant="caption" style={styles.ratingText}>{`★ ${rating.toFixed(1)}`}</AppText>
-          </View>
-        ) : null}
-        {photos.length > 1 ? (
-          <View style={styles.bars} pointerEvents="none">
-            {photos.map((p, i) => (
-              <View key={p} style={[styles.bar, { backgroundColor: i === index ? colors.onBand : 'rgba(255,255,255,0.35)' }]} />
-            ))}
-          </View>
-        ) : null}
-      </View>
+      {swipe ? null : photoArea}
 
       <View style={styles.text}>
         <View style={styles.metaRow}>
