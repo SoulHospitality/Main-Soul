@@ -2040,10 +2040,10 @@ router.post(
           min_nights: unitMinNights,
         });
       }
-      const { housekeepingFeeForUnit } = require('../../lib/housekeeping');
+      // Optional on manual reservations: only what staff enter (no automatic unit fee).
       housekeepingFees = b.housekeeping_fees != null && b.housekeeping_fees !== ''
-        ? parseFloat(b.housekeeping_fees) || 0
-        : housekeepingFeeForUnit(unitRow);
+        ? Math.max(0, parseFloat(b.housekeeping_fees) || 0)
+        : 0;
       wpPostId = unitRow?.wp_post_id || null;
       // PMS / reservation-team creates are not bound by guest project minimum stay.
       if (!utilitiesAmountGiven) {

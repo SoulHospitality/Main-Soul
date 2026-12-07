@@ -165,8 +165,7 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
       const { rows: units } = await query(`SELECT * FROM units WHERE id = $1`, [booking.unit_id]);
       const unit = units[0];
       if (unit) {
-        const { housekeepingFeeForUnit } = require('../lib/housekeeping');
-        housekeepingFees = housekeepingFeeForUnit(unit);
+        // Online bookings carry no housekeeping fee (since 2026-12-06).
         const costPerNight = parseFloat(unit.utilities_cost) || 0;
         if (costPerNight > 0) utilitiesAmount = costPerNight * nights;
 
@@ -189,7 +188,7 @@ async function acceptWebsiteBooking(bookingId, staffUser, options = {}) {
           if (quote?.available) {
             // Fee lines from current quote; stay total stays on booking.total_egp (promo already applied).
             pricePerNight = nights > 0 ? Number(quote.base_subtotal || quote.subtotal || 0) / nights : 0;
-            housekeepingFees = Number(quote.cleaning_fee_egp) || housekeepingFees;
+            housekeepingFees = Number(quote.cleaning_fee_egp) || 0;
             beachAccessFees = Number(quote.access_fee_egp) || 0;
           }
         } catch (_) {}

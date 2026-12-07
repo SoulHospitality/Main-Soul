@@ -91,10 +91,14 @@ async function getDailyPriceMap(wpPostId, from, to) {
   return { map, rows };
 }
 
+/**
+ * Fees on top of the nightly prices for website and app bookings (and the chatbot's quotes).
+ * No housekeeping fee: since 2026-12-06 guests booking online don't pay one. Staff can still add one,
+ * optionally, on a manual reservation (POST /api/pms/reservations, housekeeping_fees).
+ */
 async function computeFees(unit, { nights, subtotal, adults = 1, teens = 0 }) {
-  const { housekeepingFeeForUnit } = require('../lib/housekeeping');
   const { computeBeachAccessFee } = require('../lib/beachAccess');
-  const cleaning = housekeepingFeeForUnit(unit);
+  const cleaning = 0;
   const { fee: access, beach } = await computeBeachAccessFee(unit, { nights, adults, teens });
   
   const servicePct = 15;

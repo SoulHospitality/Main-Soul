@@ -1,6 +1,5 @@
 const { pool, query } = require('../config/db');
 const { quoteStay, toIsoDate, nightsBetween, getBlockedDates } = require('../services/pricing');
-const { housekeepingFeeForUnit } = require('./housekeeping');
 const { computeBeachAccessFee } = require('./beachAccess');
 const { paymentStatusFrom } = require('./syncReservationPayment');
 const { validatePromo, redeemPromo, guestKeyFrom } = require('./promoCodes');
@@ -82,9 +81,8 @@ async function priceTransferStay({ source, unit, checkIn, checkOut }) {
     });
   }
 
-  const housekeeping = quote?.available
-    ? Number(quote.cleaning_fee_egp) || housekeepingFeeForUnit(unit)
-    : housekeepingFeeForUnit(unit);
+  // Moving a stay keeps the housekeeping fee it already had (online bookings have none; on manual ones it is optional).
+  const housekeeping = Number(source.housekeeping_fees) || 0;
   const beach = quote?.available
     ? Number(quote.access_fee_egp) || 0
     : (
