@@ -17,7 +17,6 @@ import ManualReservationForm, {
   manualReservationPaymentError,
 } from '../components/ManualReservationForm';
 import TransferReservationModal from '../components/TransferReservationModal';
-import { housekeepingFeeForUnit } from '../../utils/housekeeping';
 import { useAuth } from '../context/AuthContext';
 import { isoDateOnly } from '../../utils/stayNights';
 import { useProjectCatalog } from '../../hooks/useProjectCatalog';
@@ -1142,11 +1141,7 @@ export default function Schedule() {
       housekeeping_fees:
         createForm.housekeeping_fees !== '' && createForm.housekeeping_fees != null
           ? Number(createForm.housekeeping_fees) || 0
-          : createForm.currency === 'USD'
-            ? undefined
-            : selectedUnit
-              ? housekeepingFeeForUnit(selectedUnit)
-              : 0,
+          : 0, // optional on manual reservations
       beach_access_fees: createForm.is_owner_reservation
         ? 0
         : createForm.beach_access_fees !== '' && createForm.beach_access_fees != null

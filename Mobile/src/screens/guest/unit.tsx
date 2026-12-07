@@ -1,4 +1,3 @@
-import { housekeepingFeeForUnit } from '@site/utils/housekeeping';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -118,7 +117,6 @@ export function UnitDetails() {
   const facilities = u.facilities ?? [];
   const bookable = !u.disable_automatic_reservations;
   const reviewCount = Number(u.review_count || 0);
-  const cleaning = housekeepingFeeForUnit(u);
   const photoW = Math.round(width * 0.86);
 
   const detailRows = [
@@ -358,9 +356,6 @@ export function UnitDetails() {
             ) : (
               <AppText variant="label">{st('listing.ratesOnRequest')}</AppText>
             )}
-            <AppText variant="caption" style={styles.perNight} numberOfLines={1}>
-              {st('listing.housekeepingShort', { amount: f.money(cleaning, 'EGP') })}
-            </AppText>
           </View>
           {bookable ? (
             <Pressable accessibilityRole="button" accessibilityLabel={st('listing.reserve')} onPress={reserve} style={({ pressed }) => [styles.reserve, pressed && { opacity: 0.9 }]}>

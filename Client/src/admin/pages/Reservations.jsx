@@ -232,7 +232,7 @@ export function ReservationForm({ form, setForm, units, users, isNew, transferPr
   const defaultHkFees = isUsd ? (usdRate > 0 ? Math.round((unitHkFees / usdRate) * 100) / 100 : 0) : unitHkFees;
   const hkFees = form.housekeeping_fees !== '' && form.housekeeping_fees != null
     ? (parseFloat(form.housekeeping_fees) || 0)
-    : defaultHkFees;
+    : 0; // optional: nothing unless staff enter it
   const ins     = parseFloat(form.insurance) || 0;
   const ownerCollectedAmt = parseFloat(form.owner_collected_amount) || 0;
 
@@ -287,20 +287,10 @@ export function ReservationForm({ form, setForm, units, users, isNew, transferPr
           <label className="label">Unit *</label>
           <SearchableSelect
             value={form.unit_id} onChange={v => {
-              const next = units.find(u => String(u.id) === String(v));
               setForm(f => ({
                 ...f,
                 unit_id: v,
                 price_per_night: isNew ? '' : f.price_per_night,
-                housekeeping_fees: next
-                  ? String(
-                      f.currency === 'USD'
-                        ? Number(f.exchange_rate) > 0
-                          ? Math.round((housekeepingFeeForUnit(next) / Number(f.exchange_rate)) * 100) / 100
-                          : ''
-                        : housekeepingFeeForUnit(next)
-                    )
-                  : f.housekeeping_fees,
               }));
             }}
             placeholder="Select unit…"
@@ -443,12 +433,15 @@ export function ReservationForm({ form, setForm, units, users, isNew, transferPr
               onChange={e => setForm(f => ({ ...f, down_payment: e.target.value }))} placeholder="0.00" />
           </div>
           <div>
-            <label className="label">Housekeeping Fees ({cur})</label>
+            <label className="label">Housekeeping Fees ({cur}) · optional</label>
             <input type="number" min="0" step="0.01" className="input" value={form.housekeeping_fees ?? ''}
               onChange={e => setForm(f => ({ ...f, housekeeping_fees: e.target.value }))}
-              placeholder={selectedUnit ? String(defaultHkFees) : '0.00'} />
-            {selectedUnit && (
-              <p className="text-xs text-gray-400 mt-1">Unit default {cur} {defaultHkFees.toLocaleString('en-EG')}</p>
+              placeholder="0.00" />
+            {selectedUnit && defaultHkFees > 0 && (
+              <p className="text-xs text-gray-400 mt-1">
+                Usual for this unit: {cur} {defaultHkFees.toLocaleString('en-EG')}{' '}
+                <button type="button" className="font-semibold underline" onClick={() => setForm(f => ({ ...f, housekeeping_fees: String(defaultHkFees) }))}>Add it</button>
+              </p>
             )}
           </div>
           <div>
@@ -1565,11 +1558,7 @@ export default function Reservations() {
       housekeeping_fees:
         form.housekeeping_fees !== '' && form.housekeeping_fees != null
           ? Number(form.housekeeping_fees) || 0
-          : form.currency === 'USD'
-            ? undefined
-            : selectedUnit
-              ? housekeepingFeeForUnit(selectedUnit)
-              : 0,
+          : 0, // optional on manual reservations
       beach_access_fees: form.is_owner_reservation
         ? 0
         : form.beach_access_fees !== '' && form.beach_access_fees != null

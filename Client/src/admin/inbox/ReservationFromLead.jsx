@@ -5,7 +5,6 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { salesUsersForActor } from '../utils/permissions';
-import { housekeepingFeeForUnit } from '../../utils/housekeeping';
 import AdminReservationDrawer from '../components/AdminReservationDrawer';
 import ManualReservationForm, {
   EMPTY_MANUAL_RESERVATION_FORM,
@@ -107,11 +106,7 @@ export default function ReservationFromLead({ open, onClose, lead, customer, uni
       housekeeping_fees:
         form.housekeeping_fees !== '' && form.housekeeping_fees != null
           ? Number(form.housekeeping_fees) || 0
-          : form.currency === 'USD'
-            ? undefined
-            : unit
-              ? housekeepingFeeForUnit(unit)
-              : 0,
+          : 0, // optional on manual reservations
       beach_access_fees: form.is_owner_reservation
         ? 0
         : form.beach_access_fees !== '' && form.beach_access_fees != null

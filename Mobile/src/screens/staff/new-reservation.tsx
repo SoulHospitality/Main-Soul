@@ -157,7 +157,7 @@ function ReservationForm() {
         price_per_night: priceValue,
         total_amount: total ? String(total) : '',
         down_payment: downPayment,
-        housekeeping_fees: housekeeping !== '' ? Number(housekeeping) || 0 : hkDefault,
+        housekeeping_fees: housekeeping !== '' ? Number(housekeeping) || 0 : 0,
         insurance,
         booking_source: source,
         sales_person_id: owner ? '' : salesId,
@@ -258,7 +258,7 @@ function ReservationForm() {
           <TextInput label={unitMin ? `Price per night (min EGP ${Math.ceil(unitMin).toLocaleString('en-EG')})` : 'Price per night'} value={priceValue} onChangeText={(v) => setPrice(v.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" />
           {total > 0 ? <AppText variant="secondary">{`Stay: ${money(total)} for ${nights} night${nights === 1 ? '' : 's'}`}</AppText> : null}
           <TextInput label="Down payment" value={downPayment} onChangeText={(v) => setDownPayment(v.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" />
-          <TextInput label={`Housekeeping fees (default EGP ${hkDefault.toLocaleString('en-EG')})`} value={housekeeping} onChangeText={(v) => setHousekeeping(v.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" />
+          <TextInput label={hkDefault ? `Housekeeping fee, optional (usual EGP ${hkDefault.toLocaleString('en-EG')})` : 'Housekeeping fee, optional'} value={housekeeping} onChangeText={(v) => setHousekeeping(v.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" />
           <TextInput label="Insurance" value={insurance} onChangeText={(v) => setInsurance(v.replace(/[^\d.]/g, ''))} keyboardType="decimal-pad" />
           {!owner ? (
             <>

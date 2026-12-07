@@ -114,7 +114,7 @@ describe('new reservation (staff)', () => {
       price_per_night: '5000',
       total_amount: '15000',
       sales_person_id: '7',
-      housekeeping_fees: 1500,
+      housekeeping_fees: 0, // optional: nothing unless staff enter it
       payment_method: 'cash',
       currency: 'EGP',
       utilities_cost_override: '0',

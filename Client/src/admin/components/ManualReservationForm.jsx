@@ -185,11 +185,12 @@ export default function ManualReservationForm({
   const fromEgp = (egp) => (isUsd ? (usdRate > 0 ? round2(egp / usdRate) : 0) : Number(egp) || 0);
   const toEgp = (value) => (isUsd ? round2((Number(value) || 0) * usdRate) : Number(value) || 0);
 
+  // Optional: nothing is added unless staff enter an amount. The unit's usual fee is only suggested.
   const defaultHousekeeping = selectedUnit ? fromEgp(housekeepingFeeForUnit(selectedUnit)) : 0;
   const housekeeping =
     form.housekeeping_fees !== '' && form.housekeeping_fees != null
       ? Number(form.housekeeping_fees) || 0
-      : defaultHousekeeping;
+      : 0;
   const adultsCount = Math.max(0, parseInt(form.adults, 10) || 0);
   const childrenCount = Math.max(0, parseInt(form.children, 10) || 0);
   const capacity = Number(selectedUnit?.guests || selectedUnit?.capacity) || 0;
@@ -242,14 +243,6 @@ export default function ManualReservationForm({
   if (form.owner_collected_type === 'full') toCollect = housekeeping + insurance - downPayment;
   if (form.owner_collected_type === 'partial') toCollect = fullBill - ownerCollected - downPayment;
   toCollect = Math.max(0, toCollect);
-
-  useEffect(() => {
-    if (!selectedUnit) return;
-    const fee = defaultHousekeeping;
-    setForm((cur) =>
-      Number(cur.housekeeping_fees) === fee ? cur : { ...cur, housekeeping_fees: String(fee) }
-    );
-  }, [selectedUnit?.id, defaultHousekeeping, setForm]);
 
   useEffect(() => {
     const next = form.is_owner_reservation ? 0 : beachAccessFees;
@@ -444,7 +437,7 @@ export default function ManualReservationForm({
               />
             </div>
             <div>
-              <Label>Housekeeping ({cur})</Label>
+              <Label>Housekeeping ({cur}) · optional</Label>
               <input
                 type="number"
                 min="0"
@@ -454,11 +447,18 @@ export default function ManualReservationForm({
                   setForm((cur) => ({ ...cur, housekeeping_fees: e.target.value }))
                 }
                 className={fieldClass}
-                placeholder={defaultHousekeeping ? String(defaultHousekeeping) : '0'}
+                placeholder="0"
               />
-              {selectedUnit && (
+              {selectedUnit && defaultHousekeeping > 0 && (
                 <p className="mt-1 text-[11px] text-[#8b97aa]">
-                  Unit default {fmt(defaultHousekeeping)} — edit if this stay differs
+                  Usual for this unit: {fmt(defaultHousekeeping)}{' '}
+                  <button
+                    type="button"
+                    className="font-semibold text-[#283f5e] underline"
+                    onClick={() => setForm((c) => ({ ...c, housekeeping_fees: String(defaultHousekeeping) }))}
+                  >
+                    Add it
+                  </button>
                 </p>
               )}
             </div>

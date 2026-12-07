@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { getMinimumStayNights, isGaiaUnit } from '../../utils/bookingRules';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useLocale } from '../../context/LocaleContext';
-import { housekeepingFeeForUnit } from '../../utils/housekeeping';
 import { isFreeBeachProject, isHaciendaWestUnit, resolveBeachAccessRates } from '../../utils/beachAccess';
 import { brand, whatsappHref, listingWhatsAppMessage } from '../../theme/brand';
 import { getDisplayPriceEgp } from '../../utils/displayPrice';
@@ -42,7 +41,6 @@ export default function ListingBookingCard({
   const pricePerNight =
     todayFromCalendar > 0 ? todayFromCalendar : getDisplayPriceEgp(unit);
 
-  const cleaning = housekeepingFeeForUnit(unit);
   const minNights = getMinimumStayNights(unit);
   const beach = resolveBeachAccessRates(unit, minNights);
 
@@ -110,7 +108,6 @@ export default function ListingBookingCard({
             {pricePerNight != null ? <span className="text-sm text-soul-muted">{t('common.perNight')}</span> : null}
           </div>
           <div className="space-y-1.5 pt-1 text-sm text-soul-muted">
-            <p>{t('listing.housekeepingFee', { amount: money(cleaning) })}</p>
             {beachSummary && <p>{t('listing.beachAccess', { summary: beachSummary })}</p>}
             {inquiryOnly ? <p>{t('listing.inquiryOnlyNote')}</p> : null}
           </div>
@@ -151,7 +148,6 @@ export default function ListingBookingCard({
                     <span className="text-[12px] font-medium text-soul-muted"> {t('common.perNight')}</span>
                   )}
                 </div>
-                <div className="text-[11.5px] text-soul-muted truncate">{t('listing.housekeepingShort', { amount: money(cleaning) })}</div>
               </div>
               <button
                 type="button"
