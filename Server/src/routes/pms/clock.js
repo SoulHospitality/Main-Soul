@@ -368,12 +368,45 @@ async function recordClockOut(me, date, minutes) {
   );
 }
 
+/**
+ * A refused clock-in/out used to leave no trace, so HR couldn't tell "never tried" from "tried and was
+ * turned away" (Dec 2026, a missing day for a staff member). Each refusal is now in the audit log
+ * (CLOCK_PUNCH_REFUSED), at most one per person per 30 seconds.
+ */
+const lastRefusal = new Map();
+async function logRefusedPunch(req, err, ctx) {
+  const now = Date.now();
+  if (now - (lastRefusal.get(req.user.id) || 0) < 30000) return;
+  lastRefusal.set(req.user.id, now);
+  const details = {
+    action: req.body?.action === 'out' ? 'out' : 'in',
+    status: err.status,
+    reason: String(err.message || '').slice(0, 200),
+    distance_m: ctx.distance != null ? Math.round(ctx.distance) : null,
+    accuracy_m: ctx.accuracy != null ? Math.round(ctx.accuracy) : null,
+    ua: String(req.get('user-agent') || '').slice(0, 200),
+  };
+  console.warn('[clock] punch refused', { staff: req.user.id, ...details });
+  await logAudit({ userId: req.user.id, action: 'CLOCK_PUNCH_REFUSED', entityType: 'staff_user', entityId: req.user.id, details }).catch(() => {});
+}
+
 router.post('/clock/punch', handle(async (req, res) => {
+  const ctx = {};
+  try {
+    await punch(req, res, ctx);
+  } catch (err) {
+    if (err instanceof HttpError && req.user?.id) await logRefusedPunch(req, err, ctx);
+    throw err;
+  }
+}));
+
+async function punch(req, res, ctx) {
   staffOnly(req);
   if (!isPhoneRequest(req)) throw new HttpError(403, 'Clock in from your phone.');
   const action = req.body?.action === 'out' ? 'out' : 'in';
   const me = await loadMe(req.user.id);
   const location = readLocation(req.body);
+  ctx.accuracy = location.accuracy;
   if (location.accuracy != null && location.accuracy > MAX_ACCURACY_M) {
     throw new HttpError(400, `Your location isn’t precise enough (about ${Math.round(location.accuracy)} m). Turn on precise location and try again.`);
   }
@@ -383,6 +416,7 @@ router.post('/clock/punch', handle(async (req, res) => {
   }
   const site = await activeSite();
   const distance = distanceMeters(site, location);
+  ctx.distance = distance;
   if (action === 'in' && distance > site.radius_m) {
     throw new HttpError(403, `You’re ${Math.round(distance)} m from the office. Clock in when you’re within ${site.radius_m} m.`);
   }
@@ -432,7 +466,7 @@ router.post('/clock/punch', handle(async (req, res) => {
   if (action === 'in') await recordClockIn(me, date, minutes);
   else await recordClockOut(me, date, minutes);
   res.json(await statusPayload(req, me));
-}));
+}
 
 /**
  * Called by the open page whenever it sees the phone outside the area. The server re-checks the
