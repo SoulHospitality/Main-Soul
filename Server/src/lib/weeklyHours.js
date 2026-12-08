@@ -218,6 +218,44 @@ async function weekSummary(query, staff, isoDate, { now = new Date() } = {}) {
   };
 }
 
+/**
+ * Once a person paid by weekly hours has worked the week's required hours, the working days left in that
+ * week (after the day the hours were reached, with no work on them) count as days off.
+ * @param {{ from: string, to: string, requiredHours: number, daysOff: string[], minutesByDay: Map<string, { minutes: number }> }} p
+ * @returns {Set<string>} the dates that become days off
+ */
+function hoursMetDaysOff({ from, to, requiredHours, daysOff, minutesByDay }) {
+  const out = new Set();
+  const required = Number(requiredHours) || 0;
+  if (!(required > 0)) return out;
+  let total = 0;
+  let metOn = null;
+  for (const date of enumerateDateRange(from, to)) {
+    const worked = (minutesByDay.get(date)?.minutes || 0) / 60;
+    if (metOn) {
+      if (!isScheduledDayOff(daysOff, date) && !(worked > 0)) out.add(date);
+      continue;
+    }
+    total += worked;
+    if (total + 1e-9 >= required) metOn = date;
+  }
+  return out;
+}
+
+/** hoursMetDaysOff for every week touching [from, to] (inclusive), using the same figures as weekSummary. */
+async function hoursMetDaysOffInRange(query, staff, from, to, { now = new Date() } = {}) {
+  const out = new Set();
+  if (!isWeeklyHoursStaff(staff)) return out;
+  for (let start = weekBounds(from).from; start <= to; start = addDaysIso(start, 7)) {
+    const week = await weekSummary(query, staff, start, { now });
+    const minutesByDay = new Map(week.days.map((d) => [d.date, d]));
+    for (const d of hoursMetDaysOff({ from: week.from, to: week.to, requiredHours: week.required_hours, daysOff: staff.days_off, minutesByDay })) {
+      if (d >= from && d <= to) out.add(d);
+    }
+  }
+  return out;
+}
+
 const WEEKLY_STAFF_SELECT = `
   SELECT id, full_name, role, COALESCE(base_salary, 0)::float AS base_salary, pay_basis,
          weekly_hours::float AS weekly_hours, weekly_hours_since::text AS weekly_hours_since,
@@ -288,6 +326,8 @@ module.exports = {
   requiredHoursForWeek,
   weekSummary,
   settleWeeklyHours,
+  hoursMetDaysOff,
+  hoursMetDaysOffInRange,
   deductionReason,
   hoursText,
   RECHECK_WEEKS,

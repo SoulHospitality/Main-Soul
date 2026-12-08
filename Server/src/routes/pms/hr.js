@@ -3,7 +3,7 @@ const { readFirstSheetRows } = require('../../lib/attendanceWorkbook');
 const { query, pool } = require('../../config/db');
 const { applyPayrollRules } = require('../../lib/hrPayrollRules');
 const { cleanEmergencyHoliday, coversStaff, holidayFor, listEmergencyHolidays } = require('../../lib/emergencyHolidays');
-const { workedMinutesByDay, settleWeeklyHours } = require('../../lib/weeklyHours');
+const { workedMinutesByDay, settleWeeklyHours, hoursMetDaysOffInRange } = require('../../lib/weeklyHours');
 const { requireRoles } = require('../../middleware/auth');
 const { excelUpload } = require('../../config/cloudinary');
 const {
@@ -1939,6 +1939,10 @@ router.get('/hr/my-schedule', async (req, res, next) => {
         : Promise.resolve({ rows: [] }),
     ]);
     const attendanceByDay = new Map(attendance.rows.map((r) => [r.work_date, r]));
+    const emergencies = await listEmergencyHolidays(query, from, to);
+    const hoursDone = office && isWeeklyHoursStaff(me)
+      ? await hoursMetDaysOffInRange(query, me, from, to).catch(() => new Set())
+      : new Set();
 
     const days = enumerateDateRange(from, to).map((date) => {
       const items = [];
@@ -1963,9 +1967,12 @@ router.get('/hr/my-schedule', async (req, res, next) => {
         if (w.work_date === date) items.push({ kind: 'wfh', id: w.id, category: 'wfh', status: w.status, reason: w.reason });
       }
       const a = attendanceByDay.get(date);
+      const emergency = holidayFor(emergencies, me, date);
       return {
         date,
-        day_off: isScheduledDayOff(me.days_off, date),
+        day_off: isScheduledDayOff(me.days_off, date) || hoursDone.has(date),
+        hours_done: hoursDone.has(date),
+        emergency_holiday: emergency ? { id: emergency.id, reason: emergency.reason || 'Emergency holiday' } : null,
         attendance: a
           ? { status: a.status, check_in: a.check_in ? a.check_in.slice(0, 5) : null, check_out: a.check_out ? a.check_out.slice(0, 5) : null }
           : null,
@@ -3045,7 +3052,7 @@ router.get('/hr/attendance', requireRoles(...HR_ROLES), async (req, res, next) =
               COALESCE(base_salary, 0)::float AS base_salary,
               COALESCE(office_attendance_exempt, false) AS office_attendance_exempt,
               COALESCE(days_off, '{}') AS days_off,
-              pay_basis, weekly_hours::float AS weekly_hours
+              pay_basis, weekly_hours::float AS weekly_hours, weekly_hours_since::text AS weekly_hours_since
        FROM staff_users
        WHERE COALESCE(is_active, 1)::int = 1
        ORDER BY full_name ASC, id ASC`
@@ -3218,6 +3225,23 @@ router.get('/hr/attendance', requireRoles(...HR_ROLES), async (req, res, next) =
           now
         );
         for (const [date, v] of perDay) worked[cellKey(person.id, date)] = v;
+        // Hours for the week done: the working days left in that week are days off.
+        const hoursDone = await hoursMetDaysOffInRange(query, person, from, lastDay, { now }).catch(() => new Set());
+        for (const date of hoursDone) {
+          const key = cellKey(person.id, date);
+          if (cells[key] && cells[key].status !== 'no_show') continue;
+          cells[key] = {
+            staff_user_id: person.id,
+            work_date: date,
+            status: 'day_off',
+            hours_done: true,
+            check_in: null,
+            check_out: null,
+            deduction_amount: 0,
+            notified: false,
+            notes: 'Weekly hours done',
+          };
+        }
       }
     }
 

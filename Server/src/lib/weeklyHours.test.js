@@ -10,7 +10,7 @@ const {
   dailyRate,
   boxMinutes,
 } = require('./hrRules');
-const { weekBounds, clockedMinutes, workedMinutesByDay, requiredHoursForWeek, weekSummary, settleWeeklyHours } = require('./weeklyHours');
+const { weekBounds, clockedMinutes, workedMinutesByDay, requiredHoursForWeek, weekSummary, settleWeeklyHours, hoursMetDaysOff } = require('./weeklyHours');
 
 describe('Own shift per staff member', () => {
   it('falls back to 11:00–19:00 and reads HH:MM:SS from the database', () => {
@@ -236,5 +236,29 @@ describe('Settling the week', () => {
     const shiftStaff = fakeDb({ staff: [{ ...marketer, pay_basis: 'shift' }] });
     await settleWeeklyHours({ query: shiftStaff.query, now });
     assert.equal(shiftStaff.deductions.length, 0);
+  });
+});
+
+describe('Weekly hours done: the rest of the week is days off', () => {
+  // Week Sat 5 Dec → Fri 11 Dec 2026, Friday off, 20 hours required.
+  const base = { from: '2026-12-05', to: '2026-12-11', requiredHours: 20, daysOff: ['fri'] };
+  const mins = (obj) => new Map(Object.entries(obj).map(([d, h]) => [d, { minutes: h * 60 }]));
+
+  it('marks the working days after the day the hours were reached', () => {
+    const off = hoursMetDaysOff({ ...base, minutesByDay: mins({ '2026-12-05': 8, '2026-12-06': 8, '2026-12-07': 5 }) });
+    assert.deepEqual([...off], ['2026-12-08', '2026-12-09', '2026-12-10']); // Friday is already off
+  });
+
+  it('marks nothing while the hours are not reached', () => {
+    assert.equal(hoursMetDaysOff({ ...base, minutesByDay: mins({ '2026-12-05': 8, '2026-12-06': 8 }) }).size, 0);
+  });
+
+  it('leaves a day the person still worked as a worked day', () => {
+    const off = hoursMetDaysOff({ ...base, minutesByDay: mins({ '2026-12-05': 10, '2026-12-06': 10, '2026-12-08': 2 }) });
+    assert.deepEqual([...off], ['2026-12-07', '2026-12-09', '2026-12-10']);
+  });
+
+  it('needs a positive requirement', () => {
+    assert.equal(hoursMetDaysOff({ ...base, requiredHours: 0, minutesByDay: mins({ '2026-12-05': 8 }) }).size, 0);
   });
 });
