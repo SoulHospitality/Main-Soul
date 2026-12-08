@@ -114,29 +114,33 @@ function Summary({ s }) {
 }
 
 /** A sheet cell that saves when you leave it (only if the value changed). */
-function Cell({ value, onSave, type = 'text', className = '', placeholder = '' }) {
+function Cell({ value, onSave, type = 'text', className = '', placeholder = '', label, multiline = false }) {
   const [draft, setDraft] = useState(null);
   const shown = draft ?? (value ?? '');
-  return (
-    <input
-      type={type}
-      value={shown}
-      placeholder={placeholder}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (draft !== null && String(draft) !== String(value ?? '')) onSave(draft);
+  const props = {
+    value: shown,
+    placeholder,
+    'aria-label': label,
+    title: shown ? String(shown) : label,
+    onChange: (e) => setDraft(e.target.value),
+    onBlur: () => {
+      if (draft !== null && String(draft) !== String(value ?? '')) onSave(draft);
+      setDraft(null);
+    },
+    onKeyDown: (e) => {
+      if (e.key === 'Enter' && !(multiline && e.shiftKey)) {
+        e.preventDefault();
+        e.currentTarget.blur();
+      }
+      if (e.key === 'Escape') {
         setDraft(null);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') {
-          setDraft(null);
-          e.currentTarget.blur();
-        }
-      }}
-      className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm hover:border-slate-200 focus:border-soul-blue focus:bg-white focus:outline-none ${className}`}
-    />
-  );
+        e.currentTarget.blur();
+      }
+    },
+    className: `block w-full min-w-0 ${multiline ? '' : 'truncate'} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm placeholder:text-slate-300 hover:border-slate-200 focus:border-soul-blue focus:bg-white focus:outline-none ${className}`,
+  };
+  if (multiline) return <textarea rows={3} {...props} className={`${props.className} resize-none`} />;
+  return <input type={type} {...props} />;
 }
 
 export default function HiringSheet({ jobs = [] }) {
@@ -270,7 +274,7 @@ export default function HiringSheet({ jobs = [] }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">
-          {filtered.length} of {rows.length} candidates · click a cell to edit, it saves when you leave it
+          {filtered.length} of {rows.length} candidates · click any value to edit it; it saves when you click away
         </p>
         <div className="flex gap-2">
           <button type="button" className="btn-secondary" onClick={exportExcel} disabled={!filtered.length}>
@@ -341,53 +345,71 @@ export default function HiringSheet({ jobs = [] }) {
         </form>
       ) : null}
 
-      <div className="table-wrapper overflow-x-auto">
-        <table className="table min-w-[1800px] text-sm">
+      {/* Fits the page: related fields share a column (stacked), every field still edits in place. */}
+      <div className="table-wrapper">
+        <table className="table w-full table-fixed text-sm [&_td]:!px-1.5 [&_td]:!py-2 [&_th]:!px-2">
+          <colgroup>
+            <col className="w-[11%]" />
+            <col className="w-[18%]" />
+            <col className="w-[14%]" />
+            <col className="w-[10%]" />
+            <col className="w-[12%]" />
+            <col className="w-[10%]" />
+            <col className="w-[10%]" />
+            <col className="w-[11%]" />
+            <col className="w-[4%]" />
+          </colgroup>
           <thead>
             <tr>
-              <th className="min-w-[9.5rem]">Date</th>
-              <th className="min-w-[13rem]">Candidate name</th>
-              <th className="min-w-[10rem]">Phone number</th>
-              <th className="min-w-[13rem]">Email</th>
-              <th className="min-w-[10rem]">Current title</th>
-              <th className="min-w-[10rem]">Department</th>
-              <th className="min-w-[10rem]">Company</th>
-              <th className="min-w-[8rem] text-right">Current salary</th>
-              <th className="min-w-[8rem] text-right">Expected salary</th>
-              <th className="min-w-[8rem]">Source</th>
-              <th className="min-w-[8rem]">HR status</th>
-              <th className="min-w-[16rem]">Feedback</th>
-              <th className="min-w-[4rem]">CV</th>
-              <th className="w-10" />
+              <th>Date</th>
+              <th>Candidate</th>
+              <th>Current role</th>
+              <th>Department</th>
+              <th className="!text-right" title="Monthly, EGP">Salary</th>
+              <th>Source</th>
+              <th>HR status</th>
+              <th>Feedback</th>
+              <th>CV</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={14} className="py-10 text-center text-slate-400">
+                <td colSpan={9} className="py-10 text-center text-slate-400">
                   {rows.length ? 'No candidates match these filters.' : 'No candidates yet. Applicants from the careers page appear here, or add one.'}
                 </td>
               </tr>
             ) : (
               filtered.map((r) => (
-                <tr key={r.id} className="align-middle">
-                  <td><Cell type="date" value={r.sheet_date} onSave={set(r.id, 'sheet_date')} /></td>
+                <tr key={r.id} className="align-top">
+                  <td><Cell type="date" label="Date" value={r.sheet_date} onSave={set(r.id, 'sheet_date')} className="!px-0.5 text-xs tabular-nums" /></td>
                   <td>
-                    <Cell value={r.full_name} onSave={set(r.id, 'full_name')} className="font-medium text-slate-900" />
-                    {r.job_title ? <p className="px-1.5 text-[11px] text-slate-400">for {r.job_title}</p> : null}
+                    <Cell label="Candidate name" value={r.full_name} onSave={set(r.id, 'full_name')} className="font-medium text-slate-900" />
+                    <Cell type="tel" label="Phone number" value={r.phone} onSave={set(r.id, 'phone')} placeholder="Phone" className="text-xs text-slate-600" />
+                    <Cell type="email" label="Email" value={r.email} onSave={set(r.id, 'email')} placeholder="Email" className="text-xs text-slate-600" />
+                    {r.job_title ? <p className="truncate px-1.5 text-[11px] text-slate-400" title={r.job_title}>for {r.job_title}</p> : null}
                   </td>
-                  <td><Cell type="tel" value={r.phone} onSave={set(r.id, 'phone')} /></td>
-                  <td><Cell type="email" value={r.email} onSave={set(r.id, 'email')} /></td>
-                  <td><Cell value={r.current_title} onSave={set(r.id, 'current_title')} /></td>
-                  <td><Cell value={r.department} onSave={set(r.id, 'department')} /></td>
-                  <td><Cell value={r.company} onSave={set(r.id, 'company')} /></td>
-                  <td><Cell type="number" value={r.current_salary} onSave={set(r.id, 'current_salary')} className="text-right tabular-nums" /></td>
-                  <td><Cell type="number" value={r.expected_salary} onSave={set(r.id, 'expected_salary')} className="text-right tabular-nums" /></td>
+                  <td>
+                    <Cell label="Current title" value={r.current_title} onSave={set(r.id, 'current_title')} placeholder="Title" />
+                    <Cell label="Company" value={r.company} onSave={set(r.id, 'company')} placeholder="Company" className="text-xs text-slate-600" />
+                  </td>
+                  <td><Cell label="Department" value={r.department} onSave={set(r.id, 'department')} className="text-xs" /></td>
+                  <td>
+                    <div className="flex items-center gap-1">
+                      <span className="w-8 shrink-0 text-[10px] text-slate-400">Now</span>
+                      <Cell type="number" label="Current salary" value={r.current_salary} onSave={set(r.id, 'current_salary')} className="!px-0.5 text-right text-xs tabular-nums text-slate-600" />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="w-8 shrink-0 text-[10px] text-slate-400">Wants</span>
+                      <Cell type="number" label="Expected salary" value={r.expected_salary} onSave={set(r.id, 'expected_salary')} className="!px-0.5 text-right text-xs font-semibold tabular-nums text-slate-900" />
+                    </div>
+                  </td>
                   <td>
                     <select
-                      className="rounded-md border border-transparent bg-transparent px-1 py-1 text-sm hover:border-slate-200"
+                      className="w-full appearance-none truncate rounded-md border border-transparent bg-transparent px-1 py-1 text-xs hover:border-slate-200"
                       value={r.source}
                       onChange={(e) => set(r.id, 'source')(e.target.value)}
+                      aria-label={`Source for ${r.full_name}`}
                     >
                       <option value="website">Website</option>
                       <option value="headhunted">Headhunted</option>
@@ -395,31 +417,30 @@ export default function HiringSheet({ jobs = [] }) {
                   </td>
                   <td>
                     <select
-                      className={`rounded-full border px-2 py-1 text-xs font-semibold ${STATUS_CLASS[r.hr_status] || ''}`}
+                      className={`w-full appearance-none rounded-full border px-1 py-1 text-center text-xs font-semibold ${STATUS_CLASS[r.hr_status] || ''}`}
                       value={r.hr_status}
                       onChange={(e) => set(r.id, 'hr_status')(e.target.value)}
                       aria-label={`HR status for ${r.full_name}`}
                     >
-                      {HR_STATUSES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
+                      {HR_STATUSES.map((st) => (
+                        <option key={st} value={st}>{st}</option>
                       ))}
                     </select>
                   </td>
-                  <td><Cell value={r.feedback} onSave={set(r.id, 'feedback')} placeholder="Add feedback" /></td>
+                  <td><Cell multiline label="Feedback" value={r.feedback} onSave={set(r.id, 'feedback')} placeholder="Add feedback" className="text-xs" /></td>
                   <td>
-                    {r.resume_url ? (
-                      <a href={r.resume_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-soul-blue hover:underline">
-                        <FileText className="h-4 w-4" />
-                        CV
-                      </a>
-                    ) : (
-                      <span className="text-slate-300">—</span>
-                    )}
-                  </td>
-                  <td>
-                    <button type="button" className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => setToDelete(r)} aria-label={`Remove ${r.full_name}`}>
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex flex-col items-start gap-2">
+                      {r.resume_url ? (
+                        <a href={r.resume_url} target="_blank" rel="noreferrer" className="text-soul-blue hover:text-soul-blue/70" title="Open CV" aria-label={`Open ${r.full_name}'s CV`}>
+                          <FileText className="h-4 w-4" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-300" title="No CV">—</span>
+                      )}
+                      <button type="button" className="rounded text-slate-400 hover:text-red-600" onClick={() => setToDelete(r)} aria-label={`Remove ${r.full_name}`} title="Remove">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
