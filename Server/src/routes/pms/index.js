@@ -29,6 +29,7 @@ const { bumpStaffAuthSessions } = require('../../lib/staffAuthSessions');
 const { instapayProofMissing } = require('../../lib/paymentProof');
 
 const { resolveDriveFolderPhotos } = require('../../services/drivePhotos');
+const { bookingReference } = require('../../services/bookingEmailHtml');
 const { resolveListingStatus } = require('../../lib/unitCompleteness');
 const {
   syncUnitListingStatus,
@@ -1963,6 +1964,8 @@ router.get('/reservations', async (req, res, next) => {
         const cancelled = String(r.status || '').toLowerCase() === 'cancelled';
         return {
           ...r,
+          // Same reference the guest sees on the booking emails (SOUL-XXXXXXXX); null for manual reservations.
+          reference: r.booking_id ? bookingReference(r.booking_id) : null,
           amount_to_pay: cancelled ? 0 : Math.max(0, Math.round((total - paid) * 100) / 100),
           utilities,
           sales_owner_label: r.is_owner_reservation
@@ -3028,6 +3031,7 @@ router.get('/reservations/:id', async (req, res, next) => {
 
     res.json({
       ...row,
+      reference: row.booking_id ? bookingReference(row.booking_id) : null,
       amount_to_pay: Math.max(0, Math.round((total - paid) * 100) / 100),
       sales_owner_label: row.is_owner_reservation
         ? 'Owner'
