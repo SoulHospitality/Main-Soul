@@ -1895,11 +1895,10 @@ router.get('/hr/my-schedule', async (req, res, next) => {
   try {
     if (req.user.role === 'owner') return res.status(403).json({ error: 'Forbidden' });
     const today = cairoParts().date;
-    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : today.slice(0, 7);
-    const [y, m] = month.split('-').map(Number);
-    const from = `${month}-01`;
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const to = `${month}-${String(last).padStart(2, '0')}`;
+    const { schedulePeriod, scheduleMonthFor } = require('../../lib/schedulePeriod');
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : scheduleMonthFor(today);
+    // Payroll cycle: the "December" schedule runs 26 Nov → 25 Dec.
+    const { from, to } = schedulePeriod(month);
 
     const { rows: staffRows } = await query(
       `SELECT id, full_name, role, COALESCE(days_off, '{}') AS days_off,
@@ -1976,6 +1975,7 @@ router.get('/hr/my-schedule', async (req, res, next) => {
 
     res.json({
       month,
+      period: { from, to },
       today,
       office_attendance: office,
       days_off: me.days_off || [],
