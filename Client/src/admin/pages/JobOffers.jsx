@@ -9,6 +9,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner';
 import EmptyState from '../components/ui/EmptyState';
 import SearchFilter from '../components/ui/SearchFilter';
 import { formatDateTime } from '../utils/formatters';
+import HiringSheet from './jobs/HiringSheet';
 
 /** A job post is a name and a description; applicants send their name, phone, email and CV. */
 const EMPTY_JOB = {
@@ -256,8 +257,20 @@ export default function JobOffers() {
         >
           Applications
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('sheet')}
+          className={`rounded-xl px-4 py-2 text-sm font-medium ${
+            tab === 'sheet' ? 'bg-soul-blue text-white' : 'bg-white border border-soul-line text-soul-blue'
+          }`}
+        >
+          Hiring sheet
+        </button>
       </div>
 
+      {tab === 'sheet' ? <HiringSheet jobs={jobs} /> : null}
+
+      {tab !== 'sheet' ? (
       <SearchFilter
         value={search}
         onChange={setSearch}
@@ -284,8 +297,9 @@ export default function JobOffers() {
           </>
         ) : null}
       </SearchFilter>
+      ) : null}
 
-      {tab === 'offers' ? (
+      {tab === 'sheet' ? null : tab === 'offers' ? (
         jobsLoading ? (
           <LoadingSpinner />
         ) : filteredJobs.length === 0 ? (

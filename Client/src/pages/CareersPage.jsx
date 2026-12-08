@@ -8,7 +8,7 @@ import { useLocale } from '../context/LocaleContext';
 import BrandLoader from '../components/ui/BrandLoader';
 import { ArrowDot, PageHero, Reveal } from '../components/ui/Editorial';
 
-const emptyForm = { fullName: '', email: '', phone: '' };
+const emptyForm = { fullName: '', email: '', phone: '', currentTitle: '', department: '', company: '', currentSalary: '', expectedSalary: '' };
 
 const labelCls = 'grid gap-2 g-index text-soul-muted';
 const inputCls =
@@ -20,6 +20,12 @@ function ApplicationModal({ job, onClose }) {
   const [cvFile, setCvFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState(null);
+
+  // Department starts as the job's own (the applicant can change it).
+  const jobDepartment = job?.department || job?.title || '';
+  useEffect(() => {
+    setForm((f) => (f.department ? f : { ...f, department: jobDepartment }));
+  }, [jobDepartment]);
 
   if (!job) return null;
 
@@ -39,6 +45,11 @@ function ApplicationModal({ job, onClose }) {
       fd.append('full_name', form.fullName.trim());
       fd.append('email', form.email.trim());
       fd.append('phone', form.phone.trim());
+      fd.append('current_title', form.currentTitle.trim());
+      fd.append('department', form.department.trim());
+      fd.append('company', form.company.trim());
+      fd.append('current_salary', form.currentSalary.trim());
+      fd.append('expected_salary', form.expectedSalary.trim());
       fd.append('cv', cvFile);
       await api.post('/recruitment/apply', fd);
       setStatus({ type: 'success', message: t('careers.success') });
@@ -104,6 +115,60 @@ function ApplicationModal({ job, onClose }) {
               required
             />
           </label>
+          <label className={labelCls}>
+            {t('careers.currentTitle')}
+            <input
+              type="text"
+              value={form.currentTitle}
+              onChange={(e) => updateField('currentTitle', e.target.value)}
+              className={inputCls}
+              required
+            />
+          </label>
+          <label className={labelCls}>
+            {t('careers.department')}
+            <input
+              type="text"
+              value={form.department}
+              onChange={(e) => updateField('department', e.target.value)}
+              className={inputCls}
+              required
+            />
+          </label>
+          <label className={labelCls}>
+            {t('careers.company')} <span className="normal-case">({t('careers.optional')})</span>
+            <input
+              type="text"
+              value={form.company}
+              onChange={(e) => updateField('company', e.target.value)}
+              className={inputCls}
+            />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={labelCls}>
+              {t('careers.currentSalary')} <span className="normal-case">({t('careers.optional')})</span>
+              <input
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={form.currentSalary}
+                onChange={(e) => updateField('currentSalary', e.target.value)}
+                className={inputCls}
+              />
+            </label>
+            <label className={labelCls}>
+              {t('careers.expectedSalary')}
+              <input
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={form.expectedSalary}
+                onChange={(e) => updateField('expectedSalary', e.target.value)}
+                className={inputCls}
+                required
+              />
+            </label>
+          </div>
           <label className={labelCls}>
             {t('careers.cv')}
             <input
