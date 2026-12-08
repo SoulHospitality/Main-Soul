@@ -117,11 +117,13 @@ export function ScheduleCalendar({
               tabIndex={0}
               onClick={() => onDay?.(day)}
               onKeyDown={(e) => (e.key === 'Enter' ? onDay?.(day) : null)}
-              title={`${dayLabel(day.date, { weekday: 'long', day: 'numeric', month: 'long' })}${day.day_off ? ' · day off' : ''}`}
+              title={`${dayLabel(day.date, { weekday: 'long', day: 'numeric', month: 'long' })}${day.emergency_holiday ? ` · emergency holiday: ${day.emergency_holiday.reason}` : ''}${day.hours_done ? ' · day off (weekly hours done)' : day.day_off ? ' · day off' : ''}`}
               className={`group relative flex flex-col rounded-lg border p-1 text-left transition sm:p-1.5 ${compact ? 'min-h-[3rem]' : 'min-h-[3.75rem] sm:min-h-[5.5rem]'} ${
                 picked
                   ? 'border-soul-blue bg-soul-blue text-white'
-                  : day.day_off
+                  : day.emergency_holiday
+                    ? 'border-violet-200 bg-violet-50 text-violet-900 hover:border-violet-300'
+                    : day.day_off
                     ? 'border-transparent bg-slate-50 text-slate-400 hover:border-slate-200'
                     : 'border-soul-line bg-white hover:border-soul-blue/40 hover:bg-slate-50'
               } ${isToday && !picked ? 'ring-2 ring-[var(--pms-accent,#F28C28)] ring-offset-1' : ''} cursor-pointer`}
@@ -130,12 +132,22 @@ export function ScheduleCalendar({
                 <span className={`text-xs font-semibold ${picked ? 'text-white' : isToday ? 'text-soul-blue' : ''}`}>
                   {day.date.endsWith('-01') ? shortDay(day.date) : Number(day.date.slice(8, 10))}
                 </span>
-                {!compact && !busy && !day.day_off && onDay ? (
+                {!compact && !busy && !day.day_off && !day.emergency_holiday && onDay ? (
                   <Plus className="hidden h-3 w-3 text-soul-muted group-hover:block" />
                 ) : null}
               </div>
-              {day.day_off ? (
-                <span className={`mt-auto hidden text-[10px] sm:block ${picked ? 'text-white/80' : ''}`}>Day off</span>
+              {day.emergency_holiday ? (
+                <span className={`mt-0.5 block rounded border px-1 py-0.5 text-[10px] font-medium leading-tight ${picked ? 'border-white/40 text-white' : 'border-violet-300 bg-white/70 text-violet-800'}`}>
+                  Holiday
+                  {compact ? null : (
+                    <span className={`hidden font-normal sm:line-clamp-2 ${picked ? 'text-white/80' : 'text-violet-700'}`}>{day.emergency_holiday.reason}</span>
+                  )}
+                </span>
+              ) : null}
+              {day.day_off && !day.emergency_holiday ? (
+                <span className={`mt-auto hidden text-[10px] sm:block ${picked ? 'text-white/80' : ''}`}>
+                  {day.hours_done ? 'Day off · hours done' : 'Day off'}
+                </span>
               ) : null}
               {!compact && att ? (
                 <span className={`hidden text-[10px] font-medium sm:block ${picked ? 'text-white/90' : att.cls}`}>
@@ -186,6 +198,9 @@ export function ScheduleCalendar({
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-3 rounded bg-slate-100" /> Day off
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-3 rounded border border-violet-300 bg-violet-50" /> Emergency holiday
           </span>
         </div>
       ) : null}
