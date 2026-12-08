@@ -303,6 +303,8 @@ export interface Reservation {
   id: number;
   guest_name: string | null;
   guest_phone: string | null;
+  /** SOUL-XXXXXXXX reference from the booking emails; null for manual reservations. */
+  reference?: string | null;
   guest_email: string | null;
   /** Unit UUID */
   unit_id: string | null;

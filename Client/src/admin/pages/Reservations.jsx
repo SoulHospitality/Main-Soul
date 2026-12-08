@@ -819,6 +819,7 @@ function ReservationDetail({
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <InfoRow label="Unit" value={unitDisplay(reservation)} />
+            <InfoRow label="Reference" value={reservation.reference} />
             <InfoRow label="Tenant" value={reservation.guest_name} />
             <InfoRow label="Mobile" value={reservation.guest_phone} />
             <InfoRow label="Nights" value={nightsText(reservation.nights)} />
@@ -903,6 +904,7 @@ function ReservationDetail({
             label="Unit"
             value={unitDisplay(reservation)}
           />
+          <InfoRow label="Reference" value={reservation.reference} />
           <InfoRow label="Tenant" value={reservation.guest_name} />
           <InfoRow label="Mobile" value={reservation.guest_phone} />
           <InfoRow label="Email" value={reservation.guest_email} />
@@ -1674,7 +1676,15 @@ export default function Reservations() {
     return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
   }, [users, reservations]);
 
+  const searchTerm = search.trim().toLowerCase();
+  const searchDigits = searchTerm.replace(/\D/g, '');
   const allFiltered = reservations.filter(r => {
+    if (searchTerm) {
+      // Reference (SOUL-XXXXXXXX, from the booking emails), tenant, email, unit, or phone digits.
+      const text = [r.reference, r.guest_name, r.guest_email, r.unit_number, r.unit_title, r.project, r.id].join(' ').toLowerCase();
+      const phoneHit = searchDigits.length >= 4 && String(r.guest_phone || '').replace(/\D/g, '').includes(searchDigits);
+      if (!text.includes(searchTerm) && !phoneHit) return false;
+    }
     if (filterProject && r.project !== filterProject) return false;
     if (filterUnit && String(r.unit_id) !== String(filterUnit)) return false;
     if (filterUnitNumber && !String(r.unit_number || '').toLowerCase().includes(filterUnitNumber.toLowerCase())) return false;
@@ -1733,6 +1743,7 @@ export default function Reservations() {
         'Check Out': r.check_out ? String(r.check_out).split('T')[0] : '',
         Unit: r.unit_number || '',
         Project: r.project || '',
+        Reference: r.reference || '',
         'Tenant Name': r.guest_name || '',
         Mobile: r.guest_phone || '',
         Nights: r.nights ?? '',
@@ -1814,7 +1825,7 @@ export default function Reservations() {
           </button>
         </div>
 
-      <SearchFilter value={search} onChange={setSearch} placeholder="Search tenant, email, phone...">
+      <SearchFilter value={search} onChange={setSearch} placeholder="Search reference, tenant, email, phone...">
         <SearchableSelect className="w-40" value={filterStatus} onChange={setFilterStatus}
           placeholder="All Status"
           options={[{ value: '', label: 'All Status' }, ...['pending','confirmed','checked_in','checked_out','cancelled'].map(s => ({ value: s, label: s.replace(/_/g,' ') }))]}
@@ -1884,6 +1895,7 @@ export default function Reservations() {
                   {!isOwnersRelations && (
                     <SortTh col="project" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="whitespace-nowrap">Project</SortTh>
                   )}
+                  <SortTh col="reference" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="whitespace-nowrap">Reference</SortTh>
                   <SortTh col="guest_name" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="whitespace-nowrap">Tenant Name</SortTh>
                   <SortTh col="guest_phone" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="whitespace-nowrap">Mobile</SortTh>
                   <SortTh col="nights" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="whitespace-nowrap text-center">Nights</SortTh>
@@ -1948,6 +1960,7 @@ export default function Reservations() {
                       {!isOwnersRelations && (
                         <td className="whitespace-nowrap text-gray-600">{r.project || '—'}</td>
                       )}
+                      <td className="whitespace-nowrap font-mono text-xs text-gray-600">{r.reference || '—'}</td>
                       <td className="font-medium text-gray-900 whitespace-nowrap">{r.guest_name || '—'}</td>
                       <td className="text-gray-600 whitespace-nowrap">{r.guest_phone || '—'}</td>
                       <td className="text-center whitespace-nowrap">{r.nights ?? '—'}</td>

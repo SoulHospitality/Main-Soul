@@ -359,6 +359,9 @@ describe('bookings', () => {
     expect(filterReservations(rows, 'cancelled', '', TODAY).map((r: { id: number }) => r.id)).toEqual([601]);
     expect(filterReservations(rows, 'all', 'adam', TODAY).map((r: { id: number }) => r.id)).toEqual([600]);
     expect(filterReservations(rows, 'all', '1112223', TODAY)).toHaveLength(3);
+    const withRef = [reservation({ id: 700, reference: 'SOUL-7F3A91C2' }), reservation({ id: 701 })] as never[];
+    expect(filterReservations(withRef, 'all', 'SOUL-7F3A91C2', TODAY).map((r: { id: number }) => r.id)).toEqual([700]);
+    expect(filterReservations(withRef, 'all', '7f3a91c2', TODAY).map((r: { id: number }) => r.id)).toEqual([700]);
   });
 
   it('opens a booking with stay, guest and payment details; reservations staff get no check-in action', async () => {

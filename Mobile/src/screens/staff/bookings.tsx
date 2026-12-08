@@ -43,7 +43,7 @@ export function filterReservations(rows: Reservation[], filter: Filter, search: 
   const digits = term.replace(/\D/g, '');
   const found = rows.filter(match[filter]).filter((r) => {
     if (!term) return true;
-    const text = [r.guest_name, r.guest_email, r.unit_name, r.unit_title, r.project, String(r.id)].join(' ').toLowerCase();
+    const text = [r.reference, r.guest_name, r.guest_email, r.unit_name, r.unit_title, r.project, String(r.id)].join(' ').toLowerCase();
     return text.includes(term) || (digits.length >= 4 && String(r.guest_phone ?? '').replace(/\D/g, '').includes(digits));
   });
   // Upcoming and today's lists read soonest first; the rest newest first (as the server sends them).
@@ -94,7 +94,7 @@ function BookingList() {
         <View style={styles.header}>
           <StaffHeader title="Bookings" subtitle={new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date())} />
           {canCreate ? <PrimaryButton title="New reservation" onPress={() => router.push('/staff/bookings/new')} /> : null}
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Guest, phone, unit or booking number" />
+          <SearchInput value={search} onChangeText={setSearch} placeholder="Guest, phone, unit or reference" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {FILTERS.map((f) => (
               <Chip key={f.key} label={f.text} selected={filter === f.key} onPress={() => setFilter(f.key)} />
