@@ -8,7 +8,7 @@ import { canRequestLoan, canRequestStaffBenefits, canRequestWfh } from '../../ut
 import { formatUnpaidLeaveAvailable } from '../../utils/hrPolicy';
 import { invalidateRequestQueries } from '../../hooks/useLiveNotifications';
 import { CATEGORY, cairoToday, dayLabel } from './shared';
-import { ScheduleCalendar, useMySchedule } from './MySchedule';
+import { ScheduleCalendar, scheduleMonthFor, useMySchedule } from './MySchedule';
 
 const STEPS = ['Type', 'When', 'Review & send'];
 const EXCUSE_MAX_HOURS = 2;
@@ -58,7 +58,7 @@ export default function NewRequestWizard({ user, leaveSnap, initial = {}, onClos
     reason: '',
   });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-  const [month, setMonth] = useState((initial.date || today).slice(0, 7));
+  const [month, setMonth] = useState(scheduleMonthFor(initial.date || today));
   const schedule = useMySchedule(user, month, form.category !== 'loan');
   // Leave counts working days only: the person's weekly days off in the range are free (same rule as the server).
   const daysOffKeys = schedule.data?.days_off || [];
@@ -321,7 +321,7 @@ export default function NewRequestWizard({ user, leaveSnap, initial = {}, onClos
                   onChange={(e) => {
                     const v = e.target.value;
                     set({ from: v, to: !isRange || !form.to || form.to < v ? v : form.to });
-                    if (v) setMonth(v.slice(0, 7));
+                    if (v) setMonth(scheduleMonthFor(v));
                   }}
                 />
               </div>

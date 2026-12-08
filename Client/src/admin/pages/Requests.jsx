@@ -18,7 +18,7 @@ import { ROLE_LABELS } from '../utils/permissions';
 import { useRequestCounts, REQUEST_CATEGORIES } from '../hooks/useRequestCounts';
 import RequestsHistory from './RequestsHistory';
 import NewRequestWizard from './requests/NewRequestWizard';
-import { ScheduleCalendar, useMySchedule } from './requests/MySchedule';
+import { ScheduleCalendar, scheduleMonthFor, useMySchedule } from './requests/MySchedule';
 import {
   ApprovalSteps,
   CategoryIcon,
@@ -275,7 +275,7 @@ export default function Requests() {
   const [wizard, setWizard] = useState(null);
   const [detail, setDetail] = useState(null);
   const [rejecting, setRejecting] = useState(null);
-  const [scheduleMonth, setScheduleMonth] = useState(cairoToday().slice(0, 7));
+  const [scheduleMonth, setScheduleMonth] = useState(scheduleMonthFor(cairoToday()));
 
   const tabs = [
     canAsk ? { id: 'mine', label: 'My requests', count: counts.unseen_decisions } : null,

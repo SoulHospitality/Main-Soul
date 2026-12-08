@@ -14,6 +14,16 @@ export function monthShift(month, delta) {
   return d.toISOString().slice(0, 7);
 }
 
+/** Schedule months follow the payroll cycle: the 26th onwards belongs to the next month (26 Nov → 25 Dec is "December"). */
+export function scheduleMonthFor(date) {
+  const month = String(date).slice(0, 7);
+  return Number(String(date).slice(8, 10)) >= 26 ? monthShift(month, 1) : month;
+}
+
+function shortDay(date) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
 export function useMySchedule(user, month, enabled = true) {
   return useQuery({
     queryKey: ['hr-my-schedule', user?.id, month],
@@ -70,6 +80,11 @@ export function ScheduleCalendar({
           <p className="font-semibold text-soul-blue">
             {new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}
           </p>
+          {data.period ? (
+            <p className="text-[11px] font-medium text-soul-muted">
+              {shortDay(data.period.from)} – {shortDay(data.period.to)}
+            </p>
+          ) : null}
           {data.shift ? (
             <p className="text-[11px] text-soul-muted">
               Shift {data.shift.start}–{data.shift.end}
@@ -113,7 +128,7 @@ export function ScheduleCalendar({
             >
               <div className="flex items-center justify-between">
                 <span className={`text-xs font-semibold ${picked ? 'text-white' : isToday ? 'text-soul-blue' : ''}`}>
-                  {Number(day.date.slice(8, 10))}
+                  {day.date.endsWith('-01') ? shortDay(day.date) : Number(day.date.slice(8, 10))}
                 </span>
                 {!compact && !busy && !day.day_off && onDay ? (
                   <Plus className="hidden h-3 w-3 text-soul-muted group-hover:block" />
