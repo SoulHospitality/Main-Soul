@@ -194,12 +194,10 @@ function startClockShiftEndJob() {
   const interval = Number(process.env.CLOCK_SHIFT_END_INTERVAL_MS || 60000);
   const timer = setInterval(async () => {
     try {
-      const n = await closeEndedShifts();
-      if (n) console.log(`[clock] clocked out ${n} at shift end`);
+      // No automatic clock-out at shift end (switched off 2026-12-08 at the CEO's request): staff clock out
+      // themselves. closeEndedShifts / closeOpenAttendanceDays stay available but are not run.
       const reminders = await require('./shiftReminders').sendShiftReminders().catch((err) => (console.warn('[clock] shift reminders', err.message), 0));
       if (reminders) console.log(`[clock] clock-in reminders sent: ${reminders}`);
-      const days = await closeOpenAttendanceDays();
-      if (days) console.log(`[clock] completed ${days} attendance day(s) at shift end`);
       const early = await settleEarlyLeaves();
       if (early) console.log(`[clock] early-leave deductions updated: ${early}`);
       // Hours per week: re-checked every 15 minutes, so leave approved after the week still counts.

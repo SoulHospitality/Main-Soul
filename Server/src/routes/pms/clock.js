@@ -30,7 +30,6 @@ const {
   isWeeklyHoursStaff,
 } = require('../../lib/hrRules');
 const { weekSummary } = require('../../lib/weeklyHours');
-const { closeEndedShifts } = require('../../lib/clockAutoOut');
 const { attendanceHelpers } = require('./hr');
 
 const router = express.Router();
@@ -244,8 +243,6 @@ function handle(fn) {
 }
 
 router.get('/clock/status', handle(async (req, res) => {
-  // A forgotten clock-out closes at the shift end even if the background job hasn't run yet.
-  if (req.user.role !== 'admin') await closeEndedShifts({ staffId: req.user.id }).catch(() => 0);
   res.json(await statusPayload(req, await loadMe(req.user.id)));
 }));
 
