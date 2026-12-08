@@ -2,6 +2,8 @@ const express = require('express');
 const { query } = require('../config/db');
 const { upload, attachCloudinaryUrls } = require('../config/cloudinary');
 const { authStaff, requireRoles } = require('../middleware/auth');
+const { cleanSheetInput, hiringSummary } = require('../lib/hiringSheet');
+const { logAudit } = require('../lib/audit');
 
 const router = express.Router();
 
@@ -239,20 +241,35 @@ router.post('/apply', applyUpload, attachCloudinaryUrls, async (req, res, next) 
 
     const problem = applicantError({ fullName, email, phone });
     if (problem) return res.status(400).json({ error: problem });
+    const extra = cleanSheetInput({
+      current_title: req.body.current_title,
+      department: req.body.department,
+      company: req.body.company,
+      current_salary: req.body.current_salary,
+      expected_salary: req.body.expected_salary,
+    });
+    if (extra.error) return res.status(400).json({ error: extra.error });
     if (!resumeUrl) {
       return res.status(400).json({ error: 'CV / resume file is required' });
     }
+    let job = null;
     if (jobId) {
-      const { rows: jobs } = await query(`SELECT id FROM jobs WHERE id = $1 AND is_open = true`, [
+      const { rows: jobs } = await query(`SELECT id, title, department FROM jobs WHERE id = $1 AND is_open = true`, [
         jobId,
       ]);
       if (!jobs[0]) return res.status(404).json({ error: 'Job not found or closed' });
+      job = jobs[0];
     }
+    const x = extra.values;
 
     const { rows } = await query(
-      `INSERT INTO job_applications (job_id, full_name, email, phone, resume_url, cover_letter, status)
-       VALUES ($1,$2,$3,$4,$5,$6,'Pending') RETURNING *`,
-      [jobId, fullName, email, phone, resumeUrl, coverLetter]
+      `INSERT INTO job_applications (job_id, full_name, email, phone, resume_url, cover_letter, status,
+         current_title, department, company, current_salary, expected_salary, source, hr_status, sheet_date)
+       VALUES ($1,$2,$3,$4,$5,$6,'Pending',$7,$8,$9,$10,$11,'website','Pending',(now() AT TIME ZONE 'Africa/Cairo')::date)
+       RETURNING id, created_at`,
+      [jobId, fullName, email, phone, resumeUrl, coverLetter,
+        x.current_title ?? null, x.department || job?.department || job?.title || null, x.company ?? null,
+        x.current_salary ?? null, x.expected_salary ?? null]
     );
     res.status(201).json(rows[0]);
   } catch (err) {
@@ -284,6 +301,79 @@ router.delete('/applications/:id', ...staffRecruitment, async (req, res, next) =
     ]);
     if (!rows[0]) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Hiring sheet: every applicant plus candidates HR adds (headhunted) ──
+
+const SHEET_COLUMNS = `a.id, a.job_id, a.full_name, a.email, a.phone, a.resume_url, a.current_title, a.department, a.company,
+  a.current_salary::float AS current_salary, a.expected_salary::float AS expected_salary, a.hr_status, a.feedback,
+  a.sheet_date::text AS sheet_date, a.source, a.created_at, a.updated_at, a.created_by,
+  j.title AS job_title, su.full_name AS created_by_name`;
+
+async function sheetRow(id) {
+  const { rows } = await query(
+    `SELECT ${SHEET_COLUMNS} FROM job_applications a
+     LEFT JOIN jobs j ON j.id = a.job_id LEFT JOIN staff_users su ON su.id = a.created_by
+     WHERE a.id = $1`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+router.get('/sheet', ...staffRecruitment, async (_req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT ${SHEET_COLUMNS} FROM job_applications a
+       LEFT JOIN jobs j ON j.id = a.job_id LEFT JOIN staff_users su ON su.id = a.created_by
+       ORDER BY a.sheet_date DESC NULLS LAST, a.created_at DESC
+       LIMIT 5000`
+    );
+    res.json({ items: rows, summary: hiringSummary(rows) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+router.post('/sheet', ...staffRecruitment, applyUpload, attachCloudinaryUrls, async (req, res, next) => {
+  try {
+    const { values, error } = cleanSheetInput({ source: 'headhunted', ...req.body }, { create: true });
+    if (error) return res.status(400).json({ error });
+    const file = (req.files?.cv && req.files.cv[0]) || (req.files?.resume && req.files.resume[0]) || null;
+    const jobId = UUID.test(String(req.body.job_id || '')) ? req.body.job_id : null;
+    const cols = ['job_id', 'resume_url', 'created_by', 'status', 'updated_at', ...Object.keys(values)];
+    const vals = [jobId, file?.path || file?.secure_url || null, req.user.id, 'Pending', new Date(), ...Object.values(values)];
+    const { rows } = await query(
+      `INSERT INTO job_applications (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+      vals
+    );
+    await logAudit({ userId: req.user.id, action: 'HIRING_SHEET_ADD', entityType: 'job_application', entityId: rows[0].id, details: { name: values.full_name, source: values.source } }).catch(() => {});
+    res.status(201).json(await sheetRow(rows[0].id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/sheet/:id', ...staffRecruitment, async (req, res, next) => {
+  try {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+    const { values, error } = cleanSheetInput(req.body || {});
+    if (error) return res.status(400).json({ error });
+    if ('job_id' in (req.body || {})) values.job_id = UUID.test(String(req.body.job_id || '')) ? req.body.job_id : null;
+    const keys = Object.keys(values);
+    if (!keys.length) return res.status(400).json({ error: 'Nothing to change' });
+    if (keys.includes('sheet_date') && !values.sheet_date) delete values.sheet_date; // the date can't be blank
+    const set = Object.keys(values).map((k, i) => `${k} = $${i + 2}`);
+    const { rows } = await query(
+      `UPDATE job_applications SET ${[...set, 'updated_at = now()'].join(', ')} WHERE id = $1 RETURNING id`,
+      [req.params.id, ...Object.values(values)]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Not found' });
+    res.json(await sheetRow(rows[0].id));
   } catch (err) {
     next(err);
   }
