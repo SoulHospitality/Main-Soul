@@ -173,8 +173,8 @@ function ClockPanel() {
       <SecondaryButton title="Refresh" icon="refresh" onPress={() => void status.refetch()} />
       <AppText variant="caption" style={styles.note}>
         {s?.pay_basis === 'weekly_hours'
-          ? 'You’re paid by hours per week: only the time between clock-in and clock-out counts. If you forget, you’re clocked out at your recorded shift end.'
-          : 'You can clock in before your shift starts. If you forget to clock out, it happens at your shift end.'}
+          ? 'You’re paid by hours per week: only the time between clock-in and clock-out counts. Remember to clock out yourself when you finish.'
+          : 'You can clock in before your shift starts. Remember to clock out yourself: it doesn’t happen automatically at the end of your shift.'}
       </AppText>
     </ScrollView>
   );
