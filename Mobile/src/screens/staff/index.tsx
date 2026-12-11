@@ -135,6 +135,7 @@ export { StaffCrm, StaffLead } from './crm';
 export { StaffDashboard } from './dashboard';
 export { StaffConversation, StaffInbox } from './inbox';
 export { StaffInventory, StaffUnit } from './inventory';
+export { StaffMail, StaffMailCompose, StaffMailMessage, StaffMailSettings } from './mail';
 export { StaffEmployee, StaffHr, StaffHrSection } from './hr';
 export { StaffOperations, StaffOpsItem } from './operations';
 export { StaffPromoCode, StaffPromoCodes } from './promo';

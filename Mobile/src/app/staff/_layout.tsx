@@ -23,6 +23,10 @@ export default function StaffLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="inbox/[id]" />
+        <Stack.Screen name="mail/index" />
+        <Stack.Screen name="mail/[uid]" />
+        <Stack.Screen name="mail/compose" />
+        <Stack.Screen name="mail/settings" />
         <Stack.Screen name="bookings/[id]" />
         <Stack.Screen name="bookings/new" />
         <Stack.Screen name="notifications" />
