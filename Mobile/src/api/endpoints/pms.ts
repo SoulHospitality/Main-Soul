@@ -101,7 +101,7 @@ export interface ConversationCounts {
   mine: number;
   unassigned: number;
   open: number;
-  states: { unread: number; needs_reply: number; overdue: number; snoozed: number; total: number };
+  states: { unread: number; needs_reply: number; overdue: number; snoozed: number; total: number; unclassified?: number };
 }
 
 export type InboxView = 'mine' | 'open' | 'all';
@@ -112,6 +112,8 @@ export interface ConversationQuery {
   state?: InboxState;
   search?: string;
   assigned?: 'none';
+  /** 'unknown' lists chats nobody has classified yet. */
+  type?: 'unknown';
 }
 
 export interface ChatMessage {
@@ -132,6 +134,7 @@ export interface ConversationDetail {
     email: string | null;
     window?: { open: boolean; closes_at?: number | null } | null;
     assigned_user_id: number | null;
+    current_lead_id?: number | null;
   };
   messages: ChatMessage[];
   notes: { id: number; user_name: string | null; body: string; created_at: number }[];
@@ -148,6 +151,7 @@ export async function listConversations(q: ConversationQuery): Promise<{ items: 
   if (q.state) params.state = q.state;
   if (q.search?.trim()) params.search = q.search.trim();
   if (q.assigned) params.assigned = q.assigned;
+  if (q.type) params.type = q.type;
   const { data } = await api.get('/pms/inbox/conversations', { params });
   return { items: data.items ?? [], counts: data.counts };
 }
@@ -172,9 +176,25 @@ export async function setChatStatus(id: number, status: Exclude<ChatStatus, 'clo
   await api.post(`/pms/inbox/conversations/${id}/status`, body);
 }
 
-/** Closing needs the conversation type (the server refuses "unknown"). */
-export async function closeChat(id: number, type: ChatType, note?: string): Promise<void> {
-  await api.post(`/pms/inbox/conversations/${id}/close`, { type, ...(note?.trim() ? { note: note.trim() } : {}) });
+/** What happened to an open sales lead when its chat closes: Booked, a Lost status, or open with a follow-up date. */
+export interface LeadOutcome {
+  stage: string;
+  follow_up_at?: number;
+}
+
+/** Closing needs the conversation type (the server refuses "unknown"), and an outcome for an open sales lead. */
+export async function closeChat(id: number, type: ChatType, note?: string, outcome?: LeadOutcome): Promise<void> {
+  await api.post(`/pms/inbox/conversations/${id}/close`, { type, ...(note?.trim() ? { note: note.trim() } : {}), ...(outcome ? { lead_outcome: outcome } : {}) });
+}
+
+/** Who this chat is (not a lead): existing guest, owner, complaint… */
+export async function setChatType(id: number, type: ChatType): Promise<void> {
+  await api.post(`/pms/inbox/conversations/${id}/type`, { type });
+}
+
+/** Starts this chat's lead with a status (the server makes the chat a sales lead). */
+export async function createChatLead(id: number, stage: string): Promise<void> {
+  await api.post(`/pms/inbox/conversations/${id}/leads`, { stage_key: stage });
 }
 
 export async function markChatRead(id: number): Promise<void> {

@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHAT_TYPES, type ChatStatus, type ChatType, type ConversationQuery, type ConversationRow, type InboxState } from '@/api/endpoints/pms';
+import { CHAT_TYPES, type ChatStatus, type ChatType, type ConversationQuery, type ConversationRow, type InboxMe, type InboxState, type LeadOutcome } from '@/api/endpoints/pms';
 import { toApiError } from '@/api/errors';
 import {
   useChatAction,
@@ -58,6 +58,17 @@ const STATES: { key: InboxState | undefined; text: string }[] = [
   { key: 'snoozed', text: 'Snoozed' },
 ];
 
+type Stage = NonNullable<InboxMe['stages']>[number];
+const NOT_A_LEAD = CHAT_TYPES.filter((t) => t !== 'sales_lead');
+
+/** What a chat is, in one word: its lead status for sales chats, otherwise who the person is. */
+function chatStatusLabel(type: ChatType, stageKey: string | null | undefined, stages: Stage[]): string {
+  if (type === 'sales_lead' && stageKey) return stages.find((s) => s.key === stageKey)?.name_en ?? label(stageKey);
+  return type === 'unknown' ? 'Unclassified' : label(type);
+}
+
+const stageText = (s: Stage) => (s.kind === 'won' ? `${s.name_en} (booked)` : s.name_en);
+
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -89,12 +100,14 @@ function InboxList() {
   const me = useInboxMe();
   const [queue, setQueue] = useState<Queue>('mine');
   const [state, setState] = useState<InboxState | undefined>();
+  const [unclassified, setUnclassified] = useState(false);
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 400);
   const q: ConversationQuery = {
     view: queue === 'mine' ? 'mine' : 'open',
     ...(queue === 'unassigned' ? { assigned: 'none' as const } : {}),
     ...(state ? { state } : {}),
+    ...(unclassified ? { type: 'unknown' as const } : {}),
     ...(term ? { search: term } : {}),
   };
   const list = useConversations(q);
@@ -134,6 +147,7 @@ function InboxList() {
               const n = x.key ? counts?.states?.[x.key] : undefined;
               return <Chip key={x.text} label={n ? `${x.text} ${n}` : x.text} selected={state === x.key} onPress={() => setState(x.key)} />;
             })}
+            <Chip label="Unclassified" selected={unclassified} onPress={() => setUnclassified((v) => !v)} />
           </ScrollView>
         </View>
       }
@@ -146,19 +160,20 @@ function InboxList() {
           <EmptyState icon="checkmark-done-outline" title={term ? 'No chats match' : 'Nothing here'} message={term ? 'Try another name or number.' : 'New chats appear here as they arrive.'} />
         )
       }
-      renderItem={({ item }) => <ConversationListRow c={item} onPress={() => router.push(`/staff/inbox/${item.id}`)} />}
+      renderItem={({ item }) => <ConversationListRow c={item} stages={me.data?.stages ?? []} onPress={() => router.push(`/staff/inbox/${item.id}`)} />}
     />
   );
 }
 
-function ConversationListRow({ c, onPress }: { c: ConversationRow; onPress: () => void }) {
+function ConversationListRow({ c, stages, onPress }: { c: ConversationRow; stages: Stage[]; onPress: () => void }) {
   const who = c.assignees?.length ? c.assignees.map((a) => a.name).join(', ') : 'Unassigned';
+  const what = chatStatusLabel(c.type, c.stage_key, stages);
   return (
     <ListRow
       avatar={c.customer_name || c.phone || 'Guest'}
       avatarBadge={CHANNEL_ICON[c.channel_kind] ?? 'chatbubble'}
       title={c.customer_name || c.phone || `Chat #${c.id}`}
-      subtitle={[c.last_message_preview, `${label(c.channel_kind)} · ${who}`].filter(Boolean).join('\n')}
+      subtitle={[c.last_message_preview, `${what} · ${label(c.channel_kind)} · ${who}`].filter(Boolean).join('\n')}
       meta={timeAgo(c.last_message_at)}
       badge={toBadge(c.status)}
       unread={Number(c.unread_count) || 0}
@@ -187,7 +202,7 @@ function Conversation({ id }: { id: number }) {
   const send = useSendReply(id);
   const markRead = useMarkRead(id);
   const [text, setText] = useState('');
-  const [sheet, setSheet] = useState<null | 'actions' | 'info'>(null);
+  const [sheet, setSheet] = useState<null | 'actions' | 'info' | 'status'>(null);
   const sending = useRef(false);
   useInboxLive(id);
 
@@ -198,6 +213,10 @@ function Conversation({ id }: { id: number }) {
   }, [unread, read]);
 
   const c = chat.data?.conversation;
+  const stages = me.data?.stages ?? [];
+  const lead = c?.current_lead_id ? (chat.data?.leads ?? []).find((l) => l.id === c.current_lead_id) ?? null : null;
+  const leadOpen = !lead || stages.find((s) => s.key === lead.stage_key)?.kind === 'open';
+  const statusText = c ? chatStatusLabel(c.type, lead?.stage_key, stages) : '';
   const title = c ? c.customer_name || c.phone || `Chat #${c.id}` : 'Chat';
   // Newest at the bottom: the list is inverted, so newest first in the data.
   const messages = [...(chat.data?.messages ?? [])].reverse();
@@ -246,6 +265,21 @@ function Conversation({ id }: { id: number }) {
             <AppText variant="caption" numberOfLines={1} style={styles.flex}>
               {c!.assignees?.length ? `On it: ${c!.assignees.map((a) => a.name).join(', ')}` : 'Unassigned'}
             </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Status: ${statusText}`}
+              accessibilityHint={canWrite ? 'Set the lead status or who this is' : undefined}
+              disabled={!canWrite}
+              onPress={() => setSheet('status')}
+              hitSlop={spacing.xs}
+              style={[styles.statusPill, c!.type === 'unknown' && styles.statusPillWarn]}
+            >
+              <Icon name="pricetag-outline" size={sizes.iconSm} color={c!.type === 'unknown' ? colors.warning : colors.primary} />
+              <AppText variant="caption" numberOfLines={1} style={styles.statusPillText}>
+                {statusText}
+              </AppText>
+              {canWrite ? <Icon name="chevron-down" size={sizes.iconSm} color={colors.textSecondary} /> : null}
+            </Pressable>
           </View>
           <FlatList
             inverted
@@ -320,6 +354,17 @@ function Conversation({ id }: { id: number }) {
             chatType={c.type}
             onIt={!!me.data?.user && c.assignees?.some((a) => a.id === me.data!.user!.id)}
             myId={me.data?.user?.id}
+            stages={stages}
+            leadOpen={leadOpen}
+          />
+          <StatusSheet
+            id={id}
+            visible={sheet === 'status'}
+            onClose={() => setSheet(null)}
+            chatType={c.type}
+            leadId={lead?.id ?? null}
+            leadStage={lead?.stage_key ?? null}
+            stages={stages}
           />
           <GuestSheet id={id} visible={sheet === 'info'} onClose={() => setSheet(null)} detail={chat.data!} />
         </>
@@ -347,6 +392,8 @@ function ChatActions({
   chatType,
   onIt,
   myId,
+  stages,
+  leadOpen,
 }: {
   id: number;
   visible: boolean;
@@ -355,6 +402,8 @@ function ChatActions({
   chatType: ChatType;
   onIt: boolean;
   myId?: number;
+  stages: Stage[];
+  leadOpen: boolean;
 }) {
   const action = useChatAction(id);
   const note = useChatNote(id);
@@ -362,7 +411,16 @@ function ChatActions({
   const [confirming, setConfirming] = useState(false);
   const [closeType, setCloseType] = useState<ChatType>(chatType);
   const [noteText, setNoteText] = useState('');
+  const [outcomeStage, setOutcomeStage] = useState<string | null>(null);
+  const [followUpIn, setFollowUpIn] = useState<number | null>(null);
   const busy = action.isPending;
+  const askOutcome = closeType === 'sales_lead' && leadOpen && stages.length > 0;
+  const chosen = stages.find((s) => s.key === outcomeStage);
+  // The follow-up time is worked out when the chat is closed, not while the sheet is open.
+  const buildOutcome = (): LeadOutcome | undefined =>
+    askOutcome && chosen ? { stage: chosen.key, ...(chosen.kind === 'open' && followUpIn ? { follow_up_at: Date.now() + followUpIn } : {}) } : undefined;
+  const outcomeReady = !askOutcome || (!!chosen && (chosen.kind !== 'open' || !!followUpIn));
+  const keepOpen = stages.find((s) => s.kind === 'open');
   const run = (a: ChatAction, after?: () => void) => {
     if (busy) return;
     action.mutate(a, { onSuccess: () => (after ?? onClose)() });
@@ -393,7 +451,19 @@ function ChatActions({
               <Chip key={s.text} label={s.text} selected={false} onPress={() => run({ kind: 'snooze', until: Date.now() + s.ms })} />
             ))}
           </View>
-          {status !== 'closed' ? <SecondaryButton title="Close chat…" icon="checkmark-done-outline" disabled={busy} onPress={() => setClosing(true)} /> : null}
+          {status !== 'closed' ? (
+            <SecondaryButton
+              title="Close chat…"
+              icon="checkmark-done-outline"
+              disabled={busy}
+              onPress={() => {
+                setCloseType(chatType);
+                setOutcomeStage(null);
+                setFollowUpIn(null);
+                setClosing(true);
+              }}
+            />
+          ) : null}
           <AppText variant="label">Internal note</AppText>
           <RNTextInput
             accessibilityLabel="Internal note"
@@ -422,26 +492,113 @@ function ChatActions({
               <Chip key={t} label={label(t)} selected={closeType === t} onPress={() => setCloseType(t)} />
             ))}
           </View>
+          {askOutcome ? (
+            <>
+              <AppText variant="label">What happened to this lead?</AppText>
+              <View style={styles.chipsWrap}>
+                {stages.filter((s) => s.kind === 'won').map((s) => (
+                  <Chip key={s.key} label={stageText(s)} selected={outcomeStage === s.key} onPress={() => setOutcomeStage(s.key)} />
+                ))}
+                {keepOpen ? <Chip label="Still interested: follow up" selected={outcomeStage === keepOpen.key} onPress={() => setOutcomeStage(keepOpen.key)} /> : null}
+              </View>
+              {chosen?.kind === 'open' ? (
+                <View style={styles.chipsWrap}>
+                  {FOLLOW_UPS.map((x) => (
+                    <Chip key={x.text} label={x.text} selected={followUpIn === x.ms} onPress={() => setFollowUpIn(x.ms)} />
+                  ))}
+                </View>
+              ) : null}
+              <AppText variant="caption">Lost: why?</AppText>
+              <View style={styles.chipsWrap}>
+                {stages.filter((s) => s.kind === 'lost').map((s) => (
+                  <Chip key={s.key} label={s.name_en} selected={outcomeStage === s.key} onPress={() => setOutcomeStage(s.key)} />
+                ))}
+              </View>
+            </>
+          ) : null}
           {action.error ? <AppText variant="secondary" style={styles.errorText}>{toApiError(action.error).message}</AppText> : null}
-          <PrimaryButton title="Close chat" disabled={closeType === 'unknown'} onPress={() => setConfirming(true)} />
+          <PrimaryButton title="Close chat" disabled={closeType === 'unknown' || !outcomeReady} onPress={() => setConfirming(true)} />
         </ScrollView>
       </Modal>
       <ConfirmationDialog
         visible={visible && closing && confirming}
         title="Close this chat?"
-        message={`It will be closed as "${label(closeType)}". A new message from the guest reopens it.`}
+        message={`It will be closed as "${label(closeType)}"${chosen && askOutcome ? `, lead: ${chosen.kind === 'open' ? 'follow up later' : chosen.name_en}` : ''}. A new message from the guest reopens it.`}
         confirmLabel="Close chat"
         busy={busy}
-        onConfirm={() =>
-          run({ kind: 'close', type: closeType }, () => {
+        onConfirm={() => {
+          const outcome = buildOutcome();
+          run({ kind: 'close', type: closeType, ...(outcome ? { outcome } : {}) }, () => {
             setConfirming(false);
             setClosing(false);
             onClose();
-          })
-        }
+          });
+        }}
         onCancel={() => setConfirming(false)}
       />
     </>
+  );
+}
+
+const FOLLOW_UPS = [
+  { text: 'Tomorrow', ms: 24 * 3600_000 },
+  { text: 'In 3 days', ms: 3 * 24 * 3600_000 },
+  { text: 'In a week', ms: 7 * 24 * 3600_000 },
+];
+
+/** One place to say what a chat is: a sales lead and its status, or another kind of chat. */
+function StatusSheet({
+  id,
+  visible,
+  onClose,
+  chatType,
+  leadId,
+  leadStage,
+  stages,
+}: {
+  id: number;
+  visible: boolean;
+  onClose: () => void;
+  chatType: ChatType;
+  leadId: number | null;
+  leadStage: string | null;
+  stages: Stage[];
+}) {
+  const action = useChatAction(id);
+  const isSales = chatType === 'sales_lead';
+  const pick = (a: ChatAction) => {
+    if (action.isPending) return;
+    action.mutate(a, { onSuccess: onClose });
+  };
+  const pickStage = (s: Stage) => (isSales && leadStage === s.key ? onClose() : pick({ kind: 'lead_status', stage: s.key, leadId, isSales }));
+  return (
+    <Modal visible={visible} title="Status" onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.sheetBody}>
+        {action.error ? (
+          <AppText variant="secondary" style={styles.errorText} accessibilityRole="alert">
+            {toApiError(action.error).message}
+          </AppText>
+        ) : null}
+        <AppText variant="label">Sales lead</AppText>
+        <View style={styles.chipsWrap}>
+          {stages.filter((s) => s.kind !== 'lost').map((s) => (
+            <Chip key={s.key} label={stageText(s)} selected={isSales && leadStage === s.key} onPress={() => pickStage(s)} />
+          ))}
+        </View>
+        <AppText variant="label">Lost: why?</AppText>
+        <View style={styles.chipsWrap}>
+          {stages.filter((s) => s.kind === 'lost').map((s) => (
+            <Chip key={s.key} label={s.name_en} selected={isSales && leadStage === s.key} onPress={() => pickStage(s)} />
+          ))}
+        </View>
+        <AppText variant="label">Not a lead</AppText>
+        <View style={styles.chipsWrap}>
+          {NOT_A_LEAD.map((t) => (
+            <Chip key={t} label={label(t)} selected={chatType === t} onPress={() => (chatType === t ? onClose() : pick({ kind: 'type', type: t }))} />
+          ))}
+        </View>
+      </ScrollView>
+    </Modal>
   );
 }
 
@@ -511,6 +668,9 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: spacing.xs },
   headerBtn: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
   statusBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: screenPadding, paddingVertical: spacing.xs },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, maxWidth: '50%', minHeight: sizes.touchTarget - spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  statusPillWarn: { backgroundColor: colors.warningTint, borderColor: colors.warning },
+  statusPillText: { flexShrink: 1, color: colors.text, fontWeight: '600' },
   messages: { padding: screenPadding, gap: spacing.xs, flexGrow: 1 },
   bubble: { maxWidth: '84%', gap: spacing.xxs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.lg, borderCurve: 'continuous' },
   out: { alignSelf: 'flex-end', backgroundColor: colors.primary },

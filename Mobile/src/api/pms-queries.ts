@@ -21,10 +21,13 @@ import {
   markChatRead,
   sendChatReply,
   setChatStatus,
+  setChatType,
+  createChatLead,
   setOnChat,
   setUnitPublished,
   unitStatusCounts,
   type ChatType,
+  type LeadOutcome,
   type ConversationQuery,
 } from './endpoints/pms';
 
@@ -120,7 +123,10 @@ export type ChatAction =
   | { kind: 'take' | 'leave'; userId: number }
   | { kind: 'needs_reply' | 'waiting_customer' }
   | { kind: 'snooze'; until: number }
-  | { kind: 'close'; type: ChatType; note?: string };
+  | { kind: 'close'; type: ChatType; note?: string; outcome?: LeadOutcome }
+  | { kind: 'type'; type: ChatType }
+  /** Sets the lead status: moves the chat's lead, or starts one (and marks the chat a sales lead). */
+  | { kind: 'lead_status'; stage: string; leadId: number | null; isSales: boolean };
 
 export function useChatAction(id: number) {
   const refresh = useInboxRefresh();
@@ -133,7 +139,15 @@ export function useChatAction(id: number) {
         case 'snooze':
           return setChatStatus(id, { snoozeUntil: a.until });
         case 'close':
-          return closeChat(id, a.type, a.note);
+          return closeChat(id, a.type, a.note, a.outcome);
+        case 'type':
+          return setChatType(id, a.type);
+        case 'lead_status':
+          return (async () => {
+            if (a.leadId) await changeLeadStage(a.leadId, a.stage);
+            else await createChatLead(id, a.stage);
+            if (!a.isSales) await setChatType(id, 'sales_lead');
+          })();
         default:
           return setChatStatus(id, a.kind);
       }

@@ -476,3 +476,27 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **Not tested on a phone or live:**
   - the AI check against real photos (it needs the Railway key);
   - the app's points card, checkout option and the CEO period sheet.
+
+## 31. Inbox: one status picker, lead outcome on close (2026-12-11)
+- **Why:** staff found classifying chats and handling leads slow. It took four separate controls, hidden in a closed panel, and sales chats were closed with their leads still "Interested".
+- **Server (`lib/inbox/leads.js` `settleLeadOnClose`, `routes/pms/inbox/conversations.js`):**
+  - Closing a sales chat whose lead is still open needs `lead_outcome`: Booked, a Lost status, or an open status with a future `follow_up_at`. This applies to both `/close` and `/status closed`. The error codes are `lead_outcome_required` and `follow_up_required`.
+  - Leads that are already Booked or Lost, and all other chat types, close as before.
+  - The list now has `view=unassigned`, and `counts.states.unclassified`.
+  - A lead created directly as Booked or Lost now gets its `closed_at` / `won_at`.
+- **Website:**
+  - A Status picker in the chat header (shortcut T) replaces the type select, the create-lead box and the status select. Picking a status creates the lead.
+  - Closing asks for the outcome.
+  - New: an Unassigned queue, an Unclassified filter, and lead-status chips in the list.
+  - Take / Leave are in the header menu.
+  - The side panel shows the lead's follow-ups, and the stay search saves the dates and guests to the lead.
+- **App:**
+  - The same Status sheet (the pill under the chat header) and the same close outcome, with follow-up chips: Tomorrow, In 3 days, In a week.
+  - The list has an Unclassified chip and shows the status in each row.
+- **Not changed:** assigning a chat to someone else stays off (removed on purpose 2026-11-07). People can still take or leave a chat themselves.
+- **Tests:**
+  - Server: 278/279 (the known HR failure only).
+  - Local API checks (embedded database): 16/16.
+  - Website browser checks against that local API: 16/16, and `vite build` passes.
+  - App: 295/295, typecheck and lint clean.
+- **Not tested on a phone:** the app part. It reaches phones only after an EAS update, which hasn't been approved yet. Until then, closing a sales chat with an open lead from the old app shows the server's message: mark the lead Booked or Lost first, using the status pill on the website.
