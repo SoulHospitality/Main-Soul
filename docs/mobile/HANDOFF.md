@@ -499,4 +499,4 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
   - Local API checks (embedded database): 16/16.
   - Website browser checks against that local API: 16/16, and `vite build` passes.
   - App: 295/295, typecheck and lint clean.
-- **Not tested on a phone:** the app part. It reaches phones only after an EAS update, which hasn't been approved yet. Until then, closing a sales chat with an open lead from the old app shows the server's message: mark the lead Booked or Lost first, using the status pill on the website.
+- **Published:** EAS update to the `preview` channel on 2026-12-11 (update group d76d99f8-d649-4a01-94ab-01a983082b48, runtime 1.0.0, Android and iOS). It also carried Reference search and the earlier text changes. Not yet tried on a phone.
