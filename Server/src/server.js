@@ -95,7 +95,6 @@ async function main() {
   if (process.env.DATABASE_URL) startGuestCareJobs();
   if (process.env.DATABASE_URL) startDataCleanerJob();
   if (process.env.DATABASE_URL) startLedgerReconciliationJob();
-  if (process.env.DATABASE_URL) require('./jobs/mailPoller').startMailPoller();
 
   const port = Number(process.env.PORT || 5000);
   server.listen(port, () => {
