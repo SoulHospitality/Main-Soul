@@ -1,11 +1,12 @@
 import { BellRing, Search, X } from 'lucide-react';
 import { Avatar, Chip, SlaChip } from './ui';
-import { CHANNELS, CONVERSATION_TYPES, hideLinks, timeAgo } from './utils';
+import { CHANNELS, CONVERSATION_TYPES, hideLinks, stageTone, timeAgo } from './utils';
 
 /** Queues answer "whose chats"; states answer "what do they need". */
 export const QUEUES = [
   { key: 'open', label: 'All open' },
   { key: 'mine', label: 'Mine' },
+  { key: 'unassigned', label: 'Unassigned' },
 ];
 
 export const STATES = [
@@ -46,6 +47,7 @@ export default function ConversationList({
   othersOn,
   userName,
   now,
+  stageByKey = () => null,
   showStates = true,
 }) {
   const selecting = selected.size > 0;
@@ -96,7 +98,7 @@ export default function ConversationList({
         ) : !items.length ? (
           <div className="p-8 text-center">
             <p className="text-sm font-medium text-slate-600">{queue === 'mine' && !state ? 'You’re all caught up 🎉' : 'Nothing here'}</p>
-            <p className="mt-1 text-xs text-slate-400">{queue === 'mine' ? 'Chats you’re on show here. New chats come to you in turn.' : search ? 'Closed chats show up in search too.' : 'Try another filter.'}</p>
+            <p className="mt-1 text-xs text-slate-400">{queue === 'mine' ? 'Chats you’re on show here. New chats come to you in turn.' : queue === 'unassigned' ? 'Every open chat has someone on it.' : search ? 'Closed chats show up in search too.' : 'Try another filter.'}</p>
           </div>
         ) : (
           items.map((conv) => {
@@ -145,7 +147,13 @@ export default function ConversationList({
                     {overdue || conv.status === 'needs_reply' ? <SlaChip conversation={conv} now={now} /> : null}
                     {conv.status === 'snoozed' ? <Chip className="bg-indigo-50 text-indigo-700">Snoozed</Chip> : null}
                     {conv.status === 'closed' ? <Chip className="bg-slate-100 text-slate-500">Closed</Chip> : null}
-                    {conv.type && conv.type !== 'unknown' ? <Chip className="bg-slate-100 text-slate-600">{CONVERSATION_TYPES[conv.type]}</Chip> : null}
+                    {conv.type === 'sales_lead' && conv.stage_key ? (
+                      <Chip className={stageTone(stageByKey(conv.stage_key))}>{stageByKey(conv.stage_key)?.name_en || conv.stage_key}</Chip>
+                    ) : conv.type && conv.type !== 'unknown' ? (
+                      <Chip className="bg-slate-100 text-slate-600">{CONVERSATION_TYPES[conv.type]}</Chip>
+                    ) : conv.status !== 'closed' ? (
+                      <Chip className="bg-amber-50 text-amber-800">Unclassified</Chip>
+                    ) : null}
                     {queue !== 'mine' ? (
                       <Chip className={people.length ? 'bg-slate-100 text-slate-600' : 'bg-orange-50 text-orange-700'}>
                         {people.length ? people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ') : 'Unassigned'}

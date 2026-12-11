@@ -8,17 +8,24 @@ function useOutside(ref, onClose) {
     const h = (e) => {
       if (ref.current && !ref.current.contains(e.target)) onClose();
     };
+    const k = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
     document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+    document.addEventListener('keydown', k);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      document.removeEventListener('keydown', k);
+    };
   }, [ref, onClose]);
 }
 
-function Menu({ open, onClose, children, align = 'right' }) {
+export function Menu({ open, onClose, children, align = 'right', className = 'w-60' }) {
   const ref = useRef(null);
   useOutside(ref, onClose);
   if (!open) return null;
   return (
-    <div ref={ref} className={`absolute top-full z-30 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}>
+    <div ref={ref} className={`absolute top-full z-30 mt-1 ${className} rounded-xl border border-slate-200 bg-white p-1 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}>
       {children}
     </div>
   );
@@ -183,14 +190,77 @@ export function MoreMenu({ status, open, setOpen, onNeedsReply, onWaiting, onSum
 
 const CLOSE_TYPES = Object.entries(CONVERSATION_TYPES).filter(([k]) => k !== 'unknown');
 
-/** Close with a reason: who this was (required) and an optional closing note for the team. */
-export function CloseDialog({ count = 1, currentType, onCancel, onConfirm, busy, onSummarize }) {
+/** What happened to an open sales lead, asked when its chat closes: Booked, Lost (why), or a follow-up date. */
+function LeadOutcome({ stages, value, onChange, many }) {
+  const won = stages.filter((s) => s.kind === 'won');
+  const lost = stages.filter((s) => s.kind === 'lost');
+  const keep = stages.find((s) => s.kind === 'open');
+  const pick = (stage) => onChange({ ...value, stage });
+  const chip = (st, tone) => (
+    <button
+      key={st.key}
+      type="button"
+      onClick={() => pick(st.key)}
+      className={`rounded-lg border px-2 py-1.5 text-left text-xs font-medium ${value.stage === st.key ? tone : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+    >
+      {st.kind === 'won' ? `${st.name_en} (booked)` : st.name_en}
+    </button>
+  );
+  const keepOpen = Boolean(value.stage) && stages.find((s) => s.key === value.stage)?.kind === 'open';
+  return (
+    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+      <p className="text-xs font-semibold text-slate-800">{many ? 'Lead outcome (for leads still open)' : 'What happened to this lead?'}</p>
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        {won.map((st) => chip(st, 'border-emerald-500 bg-emerald-600 text-white'))}
+        {keep ? (
+          <button
+            type="button"
+            onClick={() => pick(keep.key)}
+            className={`rounded-lg border px-2 py-1.5 text-left text-xs font-medium ${keepOpen ? 'border-soul-blue bg-soul-blue text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+          >
+            Still interested: follow up
+          </button>
+        ) : null}
+      </div>
+      <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Lost: why?</p>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">{lost.map((st) => chip(st, 'border-rose-500 bg-rose-600 text-white'))}</div>
+      {keepOpen ? (
+        <div className="mt-3 space-y-1.5">
+          <label className="block text-xs font-semibold text-slate-600">
+            Follow up on
+            <input type="datetime-local" className="input mt-1 h-9 py-1 text-xs" value={value.at} onChange={(e) => onChange({ ...value, at: e.target.value })} />
+          </label>
+          <input className="input h-9 py-1 text-xs" maxLength={300} value={value.note} onChange={(e) => onChange({ ...value, note: e.target.value })} placeholder="What to do then, e.g. send prices" />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Close with a reason: who this was (required), what happened to an open sales lead (required),
+ * and an optional closing note for the team.
+ */
+export function CloseDialog({ count = 1, currentType, onCancel, onConfirm, busy, onSummarize, stages = [], leadOpen = true }) {
   const [type, setType] = useState(currentType && currentType !== 'unknown' ? currentType : '');
   const [note, setNote] = useState('');
+  const [outcome, setOutcome] = useState(() => ({ stage: '', at: toLocalInput(nextCairoTime('11:00')), note: '' }));
   const [summarizing, setSummarizing] = useState(false);
+  const activeStages = stages.filter((s) => s.active !== 0 && s.active !== false).sort((a, b) => a.position - b.position);
+  const askOutcome = type === 'sales_lead' && (count > 1 || leadOpen) && activeStages.length > 0;
+  const outcomeStage = activeStages.find((s) => s.key === outcome.stage);
+  const outcomeReady = !askOutcome || (outcomeStage && (outcomeStage.kind !== 'open' || fromLocalInput(outcome.at) > Date.now()));
+  const confirm = () =>
+    onConfirm({
+      type,
+      note,
+      outcome: askOutcome
+        ? { stage: outcome.stage, ...(outcomeStage?.kind === 'open' ? { follow_up_at: fromLocalInput(outcome.at), follow_up_note: outcome.note || undefined } : {}) }
+        : undefined,
+    });
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onCancel}>
-      <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-bold text-slate-900">{count > 1 ? `Close ${count} chats` : 'Close this chat'}</h2>
         <p className="mt-0.5 text-xs text-slate-500">Pick who this was so reports stay accurate. If they write again, the chat reopens on its own.</p>
         <div className="mt-4 grid grid-cols-2 gap-1.5">
@@ -205,6 +275,7 @@ export function CloseDialog({ count = 1, currentType, onCancel, onConfirm, busy,
             </button>
           ))}
         </div>
+        {askOutcome ? <LeadOutcome stages={activeStages} value={outcome} onChange={setOutcome} many={count > 1} /> : null}
         {count === 1 ? (
           <div className="mt-4">
             <div className="mb-1 flex items-center justify-between">
@@ -231,9 +302,10 @@ export function CloseDialog({ count = 1, currentType, onCancel, onConfirm, busy,
             <textarea className="input min-h-[80px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was agreed, what's next…" />
           </div>
         ) : null}
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex items-center justify-end gap-2">
+          {askOutcome && !outcomeReady ? <span className="mr-auto text-[11px] text-amber-700">{outcomeStage ? 'Pick a follow-up time in the future' : 'Choose what happened to the lead'}</span> : null}
           <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn-primary bg-emerald-600 hover:bg-emerald-700" disabled={!type || busy} onClick={() => onConfirm({ type, note })}>
+          <button type="button" className="btn-primary bg-emerald-600 hover:bg-emerald-700" disabled={!type || !outcomeReady || busy} onClick={confirm}>
             {busy ? 'Closing…' : 'Close'}
           </button>
         </div>

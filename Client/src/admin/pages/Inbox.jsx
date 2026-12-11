@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ChevronLeft, ClipboardList, Inbox as InboxIcon, Keyboard, MessageSquare, Sparkles, User, X } from 'lucide-react';
+import { ChevronLeft, ClipboardList, Inbox as InboxIcon, Keyboard, MessageSquare, Sparkles, User, UserX, X } from 'lucide-react';
 import { useInbox, useInboxEvents } from '../inbox/InboxContext';
 import { inboxApi, errorMessage } from '../inbox/api';
-import { CHANNELS, CONVERSATION_TYPES } from '../inbox/utils';
+import { CHANNELS, currentLead } from '../inbox/utils';
 import QuickRepliesManager from '../inbox/QuickReplies';
 import { Avatar, PresenceDot, SlaChip, useNow } from '../inbox/ui';
 import GuestRail from '../inbox/GuestRail';
@@ -13,7 +13,8 @@ import ConversationList, { QUEUES, STATES, hasAlarm } from '../inbox/Conversatio
 import Thread from '../inbox/Thread';
 import Composer from '../inbox/Composer';
 import BotBar from '../inbox/BotBar';
-import { CloseButton, CloseDialog, SnoozeButton, snoozeOptions } from '../inbox/ChatActions';
+import { AssignButton, CloseButton, CloseDialog, SnoozeButton, snoozeOptions } from '../inbox/ChatActions';
+import StatusPicker from '../inbox/StatusPicker';
 
 const SHORTCUTS = [
   ['J / K', 'Next / previous chat'],
@@ -21,12 +22,16 @@ const SHORTCUTS = [
   ['N', 'Write an internal note'],
   ['/', 'Saved replies'],
   ['A', 'Take the chat yourself'],
+  ['T', 'Lead status / who this is'],
   ['L', 'Lead & reservation panel'],
   ['S', 'Snooze'],
   ['E', 'Close'],
   ['Esc', 'Leave the reply box'],
   ['?', 'Show these shortcuts'],
 ];
+
+// Filter value for chats nobody has classified yet (sent to the server as type=unknown).
+const UNCLASSIFIED = '__unclassified';
 
 function parsePeople(conv) {
   if (!conv) return [];
@@ -51,7 +56,7 @@ function summaryText(s) {
 export default function InboxPage() {
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
-  const { me, can, setPresence, setViewing, userName, connected, viewers } = useInbox();
+  const { me, can, setPresence, setViewing, userName, connected, viewers, stageByKey } = useInbox();
   const now = useNow(30000);
   const activeId = params.get('c') ? Number(params.get('c')) : null;
   const myId = me?.user?.id;
@@ -74,7 +79,7 @@ export default function InboxPage() {
   const [selected, setSelected] = useState(() => new Set());
   const [closing, setClosing] = useState(null); // { ids: [...] }
   const [busy, setBusy] = useState(false);
-  const [menu, setMenu] = useState(null); // 'assign' | 'snooze'
+  const [menu, setMenu] = useState(null); // 'assign' | 'snooze' | 'status'
   const [showKeys, setShowKeys] = useState(false);
   const [manageReplies, setManageReplies] = useState(false);
   const endRef = useRef(null);
@@ -100,7 +105,15 @@ export default function InboxPage() {
 
   const list = useQuery({
     queryKey: ['inbox-conversations', queue, state, channel, leadStage, searchDebounced],
-    queryFn: () => inboxApi.get('/conversations', { view: queue, state: state || undefined, channel: channel || undefined, stage: leadStage || undefined, search: searchDebounced || undefined }),
+    queryFn: () =>
+      inboxApi.get('/conversations', {
+        view: queue,
+        state: state || undefined,
+        channel: channel || undefined,
+        stage: leadStage && leadStage !== UNCLASSIFIED ? leadStage : undefined,
+        type: leadStage === UNCLASSIFIED ? 'unknown' : undefined,
+        search: searchDebounced || undefined,
+      }),
     // Live updates do the work while connected; polling is only a safety net.
     refetchInterval: connected ? 120000 : 30000,
     refetchOnWindowFocus: false,
@@ -125,6 +138,8 @@ export default function InboxPage() {
   });
   const conv = detail.data?.conversation || null;
   const people = parsePeople(conv);
+  const lead = currentLead(conv, detail.data?.leads);
+  const leadOpen = !lead || stageByKey(lead.stage_key)?.kind === 'open';
 
   const alarmDue = (c) => hasAlarm(c, myId) && c.status !== 'snoozed' && Number(c.snooze_alarm_at) <= Date.now();
   const openedAlarm = useRef(null);
@@ -204,29 +219,11 @@ export default function InboxPage() {
       return false;
     }
   };
+  const leave = (id) => act(() => inboxApi.post(`/conversations/${id}/assign`, { user_id: myId, remove: true }), 'You left this chat');
   const assign = (id, userId) => act(() => inboxApi.post(`/conversations/${id}/assign`, { user_id: userId }), Number(userId) === Number(myId) ? 'You’re on this chat' : `Assigned to ${userName(userId)}`);
   const setStatus = (id, status, extra = {}) => act(() => inboxApi.post(`/conversations/${id}/status`, { status, ...extra }), null);
   const snooze = (id, at) =>
     act(() => inboxApi.post(`/conversations/${id}/status`, { status: 'snoozed', snooze_until: at }), `Snoozed until ${new Date(at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })}`);
-  // Classification shows at once; the server catches up in the background.
-  const setType = async (type) => {
-    if (!conv) return;
-    const id = conv.id;
-    const before = conv.type;
-    const patch = (t) => {
-      qc.setQueryData(['inbox-conversation', id], (old) => (old ? { ...old, conversation: { ...old.conversation, type: t } } : old));
-      qc.setQueriesData({ queryKey: ['inbox-conversations'] }, (old) => (old?.items ? { ...old, items: old.items.map((c) => (c.id === id ? { ...c, type: t } : c)) } : old));
-    };
-    patch(type);
-    try {
-      await inboxApi.post(`/conversations/${id}/type`, { type });
-      toast.success(`Marked as ${CONVERSATION_TYPES[type] || type}`);
-    } catch (err) {
-      patch(before);
-      toast.error(errorMessage(err));
-    }
-  };
-
   // After a chat leaves the queue (closed or snoozed), open the next one, like working through tickets.
   const goNext = (doneIds) => {
     const idx = conversations.findIndex((c) => c.id === activeId);
@@ -236,13 +233,13 @@ export default function InboxPage() {
     else back();
   };
 
-  const confirmClose = async ({ type, note }) => {
+  const confirmClose = async ({ type, note, outcome }) => {
     setBusy(true);
     const ids = closing.ids;
     let done = 0;
     for (const id of ids) {
       try {
-        await inboxApi.post(`/conversations/${id}/close`, { type, note: ids.length === 1 ? note : undefined });
+        await inboxApi.post(`/conversations/${id}/close`, { type, note: ids.length === 1 ? note : undefined, lead_outcome: outcome });
         done += 1;
       } catch (err) {
         toast.error(errorMessage(err));
@@ -372,8 +369,9 @@ export default function InboxPage() {
         composerRef.current?.openReplies();
       } else if (k === 'a' && !people.some((p) => Number(p.id) === Number(myId))) assign(conv.id, myId);
       else if (k === 'l') setShowRail((v) => !v);
+      else if (k === 't') setMenu('status');
       else if (k === 's') setMenu('snooze');
-      else if (k === 'e' && conv.status !== 'closed') setClosing({ ids: [conv.id], type: conv.type });
+      else if (k === 'e' && conv.status !== 'closed') setClosing({ ids: [conv.id], type: conv.type, leadOpen });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -385,13 +383,14 @@ export default function InboxPage() {
     <div className="pt-1.5">
       <p className="px-2.5 pb-1 text-[11px] font-medium text-slate-500">Lead status</p>
       <select
-        aria-label="Lead status"
+        aria-label="Lead status filter"
         value={leadStage}
         onChange={(e) => setLeadStage(e.target.value)}
         className={`mx-1 h-9 w-[calc(100%-0.5rem)] rounded-lg border px-2 text-[13px] ${leadStage ? 'border-soul-blue bg-blue-50 font-semibold text-soul-blue' : 'border-slate-200 bg-white text-slate-600'}`}
       >
         <option value="">Any lead status</option>
-        {(me?.stages || []).map((st) => (
+        <option value={UNCLASSIFIED}>Unclassified{counts.states?.unclassified ? ` (${counts.states.unclassified})` : ''}</option>
+        {(me?.stages || []).filter((st) => st.active !== 0 && st.active !== false).map((st) => (
           <option key={st.key} value={st.key}>
             {st.name_en}
             {counts.stages?.[st.key] ? ` (${counts.stages[st.key]})` : ''}
@@ -416,7 +415,7 @@ export default function InboxPage() {
           <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Queues</p>
           <div className="space-y-0.5">
             {QUEUES.map((qd) => {
-              const Icon = { open: InboxIcon, mine: User }[qd.key];
+              const Icon = { open: InboxIcon, mine: User, unassigned: UserX }[qd.key];
               const on = queue === qd.key;
               const n = queueCount(qd.key);
               return (
@@ -496,9 +495,10 @@ export default function InboxPage() {
                 </option>
               ))}
             </select>
-            <select aria-label="Lead status" value={leadStage} onChange={(e) => setLeadStage(e.target.value)} className="h-10 w-24 rounded-lg border border-slate-200 bg-white px-2 text-sm">
+            <select aria-label="Lead status filter" value={leadStage} onChange={(e) => setLeadStage(e.target.value)} className="h-10 w-24 rounded-lg border border-slate-200 bg-white px-2 text-sm">
               <option value="">Lead</option>
-              {(me?.stages || []).map((st) => (
+              <option value={UNCLASSIFIED}>Unclassified</option>
+              {(me?.stages || []).filter((st) => st.active !== 0 && st.active !== false).map((st) => (
                 <option key={st.key} value={st.key}>{st.name_en}</option>
               ))}
             </select>
@@ -532,6 +532,7 @@ export default function InboxPage() {
             othersOn={othersOn}
             userName={userName}
             now={now}
+            stageByKey={stageByKey}
           />
           {selected.size ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 bg-slate-900 px-3 py-2 text-white">
@@ -575,22 +576,28 @@ export default function InboxPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
                     <span>{CHANNELS[conv.channel_kind]?.label}</span>
-                    {conv.type && conv.type !== 'unknown' ? <span>· {CONVERSATION_TYPES[conv.type]}</span> : null}
                     <SlaChip conversation={conv} now={now} />
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <div className="inline-flex h-9 max-w-[12rem] items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 text-xs ring-1 ring-inset ring-slate-200" title="Staff on this chat">
-                    <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="truncate font-semibold text-slate-700">
-                      {people.length ? people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ') : 'Unassigned'}
-                    </span>
-                    {!onChat && conv.status !== 'closed' ? (
-                      <button type="button" onClick={() => assign(conv.id, myId)} className="shrink-0 rounded-md bg-soul-blue px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-soul-blue/90" title="Take it yourself (A)">
-                        Take
-                      </button>
-                    ) : null}
-                  </div>
+                  <StatusPicker
+                    key={`status-${conv.id}`}
+                    conversation={conv}
+                    lead={lead}
+                    onChanged={refreshAll}
+                    open={menu === 'status'}
+                    setOpen={(v) => setMenu(v ? 'status' : null)}
+                  />
+                  <AssignButton
+                    users={me?.users}
+                    people={people}
+                    myId={myId}
+                    canAssign={false}
+                    onAssign={(uid) => assign(conv.id, uid)}
+                    onRemove={() => leave(conv.id)}
+                    open={menu === 'assign'}
+                    setOpen={(v) => setMenu(v ? 'assign' : null)}
+                  />
                   {conv.status !== 'closed' ? (
                     <SnoozeButton
                       alarm={hasAlarm(conv, myId)}
@@ -613,7 +620,7 @@ export default function InboxPage() {
                   <CloseButton
                     status={conv.status}
                     onReopen={() => setStatus(conv.id, 'needs_reply')}
-                    onClose={() => setClosing({ ids: [conv.id], type: conv.type })}
+                    onClose={() => setClosing({ ids: [conv.id], type: conv.type, leadOpen })}
                   />
                 </div>
               </div>
@@ -682,8 +689,8 @@ export default function InboxPage() {
             <GuestRail
               conversation={conv}
               customer={detail.data?.customer}
-              leads={detail.data?.leads}
-              onType={setType}
+              lead={lead}
+              followUps={detail.data?.followUps}
               onChanged={refreshAll}
             />
           </div>
@@ -694,6 +701,8 @@ export default function InboxPage() {
         <CloseDialog
           count={closing.ids.length}
           currentType={closing.type}
+          stages={me?.stages || []}
+          leadOpen={closing.leadOpen !== false}
           busy={busy}
           onCancel={() => setClosing(null)}
           onConfirm={confirmClose}

@@ -4,20 +4,14 @@ import { inboxApi } from './api';
 import StayRequest from './StayRequest';
 import LeadBox from './LeadBox';
 import { Avatar } from './ui';
-import { CHANNELS, CONVERSATION_TYPES, fmtDate, fmtMoney } from './utils';
+import { CHANNELS, fmtDate, fmtMoney } from './utils';
 
 function Label({ children }) {
   return <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{children}</p>;
 }
 
-/** Guest record beside the thread: who they are, their stays and the stay request. Chat actions live in the header. */
-export default function GuestRail({
-  conversation,
-  customer,
-  leads,
-  onType,
-  onChanged,
-}) {
+/** Guest record beside the thread: who they are, their lead, their stays and the stay request. The lead status lives in the header. */
+export default function GuestRail({ conversation, customer, lead, followUps, onChanged }) {
   const { data: history } = useQuery({
     queryKey: ['inbox-guest-history', conversation.id],
     queryFn: () => inboxApi.get(`/conversations/${conversation.id}/guest`),
@@ -25,8 +19,6 @@ export default function GuestRail({
     staleTime: 60000,
   });
 
-  const lead = (leads || []).find((item) => item.id === conversation.current_lead_id) || leads?.[0] || null;
-  const unclassified = !conversation.type || conversation.type === 'unknown';
   const stays = [...(history?.reservations || []), ...(history?.bookings || [])].slice(0, 4);
   const channelLabel = CHANNELS[conversation.channel_kind]?.label || conversation.channel_kind;
 
@@ -41,25 +33,6 @@ export default function GuestRail({
             {conversation.phone ? ` · ${conversation.phone}` : ''}
           </p>
         </div>
-      </div>
-
-      <div>
-        <Label>Who is this</Label>
-        <select
-          aria-label="Conversation type"
-          value={conversation.type || 'unknown'}
-          onChange={(event) => onType(event.target.value)}
-          className={`h-10 w-full rounded-lg border px-2 text-sm font-medium text-slate-800 focus:outline-none ${
-            unclassified ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'
-          }`}
-        >
-          {Object.entries(CONVERSATION_TYPES).map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </select>
-        {unclassified ? (
-          <p className="mt-1 text-[11px] leading-snug text-amber-800">Not set yet: you’ll be asked when you close the chat.</p>
-        ) : null}
       </div>
 
       {history?.profile?.visits ? (
@@ -100,7 +73,7 @@ export default function GuestRail({
 
       <div className="border-t border-slate-200 pt-3">
         <Label>Lead</Label>
-        <LeadBox key={lead?.id || 'none'} conversation={conversation} customer={customer} lead={lead} onChanged={onChanged} />
+        <LeadBox key={`${lead?.id || 'none'}-${lead?.project || ''}`} conversation={conversation} customer={customer} lead={lead} followUps={followUps} onChanged={onChanged} />
       </div>
 
       <div className="border-t border-slate-200 pt-3">

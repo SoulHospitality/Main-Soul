@@ -133,6 +133,12 @@ export function slaInfo(c, rules, now = Date.now()) {
   return { level: 'ok', text: `${fmtClock(remaining)} left`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 }
 
+/** The lead that belongs to this chat (every lead made from a chat becomes its current lead). */
+export function currentLead(conversation, leads) {
+  if (!conversation?.current_lead_id) return null;
+  return (leads || []).find((l) => Number(l.id) === Number(conversation.current_lead_id)) || null;
+}
+
 export function stageTone(stage) {
   if (!stage) return 'bg-slate-100 text-slate-600';
   if (stage.kind === 'won') return 'bg-emerald-100 text-emerald-800';

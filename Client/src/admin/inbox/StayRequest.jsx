@@ -45,6 +45,16 @@ export default function StayRequest({ conversationId, lead, customer, onChanged 
       const params = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ''));
       const res = await inboxApi.get('/availability', params);
       setItems(res.items || []);
+      // The guest's dates and party size are kept on their open lead, so nobody has to type them again.
+      if (lead && !lead.closed_at) {
+        const patch = {};
+        if (form.check_in !== (lead.check_in || '')) patch.check_in = form.check_in;
+        if (form.check_out !== (lead.check_out || '')) patch.check_out = form.check_out;
+        if (form.guests && Number(form.guests) !== Number(lead.guests || 0)) patch.guests = Number(form.guests);
+        if (Object.keys(patch).length) {
+          inboxApi.patch(`/leads/${lead.id}`, patch).then(() => onChanged?.()).catch(() => {});
+        }
+      }
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
