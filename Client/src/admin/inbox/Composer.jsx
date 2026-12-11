@@ -32,7 +32,8 @@ const DAY = 24 * 3600 * 1000;
 /** Where the guest is in Meta's reply window. */
 function replyWindow(channelKind, lastInboundAt) {
   const last = Number(lastInboundAt) || 0;
-  if (!last) return { state: 'open' };
+  // The website chat has no reply window: guests read replies whenever they come back.
+  if (!last || channelKind === 'website') return { state: 'open' };
   const age = Date.now() - last;
   if (age < DAY) return { state: 'open' };
   if (channelKind === 'whatsapp') return { state: 'whatsapp_template' };
@@ -78,14 +79,12 @@ const Composer = forwardRef(function Composer({ conversationId, customerName, ag
 
   const apply = (text) => fillReply(text, agentName, customerName);
   const win = replyWindow(channelKind, lastInboundAt);
-  const blocked = win.state === 'too_late' && !note;
 
   const submit = (e) => {
     e?.preventDefault();
     const text = apply(body).trim();
     if (!text && !file) return;
     if (note && !text) return;
-    if (blocked) return;
     setBody('');
     setOpenReplies(false);
     const sending = note ? null : file;
@@ -122,8 +121,8 @@ const Composer = forwardRef(function Composer({ conversationId, customerName, ag
         </p>
       ) : null}
       {!note && win.state === 'too_late' ? (
-        <p className="mb-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800">
-          The guest last wrote more than 7 days ago. Messenger and Instagram don’t allow a reply this late: wait for them to write, or call them. You can still add a note.
+        <p className="mb-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+          The guest last wrote more than 7 days ago. You can send, but Meta may refuse it: Messenger and Instagram usually don’t deliver replies this late. If it shows “Not delivered”, call them or wait for them to write.
         </p>
       ) : null}
       {!note && win.state === 'whatsapp_template' ? (
@@ -240,7 +239,7 @@ const Composer = forwardRef(function Composer({ conversationId, customerName, ag
           <button
             type="submit"
             aria-label={note ? 'Save note' : 'Send'}
-            disabled={(!body.trim() && !file) || (note && !body.trim()) || blocked}
+            disabled={(!body.trim() && !file) || (note && !body.trim())}
             className={`ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white disabled:opacity-40 ${note ? 'bg-amber-500' : 'bg-soul-blue'}`}
           >
             <Send className="h-3.5 w-3.5" />
