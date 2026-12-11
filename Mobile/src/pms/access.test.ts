@@ -10,13 +10,13 @@ describe('mobile PMS modules from the shared web permissions', () => {
     expect(staffTabs(user('admin'))).toEqual(['dashboard', 'inbox', 'bookings', 'operations', 'more']);
   });
 
-  it('operations follows its web role: inbox, own Mail, units, bookings, operations, own HR pages; no leads or promo codes', () => {
-    expect(keys(user('operations'))).toEqual(['dashboard', 'inbox', 'crm', 'inventory', 'bookings', 'operations', 'hr', 'management']);
+  it('operations follows its web role: inbox, units, bookings, operations, own HR pages; no CRM or promo codes', () => {
+    expect(keys(user('operations'))).toEqual(['dashboard', 'inbox', 'inventory', 'bookings', 'operations', 'hr', 'management']);
     expect(staffTabs(user('operations'))).toEqual(['dashboard', 'inbox', 'bookings', 'operations', 'more']);
   });
 
   it('hides tabs a role cannot use', () => {
-    expect(keys(user('web_developer'))).toEqual(['dashboard', 'crm', 'hr', 'management']);
+    expect(keys(user('web_developer'))).toEqual(['dashboard', 'hr', 'management']);
     expect(staffTabs(user('web_developer'))).toEqual(['dashboard', 'more']);
   });
 
@@ -39,9 +39,7 @@ describe('mobile PMS modules from the shared web permissions', () => {
 
   it('a user with a custom page_access follows it', () => {
     const custom = user('operations', { page_access: { reservations: { level: 'read' } } });
-    // Mail is every staff member's own mailbox, so it stays open whatever the custom map says.
-    expect(keys(custom)).toEqual(['dashboard', 'crm', 'bookings', 'hr']);
-    expect(modulePages(custom, 'crm')).toEqual(['mail']);
+    expect(keys(custom)).toEqual(['dashboard', 'bookings', 'hr']);
     expect(modulePages(custom, 'bookings')).toEqual(['reservations']);
     expect(modulePages(custom, 'hr')).toEqual(['clock_in']);
   });
@@ -83,11 +81,11 @@ describe('mobile PMS modules from the shared web permissions', () => {
   });
 
   it('modules follow the website sidebar sections, limited to the app’s pages', () => {
-    expect(modulePages(user('admin'), 'crm')).toEqual(['leads', 'inbox_analytics', 'mail']);
+    expect(modulePages(user('admin'), 'crm')).toEqual(['leads', 'inbox_analytics']);
     expect(modulePages(user('admin'), 'inventory')).toEqual(['units', 'projects', 'acquisition', 'owner_statement', 'owner_comments']);
     expect(modulePages(user('admin'), 'bookings')).toEqual(['reservations', 'website_bookings', 'schedule']);
     expect(modulePages(user('owners_relations'), 'inventory')).toEqual(['units', 'owner_statement', 'owner_comments']);
     expect(keys(user('reservations_manager'))).toContain('crm');
-    expect(modulePages(user('reservations'), 'crm')).toEqual(['mail']);
+    expect(keys(user('reservations'))).not.toContain('crm');
   });
 });

@@ -78,8 +78,6 @@ export function hrefFrom(data: Record<string, unknown> | undefined): Href | null
     if (data.type === 'chat_reply') return '/guest/chat';
     return '/guest/notifications';
   }
-  // New email in the person's own mailbox (Server/src/jobs/mailPoller.js).
-  if (data.type === 'mail') return '/staff/mail';
   const n = {
     id: Number(data.notification_id) || 0,
     type: String(data.type ?? ''),

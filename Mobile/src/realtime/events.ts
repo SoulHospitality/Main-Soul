@@ -21,8 +21,6 @@ export interface ServerEvents {
   'pms:notification': (payload: Record<string, unknown>) => void;
   /** HR requests changed: refresh request badges. */
   'pms:requests': (payload: Record<string, unknown>) => void;
-  /** The background mail check saw a change in this person's own mailbox (Server/src/jobs/mailPoller.js). */
-  'mail:changed': (payload: { unread?: number; new?: number }) => void;
   /** Live inbox (Week 3), only after inbox:join succeeds. */
   'inbox:event': (payload: { type: InboxEventType; data: unknown }) => void;
 }

@@ -16,13 +16,12 @@ import type { IconName } from '@/components/ui';
  * The only website PMS pages the app shows (owner's list, 2026-12-04): Dashboard, KPI, Audit Log, Live Inbox, Urgent
  * calls, Leads & Pipeline, Inbox Analytics, Units, Destinations, Owner leads, Owner Statement, Owner comments,
  * Reservations, Online requests, Schedule, Operations (with its tabs), Promo codes, Clock-ins, User Management,
- * Attendance, Requests, Holidays access, Deductions/Bonus, Payrolls, Job posts; plus Mail (added 2026-12-11, owner's
- * request). Every other page is closed in the app,
+ * Attendance, Requests, Holidays access, Deductions/Bonus, Payrolls, Job posts. Every other page is closed in the app,
  * even by a direct link, whatever the person's website access.
  */
 export const APP_PMS_PAGES: ReadonlySet<string> = new Set([
   'dashboard', 'kpi', 'audit_log',
-  'inbox', 'leads', 'inbox_analytics', 'mail',
+  'inbox', 'leads', 'inbox_analytics',
   'units', 'projects', 'acquisition', 'owner_statement', 'owner_comments',
   'reservations', 'website_bookings', 'schedule',
   'operations', 'ops_checkins', 'hk_today', 'housekeeping', 'ops_comments', 'unit_inspections', 'ops_team',
@@ -51,7 +50,7 @@ export interface MobileModule {
 export const MOBILE_MODULES: readonly MobileModule[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid-outline', pages: ['dashboard'], always: true },
   { key: 'inbox', label: 'Inbox', icon: 'chatbubbles-outline', pages: ['inbox'] },
-  { key: 'crm', label: 'Inbox & CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics', 'mail'] },
+  { key: 'crm', label: 'Inbox & CRM', icon: 'people-outline', pages: ['leads', 'inbox_analytics'] },
   {
     key: 'inventory',
     label: 'Inventory',

@@ -36,7 +36,6 @@ const ICONS: Record<string, IconName> = {
   ShieldCheck: 'shield-checkmark-outline',
   MinusCircle: 'remove-circle-outline',
   Receipt: 'receipt-outline',
-  Mail: 'mail-outline',
 };
 
 /**
@@ -47,7 +46,6 @@ type Target = { href: Href };
 const TARGETS: Record<string, Target> = {
   dashboard: { href: '/staff' },
   inbox: { href: '/staff/inbox' },
-  mail: { href: '/staff/mail' },
   leads: { href: '/staff/crm' },
   inbox_analytics: { href: '/staff/records/inbox-analytics' },
   units: { href: '/staff/units' },
