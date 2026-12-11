@@ -19,6 +19,7 @@ export const NAV_SECTIONS = [
     label: 'Inbox & CRM',
     items: [
       { path: '/admin/inbox', label: 'Live Inbox', icon: 'MessageSquareText', page: 'inbox', badge: 'inbox_needs_reply' },
+      { path: '/admin/mail', label: 'Mail', icon: 'Mail', page: 'mail', badge: 'mail_unread' },
       { path: '/admin/urgent-calls', label: 'Urgent calls', icon: 'PhoneCall', page: 'inbox' },
       { path: '/admin/leads', label: 'Leads & Pipeline', icon: 'Target', page: 'leads' },
       { path: '/admin/inbox-analytics', label: 'Inbox Analytics', icon: 'BarChart3', page: 'inbox_analytics' },

@@ -31,10 +31,11 @@ import {
   Sliders,
   Fingerprint,
   Bot,
+  Mail,
 } from 'lucide-react';
 
 /** Menu data lives in utils/navSections.js (shared with the mobile app); here icon names become lucide icons. */
-const NAV_ICONS = { BadgeDollarSign, BarChart3, Bot, Briefcase, Building, Building2, CalendarDays, CalendarRange, ClipboardList, Clock, FileBarChart2, Fingerprint, Globe, Inbox, KeyRound, Landmark, LayoutDashboard, MessageSquareText, MinusCircle, PhoneCall, Receipt, ShieldAlert, ShieldCheck, Sliders, Tag, Target, UserCircle, Users, Wallet };
+const NAV_ICONS = { BadgeDollarSign, BarChart3, Bot, Briefcase, Building, Building2, CalendarDays, CalendarRange, ClipboardList, Clock, FileBarChart2, Fingerprint, Globe, Inbox, KeyRound, Landmark, LayoutDashboard, Mail, MessageSquareText, MinusCircle, PhoneCall, Receipt, ShieldAlert, ShieldCheck, Sliders, Tag, Target, UserCircle, Users, Wallet };
 const withIcons = (sections) =>
   sections.map((section) => ({ ...section, items: section.items.map((item) => ({ ...item, icon: NAV_ICONS[item.icon] })) }));
 
@@ -115,6 +116,15 @@ export default function Sidebar({ collapsed, isMobile, mobileOpen, onCloseMobile
     refetchIntervalInBackground: false,
   });
   const inboxNeedsReplyCount = inboxMeData?.badge || 0;
+  const { data: mailUnreadData } = useQuery({
+    // Unread count of the person's own mailbox (kept fresh by the background mail check + socket).
+    queryKey: ['mail-unread'],
+    queryFn: () => api.get('/mail/unread').then((r) => r.data),
+    enabled: canAccess('mail'),
+    refetchInterval: 120000,
+    refetchIntervalInBackground: false,
+  });
+  const mailUnreadCount = mailUnreadData?.unread || 0;
 
   const handleLogout = () => {
     logout();
@@ -192,6 +202,8 @@ export default function Sidebar({ collapsed, isMobile, mobileOpen, onCloseMobile
                   const pendingCount =
                     item.badge === 'inbox_needs_reply'
                       ? inboxNeedsReplyCount
+                      : item.badge === 'mail_unread'
+                      ? mailUnreadCount
                       : item.badge === 'website_pending'
                       ? websiteNeedsReviewCount
                       : item.badge === 'requests_pending'

@@ -9,6 +9,7 @@ import { canAccess, isOwnerRole } from './utils/permissions';
 import { defaultAdminPage, ADMIN_LOGIN, ADMIN_CHANGE_PASSWORD } from './utils/adminRoutes';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const MailPage = lazy(() => import('./pages/mail/MailPage'));
 const Units = lazy(() => import('./pages/Units'));
 const Reservations = lazy(() => import('./pages/Reservations'));
 const ReservationsChecklist = lazy(() => import('./pages/ReservationsChecklist'));
@@ -151,6 +152,7 @@ function AppRoutes() {
       <Route path="ota-inbox" element={<Navigate to="/admin/schedule" replace />} />
       <Route path="kpi" element={<ProtectedRoute page="kpi"><Kpi /></ProtectedRoute>} />
       <Route path="clock" element={<ProtectedRoute page="clock_in"><ClockIn /></ProtectedRoute>} />
+      <Route path="mail" element={<ProtectedRoute page="mail"><MailPage /></ProtectedRoute>} />
       <Route path="chatbot" element={<ProtectedRoute page="chatbot_test"><ChatbotTest /></ProtectedRoute>} />
       <Route path="tasks" element={<Navigate to="/admin" replace />} />
 
