@@ -10,7 +10,7 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import {
   emailDocument, fileSize, forwardDraft, fullDate, guessServers, hasRemoteImages, listDate, personLabel, providerFor, replyDraft,
-} from './mailUtils';
+} from '../../utils/mail';
 
 const errorText = (err, fallback) => err?.response?.data?.error || fallback;
 

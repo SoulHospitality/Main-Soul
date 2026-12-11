@@ -1,4 +1,4 @@
-/** Shared helpers for the Mail page (website). */
+/** Mail helpers shared by the website Mail page and the mobile app (@pms/mail). Pure functions only. */
 
 /** Common providers: picked from the email address to fill the server fields. */
 export const PROVIDERS = [
