@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlarmClock, BellRing, CheckCircle2, ChevronDown, MoreHorizontal, RotateCcw, UserPlus } from 'lucide-react';
+import { AlarmClock, BellRing, CheckCircle2, ChevronDown, LogOut, MoreHorizontal, RotateCcw, UserPlus } from 'lucide-react';
 import { PresenceDot } from './ui';
 import { CONVERSATION_TYPES, nextCairoTime, toLocalInput, fromLocalInput } from './utils';
 
@@ -150,6 +150,74 @@ export function CloseButton({ status, onReopen, onClose }) {
     <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700" title="Close (E)">
       <CheckCircle2 className="h-4 w-4" /> Close
     </button>
+  );
+}
+
+/**
+ * The chat's finishing actions in one split button: Close (the main action), and under the arrow
+ * the ways to put it aside for now (snooze) or step away from it (leave). A closed chat shows Reopen.
+ */
+export function CloseMenu({ status, onClose, onReopen, onSnooze, onLeave, businessStart = '11:00', open, setOpen, alarm = false }) {
+  const [custom, setCustom] = useState(() => toLocalInput(Date.now() + 2 * 3600000));
+  if (status === 'closed') return <CloseButton status={status} onReopen={onReopen} onClose={onClose} />;
+  const pick = (fn) => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="relative flex">
+      <button
+        type="button"
+        onClick={onClose}
+        className="inline-flex h-9 items-center gap-1.5 rounded-l-lg bg-emerald-600 pl-3 pr-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+        title="Close (E)"
+      >
+        <CheckCircle2 className="h-4 w-4" /> Close
+      </button>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="relative grid h-9 w-8 place-items-center rounded-r-lg border-l border-emerald-700/40 bg-emerald-600 text-white hover:bg-emerald-700"
+        aria-label="Snooze or leave"
+        aria-expanded={open}
+        title={alarm ? 'Snooze alarm set (S)' : status === 'snoozed' ? 'Snoozed (S to change)' : 'Snooze or leave (S)'}
+      >
+        <ChevronDown className="h-4 w-4" />
+        {alarm || status === 'snoozed' ? (
+          <span className={`pointer-events-none absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full text-white shadow ring-2 ring-white ${alarm ? 'bg-rose-600' : 'bg-indigo-600'}`} aria-hidden="true">
+            {alarm ? <BellRing className="h-2.5 w-2.5" /> : <AlarmClock className="h-2.5 w-2.5" />}
+          </span>
+        ) : null}
+      </button>
+      <Menu open={open} onClose={() => setOpen(false)}>
+        <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{status === 'snoozed' ? 'Snoozed: bring it back' : 'Snooze: bring it back'}</p>
+        {snoozeOptions(businessStart).map((o) => (
+          <MenuItem key={o.key} onClick={() => pick(() => onSnooze(o.at))}>
+            <AlarmClock className="h-3.5 w-3.5 text-slate-400" /> {o.label}
+          </MenuItem>
+        ))}
+        <div className="flex items-center gap-1 border-t border-slate-100 p-1.5">
+          <input type="datetime-local" aria-label="Snooze until" className="input h-8 flex-1 py-0 text-xs" value={custom} onChange={(e) => setCustom(e.target.value)} />
+          <button
+            type="button"
+            className="h-8 rounded-lg bg-soul-blue px-2 text-xs font-semibold text-white"
+            onClick={() => {
+              const at = fromLocalInput(custom);
+              if (at && at > Date.now()) pick(() => onSnooze(at));
+            }}
+          >
+            Set
+          </button>
+        </div>
+        {onLeave ? (
+          <div className="border-t border-slate-100 pt-1">
+            <MenuItem onClick={() => pick(onLeave)}>
+              <LogOut className="h-3.5 w-3.5 text-slate-400" /> Leave this chat
+            </MenuItem>
+          </div>
+        ) : null}
+      </Menu>
+    </div>
   );
 }
 

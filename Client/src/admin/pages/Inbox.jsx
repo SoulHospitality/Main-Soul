@@ -13,7 +13,7 @@ import ConversationList, { QUEUES, STATES, hasAlarm } from '../inbox/Conversatio
 import Thread from '../inbox/Thread';
 import Composer from '../inbox/Composer';
 import BotBar from '../inbox/BotBar';
-import { AssignButton, CloseButton, CloseDialog, SnoozeButton, snoozeOptions } from '../inbox/ChatActions';
+import { CloseDialog, CloseMenu, snoozeOptions } from '../inbox/ChatActions';
 import StatusPicker from '../inbox/StatusPicker';
 
 const SHORTCUTS = [
@@ -23,8 +23,8 @@ const SHORTCUTS = [
   ['/', 'Saved replies'],
   ['A', 'Take the chat yourself'],
   ['T', 'Lead status / who this is'],
-  ['L', 'Lead & reservation panel'],
-  ['S', 'Snooze'],
+  ['L', 'Lead details & reservation panel'],
+  ['S', 'Snooze or leave (arrow next to Close)'],
   ['E', 'Close'],
   ['Esc', 'Leave the reply box'],
   ['?', 'Show these shortcuts'],
@@ -576,6 +576,19 @@ export default function InboxPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
                     <span>{CHANNELS[conv.channel_kind]?.label}</span>
+                    <span aria-hidden="true">·</span>
+                    {people.length ? (
+                      <span className="max-w-[14rem] truncate" title="Staff on this chat">
+                        On it: <b className="font-semibold text-slate-700">{people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ')}</b>
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-orange-700">Unassigned</span>
+                    )}
+                    {!onChat && conv.status !== 'closed' ? (
+                      <button type="button" onClick={() => assign(conv.id, myId)} className="rounded-md bg-soul-blue px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-soul-blue/90" title="Take it yourself (A)">
+                        Take
+                      </button>
+                    ) : null}
                     <SlaChip conversation={conv} now={now} />
                   </div>
                 </div>
@@ -588,39 +601,26 @@ export default function InboxPage() {
                     open={menu === 'status'}
                     setOpen={(v) => setMenu(v ? 'status' : null)}
                   />
-                  <AssignButton
-                    users={me?.users}
-                    people={people}
-                    myId={myId}
-                    canAssign={false}
-                    onAssign={(uid) => assign(conv.id, uid)}
-                    onRemove={() => leave(conv.id)}
-                    open={menu === 'assign'}
-                    setOpen={(v) => setMenu(v ? 'assign' : null)}
-                  />
-                  {conv.status !== 'closed' ? (
-                    <SnoozeButton
-                      alarm={hasAlarm(conv, myId)}
-                      snoozed={conv.status === 'snoozed'}
-                      onSnooze={async (at) => { const id = conv.id; if ((await snooze(id, at)) && state !== 'snoozed') goNext([id]); }}
-                      businessStart={me?.rules?.business_start || '11:00'}
-                      open={menu === 'snooze'}
-                      setOpen={(v) => setMenu(v ? 'snooze' : null)}
-                    />
-                  ) : null}
                   <button
                     type="button"
                     onClick={() => setShowRail((v) => !v)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${showRail ? 'border-soul-blue bg-soul-blue text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
-                    title="Create a lead or make a reservation (L)"
+                    className={`grid h-9 w-9 place-items-center rounded-lg border ${showRail ? 'border-soul-blue bg-soul-blue text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                    title="Lead details & reservation (L)"
+                    aria-label="Lead details and reservation"
+                    aria-pressed={showRail}
                   >
                     <ClipboardList className="h-4 w-4" />
-                    <span className="hidden sm:inline">Lead / Reservation</span>
                   </button>
-                  <CloseButton
+                  <CloseMenu
                     status={conv.status}
-                    onReopen={() => setStatus(conv.id, 'needs_reply')}
+                    alarm={hasAlarm(conv, myId)}
                     onClose={() => setClosing({ ids: [conv.id], type: conv.type, leadOpen })}
+                    onReopen={() => setStatus(conv.id, 'needs_reply')}
+                    onSnooze={async (at) => { const id = conv.id; if ((await snooze(id, at)) && state !== 'snoozed') goNext([id]); }}
+                    onLeave={onChat ? () => leave(conv.id) : null}
+                    businessStart={me?.rules?.business_start || '11:00'}
+                    open={menu === 'snooze'}
+                    setOpen={(v) => setMenu(v ? 'snooze' : null)}
                   />
                 </div>
               </div>
