@@ -503,4 +503,5 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **Simpler chat header (later the same day):**
   - Website: Status ▾ | panel icon | Close ▾. Take / On it moved under the name. Snooze and Leave sit under the arrow next to Close (shortcut S).
   - App: a Close button (green tick) in the header opens the close step directly. "Take" sits next to "Unassigned" on the line under the header. The "..." sheet keeps Leave, Snooze, the status buttons and notes.
-  - App tests: 296/296, typecheck and lint clean. Not yet published as an app update, and not yet tried on a phone.
+  - App tests: 296/296, typecheck and lint clean.
+  - Published: EAS update to `preview` on 2026-12-11 (update group a1299c39-e5ae-433a-a3f5-9dd27f668cfb, runtime 1.0.0, Android and iOS). Not yet tried on a phone.
