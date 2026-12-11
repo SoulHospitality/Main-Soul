@@ -19,9 +19,14 @@ function friendlySendError(err, conv, now) {
   const code = err?.meta?.code ?? err?.details?.code;
   const sub = err?.meta?.error_subcode ?? err?.details?.error_subcode;
   const windowError = /outside of allowed window|outside the allowed window|24 hour|re-engagement/i.test(raw) || sub === 2018278 || sub === 2534022 || code === 131047;
-  if (!windowError) return raw;
   const hours = conv.last_inbound_at ? Math.floor((now - conv.last_inbound_at) / 3600000) : null;
   const ago = hours == null ? 'a while ago' : hours < 48 ? `${hours} hours ago` : `${Math.floor(hours / 24)} days ago`;
+  const pageChannel = conv.channel_kind === 'messenger' || conv.channel_kind === 'instagram';
+  // Meta's permission error (code 10) is also how a reply after 7 days is refused.
+  if (pageChannel && hours != null && hours >= 7 * 24 && (windowError || code === 10)) {
+    return `The guest last wrote ${ago}. Meta doesn't deliver Messenger or Instagram replies more than 7 days after the guest's last message. Call them, or wait for them to write again.`;
+  }
+  if (!windowError) return raw;
   if (conv.channel_kind === 'whatsapp') {
     return `The guest last wrote ${ago}. After 24 hours WhatsApp only allows an approved template message.`;
   }
@@ -64,12 +69,8 @@ async function sendToCustomer(conversationId, { text, attachment, template, send
   const win = messagingWindow(conv, now);
   const within7Days = conv.last_inbound_at && now - conv.last_inbound_at < 7 * DAY;
   const pageChannel = conv.channel_kind === 'messenger' || conv.channel_kind === 'instagram';
-  if (!template && !win.open && !customer.is_simulated && pageChannel && !within7Days) {
-    throw badRequest(
-      'The guest last wrote more than 7 days ago. Messenger and Instagram don\u2019t allow a reply this late; wait for them to message again, or call them.',
-      'window_closed',
-    );
-  }
+  // Replies are never blocked here, however old the chat is. If Meta refuses a late one, the message is kept
+  // as "Not delivered" with Meta's reason in plain words (friendlySendError).
   // Between 24 hours and 7 days after the guest's last message, Meta only delivers human replies sent with this tag.
   if (!template && !win.open && !customer.is_simulated && senderType === 'agent' && pageChannel && within7Days) {
     tag = 'HUMAN_AGENT';
