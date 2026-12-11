@@ -476,3 +476,25 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **Not tested on a phone or live:**
   - the AI check against real photos (it needs the Railway key);
   - the app's points card, checkout option and the CEO period sheet.
+
+## 31. Staff Mail: personal mailbox on the website and in the app (2026-12-11)
+- **Every staff member except property owners** can connect one personal mailbox (IMAP to read, SMTP to send) on the Mail page: website `/admin/mail`, app `/staff/mail`. Mail sits in the Inbox & CRM menu section and stays open even under a custom page-access map (`canAccess` in `Client/src/admin/utils/permissions.js`).
+- **Server:** `Server/src/routes/pms/mail.js`, `Server/src/lib/mail/` (settings, secret, mailbox), `Server/src/jobs/mailPoller.js`, and `Server/src/routes/mailFiles.js` for attachment downloads. Migration 188 adds `staff_mail_accounts`.
+- **Emails are not stored.** They are read live from the mailbox; the server keeps only settings, the encrypted password, the last seen message id and the unread count.
+- **Password:** AES-256-GCM, key derived from `MAIL_SECRET_KEY`, else `INBOX_TOKEN_KEY` / `JWT_SECRET`. It is never returned to clients. Rotating that secret makes saved passwords unreadable: staff re-enter them.
+- **Guards:**
+  - Mail ports only (993/143 in, 465/587/25 out), with encryption required.
+  - Host names only, resolved to public addresses (blocks internal and cloud-metadata addresses), and the certificate is checked against the host name.
+  - The saved password is reused only for the same servers and username.
+  - Rate limits on settings, reading and sending.
+- **New mail:** checked every 2 minutes, with a Postgres advisory lock so only one server instance checks. It sends a phone push (opens Mail) and the socket event `mail:changed` (website pop-up and badge; the app refreshes its inbox). The first check only records a starting point. A sign-in failure waits 60 minutes before the next try, other failures 10 minutes.
+- **Showing emails:**
+  - Website: HTML in a sandboxed frame with no scripts, and internet pictures hidden until "Show pictures".
+  - App: text only (no WebView).
+  - Attachments: through 2-minute signed links, always served as downloads.
+- **Dependencies (server, pinned):** imapflow 2.12.2, mailparser 3.15.2, html-to-text 10.0.1. The app needs no new native module, so an EAS update can carry it.
+- **Tests:**
+  - `Server/src/lib/mail/mail.test.js`.
+  - `Mobile/src/staff-mail.test.tsx`; the app's tests must `await fireEvent...`, or navigation and state updates don't settle.
+  - Local end-to-end runs against a TLS IMAP/SMTP test server (hoodiecrow + smtp-server) covered the API, the website page and the poller.
+  - Not yet tested against a real provider or on a phone.
