@@ -202,7 +202,8 @@ function Conversation({ id }: { id: number }) {
   const send = useSendReply(id);
   const markRead = useMarkRead(id);
   const [text, setText] = useState('');
-  const [sheet, setSheet] = useState<null | 'actions' | 'info' | 'status'>(null);
+  const [sheet, setSheet] = useState<null | 'actions' | 'close' | 'info' | 'status'>(null);
+  const take = useChatAction(id);
   const sending = useRef(false);
   useInboxLive(id);
 
@@ -221,6 +222,8 @@ function Conversation({ id }: { id: number }) {
   // Newest at the bottom: the list is inverted, so newest first in the data.
   const messages = [...(chat.data?.messages ?? [])].reverse();
   const canSend = canWrite && !!text.trim() && !send.isPending;
+  const myId = me.data?.user?.id;
+  const onIt = !!myId && !!c?.assignees?.some((a) => a.id === myId);
 
   const submit = () => {
     const body = text.trim();
@@ -243,8 +246,20 @@ function Conversation({ id }: { id: number }) {
             <Pressable accessibilityRole="button" accessibilityLabel="Guest details" onPress={() => setSheet('info')} hitSlop={spacing.xs} style={styles.headerBtn}>
               <Icon name="person-circle-outline" color={colors.primary} />
             </Pressable>
+            {canWrite && c.status !== 'closed' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Close chat…" onPress={() => setSheet('close')} hitSlop={spacing.xs} style={styles.headerBtn}>
+                <Icon name="checkmark-done-circle-outline" color={colors.success} />
+              </Pressable>
+            ) : null}
             {canWrite ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Chat actions" onPress={() => setSheet('actions')} hitSlop={spacing.xs} style={styles.headerBtn}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chat actions"
+                accessibilityHint="Snooze, leave, status and notes"
+                onPress={() => setSheet('actions')}
+                hitSlop={spacing.xs}
+                style={styles.headerBtn}
+              >
                 <Icon name="ellipsis-horizontal-circle-outline" color={colors.primary} />
               </Pressable>
             ) : null}
@@ -262,9 +277,26 @@ function Conversation({ id }: { id: number }) {
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + sizes.headerHeight}>
           <View style={styles.statusBar}>
             <StatusBadge {...toBadge(c!.status)} />
-            <AppText variant="caption" numberOfLines={1} style={styles.flex}>
-              {c!.assignees?.length ? `On it: ${c!.assignees.map((a) => a.name).join(', ')}` : 'Unassigned'}
-            </AppText>
+            <View style={styles.whoRow}>
+              <AppText variant="caption" numberOfLines={1} style={[styles.flexShrink, !c!.assignees?.length && styles.unassigned]}>
+                {c!.assignees?.length ? `On it: ${c!.assignees.map((a) => (a.id === myId ? 'You' : a.name)).join(', ')}` : 'Unassigned'}
+              </AppText>
+              {canWrite && myId && !onIt ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Take this chat"
+                  accessibilityState={{ busy: take.isPending }}
+                  disabled={take.isPending}
+                  onPress={() => take.mutate({ kind: 'take', userId: myId })}
+                  hitSlop={spacing.xs}
+                  style={styles.takeBtn}
+                >
+                  <AppText variant="caption" style={styles.takeText}>
+                    Take
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Status: ${statusText}`}
@@ -349,11 +381,13 @@ function Conversation({ id }: { id: number }) {
           <ChatActions
             id={id}
             visible={sheet === 'actions'}
+            closing={sheet === 'close'}
+            onStartClose={() => setSheet('close')}
             onClose={() => setSheet(null)}
             status={c.status}
             chatType={c.type}
-            onIt={!!me.data?.user && c.assignees?.some((a) => a.id === me.data!.user!.id)}
-            myId={me.data?.user?.id}
+            onIt={onIt}
+            myId={myId}
             stages={stages}
             leadOpen={leadOpen}
           />
@@ -387,6 +421,8 @@ const SNOOZES = [
 function ChatActions({
   id,
   visible,
+  closing,
+  onStartClose,
   onClose,
   status,
   chatType,
@@ -397,6 +433,8 @@ function ChatActions({
 }: {
   id: number;
   visible: boolean;
+  closing: boolean;
+  onStartClose: () => void;
   onClose: () => void;
   status: ChatStatus;
   chatType: ChatType;
@@ -407,12 +445,22 @@ function ChatActions({
 }) {
   const action = useChatAction(id);
   const note = useChatNote(id);
-  const [closing, setClosing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [closeType, setCloseType] = useState<ChatType>(chatType);
   const [noteText, setNoteText] = useState('');
   const [outcomeStage, setOutcomeStage] = useState<string | null>(null);
   const [followUpIn, setFollowUpIn] = useState<number | null>(null);
+  // Each time the close step opens, start it fresh from the chat's current type.
+  const [wasClosing, setWasClosing] = useState(closing);
+  if (closing !== wasClosing) {
+    setWasClosing(closing);
+    if (closing) {
+      setCloseType(chatType);
+      setOutcomeStage(null);
+      setFollowUpIn(null);
+      setConfirming(false);
+    }
+  }
   const busy = action.isPending;
   const askOutcome = closeType === 'sales_lead' && leadOpen && stages.length > 0;
   const chosen = stages.find((s) => s.key === outcomeStage);
@@ -428,21 +476,14 @@ function ChatActions({
 
   return (
     <>
-      <Modal visible={visible && !closing} title="Chat actions" onClose={onClose}>
+      <Modal visible={visible} title="Chat actions" onClose={onClose}>
         <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           {action.error ? (
             <AppText variant="secondary" style={styles.errorText} accessibilityRole="alert">
               {toApiError(action.error).message}
             </AppText>
           ) : null}
-          {myId ? (
-            <SecondaryButton
-              title={onIt ? 'Leave this chat' : 'Take this chat'}
-              icon={onIt ? 'exit-outline' : 'hand-left-outline'}
-              loading={busy}
-              onPress={() => run({ kind: onIt ? 'leave' : 'take', userId: myId })}
-            />
-          ) : null}
+          {myId && onIt ? <SecondaryButton title="Leave this chat" icon="exit-outline" loading={busy} onPress={() => run({ kind: 'leave', userId: myId })} /> : null}
           {status !== 'needs_reply' ? <SecondaryButton title="Mark as needs reply" disabled={busy} onPress={() => run({ kind: 'needs_reply' })} /> : null}
           {status !== 'waiting_customer' ? <SecondaryButton title="Mark as waiting for guest" disabled={busy} onPress={() => run({ kind: 'waiting_customer' })} /> : null}
           <AppText variant="label">Snooze</AppText>
@@ -456,12 +497,7 @@ function ChatActions({
               title="Close chat…"
               icon="checkmark-done-outline"
               disabled={busy}
-              onPress={() => {
-                setCloseType(chatType);
-                setOutcomeStage(null);
-                setFollowUpIn(null);
-                setClosing(true);
-              }}
+              onPress={onStartClose}
             />
           ) : null}
           <AppText variant="label">Internal note</AppText>
@@ -484,7 +520,7 @@ function ChatActions({
           />
         </ScrollView>
       </Modal>
-      <Modal visible={visible && closing} title="Close chat" onClose={() => setClosing(false)}>
+      <Modal visible={closing} title="Close chat" onClose={onClose}>
         <ScrollView contentContainerStyle={styles.sheetBody}>
           <AppText variant="secondary">Who is this? The type is required to close a chat.</AppText>
           <View style={styles.chipsWrap}>
@@ -521,7 +557,7 @@ function ChatActions({
         </ScrollView>
       </Modal>
       <ConfirmationDialog
-        visible={visible && closing && confirming}
+        visible={closing && confirming}
         title="Close this chat?"
         message={`It will be closed as "${label(closeType)}"${chosen && askOutcome ? `, lead: ${chosen.kind === 'open' ? 'follow up later' : chosen.name_en}` : ''}. A new message from the guest reopens it.`}
         confirmLabel="Close chat"
@@ -530,7 +566,6 @@ function ChatActions({
           const outcome = buildOutcome();
           run({ kind: 'close', type: closeType, ...(outcome ? { outcome } : {}) }, () => {
             setConfirming(false);
-            setClosing(false);
             onClose();
           });
         }}
@@ -667,6 +702,11 @@ const styles = StyleSheet.create({
   roundAction: { width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.surface, boxShadow: shadows.card, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', gap: spacing.xs },
   headerBtn: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  whoRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  flexShrink: { flexShrink: 1 },
+  unassigned: { color: colors.warning },
+  takeBtn: { minHeight: sizes.touchTarget - spacing.sm, justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.full, backgroundColor: colors.primary },
+  takeText: { color: colors.onPrimary, fontWeight: '600' },
   statusBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: screenPadding, paddingVertical: spacing.xs },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, maxWidth: '50%', minHeight: sizes.touchTarget - spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   statusPillWarn: { backgroundColor: colors.warningTint, borderColor: colors.warning },

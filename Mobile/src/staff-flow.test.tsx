@@ -237,12 +237,12 @@ describe('inbox', () => {
     expect(screen.getByLabelText('Reply').props.value).toBe('Hello again');
   });
 
-  it('takes the chat, changes its status, and closes it only after choosing a type and confirming', async () => {
+  it('takes the chat from the status line, changes its status, and closes it from the header only after choosing a type and confirming', async () => {
     http.onPost('/pms/inbox/conversations/41/assign').reply(200, { assignees: [{ id: 7, name: 'Amira' }] });
     http.onPost('/pms/inbox/conversations/41/status').reply(200, { ok: true });
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
     await start(RESERVATIONS, '/staff/inbox/41');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Chat actions' }));
+    expect(await screen.findByText('Unassigned')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Take this chat' }));
     await waitFor(() => expect(asked('post', '/pms/inbox/conversations/41/assign')).toHaveLength(1));
     expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/assign')[0]!.data)).toEqual({ user_id: 7 });
@@ -251,7 +251,6 @@ describe('inbox', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Mark as waiting for guest' }));
     await waitFor(() => expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/status')[0]!.data)).toEqual({ status: 'waiting_customer' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Chat actions' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
     expect(screen.getByRole('button', { name: 'Close chat' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Existing guest' }));
@@ -263,6 +262,19 @@ describe('inbox', () => {
     await fireEvent.press(confirmClose[1]!);
     await waitFor(() => expect(asked('post', '/pms/inbox/conversations/41/close')).toHaveLength(1));
     expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/close')[0]!.data)).toEqual({ type: 'existing_guest' });
+  });
+
+  it('when on the chat: no Take button, Leave and Snooze sit in the actions sheet', async () => {
+    http.onGet('/pms/inbox/conversations/41').reply(200, detail({ assignees: [{ id: 7, name: 'Amira' }] }));
+    http.onPost('/pms/inbox/conversations/41/assign').reply(200, { assignees: [] });
+    await start(RESERVATIONS, '/staff/inbox/41');
+    expect(await screen.findByText('On it: You')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Take this chat' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Chat actions' }));
+    expect(screen.getByRole('button', { name: '1 hour' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave this chat' }));
+    await waitFor(() => expect(asked('post', '/pms/inbox/conversations/41/assign')).toHaveLength(1));
+    expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/assign')[0]!.data)).toEqual({ user_id: 7, remove: true });
   });
 
   const salesStages = [
@@ -304,8 +316,7 @@ describe('inbox', () => {
     http.onGet('/pms/inbox/conversations/41').reply(200, { ...detail({ type: 'sales_lead', current_lead_id: 9 }), leads: [{ id: 9, stage_key: 'interested', project: null, unit_title: null }] });
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
     await start(RESERVATIONS, '/staff/inbox/41');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Chat actions' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close chat…' }));
     expect(screen.getByText('What happened to this lead?')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Close chat' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Still interested: follow up' }));
@@ -326,8 +337,7 @@ describe('inbox', () => {
     http.onGet('/pms/inbox/conversations/41').reply(200, detail({ type: 'sales_lead' }));
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
     await start(RESERVATIONS, '/staff/inbox/41');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Chat actions' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close chat…' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Low budget' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close chat' }));
     const confirmClose = await screen.findAllByRole('button', { name: 'Close chat' });
