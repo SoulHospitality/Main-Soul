@@ -158,6 +158,7 @@ router.use(require('./clock'));
 router.use(require('./chatbot'));
 router.use(require('./inbox'));
 router.use(require('./soully'));
+router.use(require('./mail'));
 
 function sendList(res, rows) {
   res.json(rows);

@@ -140,6 +140,7 @@ function createApp() {
     require('./routes/partners')
   );
   app.use('/api/fx', require('./routes/fx'));
+  app.use('/api/mail-files', require('./routes/mailFiles'));
   app.use('/api/reviews', require('./routes/reviews').router);
 
   app.get('/api/cron/channel-sync', async (req, res, next) => {
