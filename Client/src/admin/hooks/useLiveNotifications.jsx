@@ -134,31 +134,8 @@ export function useLiveNotifications(user) {
       qc.invalidateQueries({ queryKey: ['website-bookings-history'] });
     };
     const onRequests = () => invalidateRequestQueries(qc);
-    // The background mail check found a change in the person's own mailbox.
-    const onMail = (payload = {}) => {
-      qc.invalidateQueries({ queryKey: ['mail-unread'] });
-      qc.invalidateQueries({ queryKey: ['mail-messages'] });
-      const count = Number(payload.new) || 0;
-      if (count < 1) return;
-      playChime();
-      const n = { title: count === 1 ? 'New email' : `${count} new emails`, message: 'Open Mail to read it.', type: 'mail' };
-      toast.custom(
-        (t) => (
-          <NotificationToast
-            t={t}
-            n={n}
-            onOpen={() => {
-              toast.dismiss(t.id);
-              navigate('/admin/mail');
-            }}
-          />
-        ),
-        { id: 'mail-new', duration: 7000, position: 'top-right' }
-      );
-    };
     socket.on('pms:notification', onNotification);
     socket.on('pms:requests', onRequests);
-    socket.on('mail:changed', onMail);
     // After a reconnect, catch up on anything missed while offline.
     socket.on('connect', () => {
       onNotification();
@@ -167,10 +144,9 @@ export function useLiveNotifications(user) {
     return () => {
       socket.off('pms:notification', onNotification);
       socket.off('pms:requests', onRequests);
-      socket.off('mail:changed', onMail);
       socket.disconnect();
     };
-  }, [user?.id, qc, navigate]);
+  }, [user?.id, qc]);
 
   return {
     notifications: notifQuery.data?.notifications || [],

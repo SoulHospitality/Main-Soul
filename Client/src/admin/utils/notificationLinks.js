@@ -9,7 +9,6 @@ const OWN_REQUEST_TYPES = new Set(['request_approved', 'request_rejected', 'requ
 
 export const NOTIFICATION_ICONS = {
   new_booking: '🏠',
-  mail: '✉️',
   booking_accepted: '✅',
   booking_rejected: '❌',
   request_assigned: '📥',
