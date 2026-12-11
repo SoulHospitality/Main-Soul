@@ -6,7 +6,7 @@ const { can } = require('../../../lib/inbox/permissions');
 const { addAssignee, removeAssignee, listAssignees } = require('../../../lib/inbox/assignment');
 const { broadcast, viewersSnapshot } = require('../../../lib/inbox/realtime');
 const { messagingWindow, sendToCustomer } = require('../../../lib/inbox/outbound');
-const { createLead } = require('../../../lib/inbox/leads');
+const { createLead, settleLeadOnClose } = require('../../../lib/inbox/leads');
 const { aiAvailable, classify, suggestReply, summarize } = require('../../../lib/inbox/ai');
 const { applyClassification, markExistingGuest } = require('../../../lib/inbox/ingest');
 const { downloadWhatsAppMedia, fetchProfile } = require('../../../lib/inbox/meta');
@@ -83,6 +83,10 @@ router.get('/conversations', wrap(async (req, res) => {
     // Older views still work as states on all open chats.
     case 'unread': case 'needs_reply': case 'overdue': case 'snoozed':
       queueWhere.push(openOnly); break;
+    case 'unassigned':
+      queueWhere.push(`c.assigned_user_id IS NULL AND NOT EXISTS (
+        SELECT 1 FROM inbox_conversation_assignees a WHERE a.conversation_id = c.id) AND ${openOnly}`);
+      break;
     case 'mine':
     default: queueWhere.push(`${onChatSql()} AND ${openOnly}`); queueParams.push(user.id, user.id);
   }
@@ -172,7 +176,8 @@ router.get('/conversations', wrap(async (req, res) => {
        COUNT(*) FILTER (WHERE c.status = 'needs_reply') AS needs_reply,
        COUNT(*) FILTER (WHERE c.status = 'needs_reply' AND c.sla_due_at IS NOT NULL AND c.sla_due_at <= ?) AS overdue,
        COUNT(*) FILTER (WHERE c.status = 'snoozed') AS snoozed,
-       COUNT(*) FILTER (WHERE c.status <> 'snoozed') AS total
+       COUNT(*) FILTER (WHERE c.status <> 'snoozed') AS total,
+       COUNT(*) FILTER (WHERE c.type = 'unknown' AND c.status <> 'snoozed') AS unclassified
      FROM inbox_conversations c LEFT JOIN inbox_leads l ON l.id = c.current_lead_id
      WHERE ${[vis.sql, ...queueWhere].join(' AND ')}`,
     now, ...vis.params, ...queueParams,
@@ -413,10 +418,11 @@ router.post('/conversations/:id/status', wrap(async (req, res) => {
     snoozeUntil = Number(req.body.snooze_until);
     if (!Number.isFinite(snoozeUntil) || snoozeUntil <= Date.now()) throw badRequest('Choose when the chat should come back');
   }
-  const fresh = await q.get('SELECT type FROM inbox_conversations WHERE id = ?', conv.id);
+  const fresh = await q.get('SELECT type, current_lead_id FROM inbox_conversations WHERE id = ?', conv.id);
   if (status === 'closed' && fresh.type === 'unknown') {
     throw badRequest('Set the conversation type before closing it', 'type_required');
   }
+  if (status === 'closed') await settleLeadOnClose({ ...conv, current_lead_id: fresh.current_lead_id }, fresh.type, req.body?.lead_outcome, req.inbox);
   const now = Date.now();
   const closing = status === 'closed';
   await tx(async () => {
@@ -483,9 +489,11 @@ router.post('/conversations/:id/close', wrap(async (req, res) => {
   const type = req.body?.type;
   if (type !== undefined && type !== null && !TYPES.includes(type)) throw badRequest('Invalid type');
   const note = String(req.body?.note || '').trim().slice(0, 4000);
-  const current = await q.get('SELECT type FROM inbox_conversations WHERE id = ?', conv.id);
+  const current = await q.get('SELECT type, current_lead_id FROM inbox_conversations WHERE id = ?', conv.id);
   const finalType = type || current.type;
   if (!finalType || finalType === 'unknown') throw badRequest('Choose who this is before closing', 'type_required');
+  // A sales chat records what happened to its lead (Booked, Lost, or a follow-up date) before it closes.
+  const lead = await settleLeadOnClose({ ...conv, current_lead_id: current.current_lead_id }, finalType, req.body?.lead_outcome, req.inbox);
   const now = Date.now();
   await tx(async () => {
     if (finalType !== current.type) {
@@ -506,7 +514,7 @@ router.post('/conversations/:id/close', wrap(async (req, res) => {
     });
   });
   broadcast('conversation', { id: conv.id });
-  res.json({ ok: true });
+  res.json({ ok: true, lead: lead || null });
 }));
 
 router.post('/conversations/:id/type', wrap(async (req, res) => {

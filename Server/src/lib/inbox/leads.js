@@ -39,16 +39,20 @@ async function createLead({ conversationId = null, customerId, userId = null, fi
   const data = cleanFields({ source: conv?.source, ...fields });
   const owner = conv?.assigned_user_id || userId;
   // New leads start as Interested unless a status is chosen.
-  const wanted = fields.stage_key ? await q.get('SELECT key FROM inbox_lead_stages WHERE key = ? AND active = 1', String(fields.stage_key)) : null;
-  const startStage = wanted?.key || (await q.get("SELECT key FROM inbox_lead_stages WHERE key = 'interested' AND active = 1"))?.key || 'new';
+  const wanted = fields.stage_key ? await q.get('SELECT * FROM inbox_lead_stages WHERE key = ? AND active = 1', String(fields.stage_key)) : null;
+  const start = wanted || (await q.get("SELECT * FROM inbox_lead_stages WHERE key = 'interested' AND active = 1"));
+  const startStage = start?.key || 'new';
+  // A lead that starts as Booked or Lost is closed from the start (reports count it by these dates).
+  const kind = start?.kind || 'open';
   const lead = await tx(async () => {
     const { id } = await q.insert(
       `INSERT INTO inbox_leads (customer_id, conversation_id, stage_key, owner_user_id, source, campaign, project, unit_type, unit_id,
-         check_in, check_out, guests, budget, temperature, created_by, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         check_in, check_out, guests, budget, temperature, created_by, created_at, updated_at, qualified_at, won_at, closed_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       customerId ?? conv.customer_id, conversationId, startStage, owner, data.source, data.campaign ?? conv?.ad_id ?? null,
       data.project, data.unit_type, data.unit_id, data.check_in, data.check_out, data.guests, data.budget, data.temperature,
       userId, now, now,
+      start?.is_qualified || kind === 'won' ? now : null, kind === 'won' ? now : null, kind !== 'open' ? now : null,
     );
     await q.run('INSERT INTO inbox_lead_stage_history (lead_id, from_stage, to_stage, user_id, at) VALUES (?,?,?,?,?)', id, null, startStage, userId, now);
     if (conversationId) {
@@ -227,6 +231,55 @@ async function linkReservation(leadId, reservationId, user) {
   }, user);
 }
 
+/**
+ * Closing a sales chat must record what happened to its lead, so leads never go stale behind closed chats:
+ * Booked, a Lost status, or still open with a follow-up date. Chats of other types, and leads that are
+ * already Booked or Lost, close as before. `outcome` = { stage, follow_up_at?, follow_up_note? }.
+ */
+async function settleLeadOnClose(conv, finalType, outcome, user) {
+  if (finalType !== 'sales_lead') return null;
+  const lead = conv.current_lead_id
+    ? await q.get(
+      `SELECT l.*, s.kind FROM inbox_leads l LEFT JOIN inbox_lead_stages s ON s.key = l.stage_key WHERE l.id = ?`,
+      conv.current_lead_id,
+    )
+    : null;
+  if (lead && lead.kind && lead.kind !== 'open') return lead;
+  const stageKey = outcome && typeof outcome === 'object' ? String(outcome.stage || '') : '';
+  if (!stageKey) {
+    throw badRequest('This sales lead is still open. Mark it Booked or Lost, or set a follow-up date, before closing.', 'lead_outcome_required');
+  }
+  const stage = await q.get('SELECT * FROM inbox_lead_stages WHERE key = ? AND active = 1', stageKey);
+  if (!stage) throw badRequest('Unknown lead status');
+  let followUpAt = null;
+  if (stage.kind === 'open') {
+    followUpAt = outcome.follow_up_at ? Number(outcome.follow_up_at) : null;
+    const hasFuture = lead && await q.get(
+      "SELECT 1 AS x FROM inbox_follow_ups WHERE lead_id = ? AND status = 'open' AND due_at > ?", lead.id, Date.now(),
+    );
+    if (!followUpAt && !hasFuture) {
+      throw badRequest('A lead that stays open needs a follow-up date.', 'follow_up_required');
+    }
+    if (followUpAt && (!Number.isFinite(followUpAt) || followUpAt <= Date.now())) {
+      throw badRequest('Follow-up must be in the future');
+    }
+  }
+  let current = lead;
+  if (!current) {
+    current = await createLead({ conversationId: conv.id, customerId: conv.customer_id, userId: user.id, fields: { stage_key: stage.key } });
+  } else if (current.stage_key !== stage.key) {
+    current = await changeStage(current.id, stage.key, {}, user);
+  }
+  if (followUpAt) {
+    await createFollowUp({
+      leadId: current.id, conversationId: conv.id, dueAt: followUpAt, note: outcome.follow_up_note,
+      assignedUserId: current.owner_user_id || user.id, userId: user.id,
+    });
+  }
+  return current;
+}
+
 module.exports = {
   LEAD_FIELDS, getLead, cleanFields, createLead, updateLead, createFollowUp, completeFollowUp, changeStage, linkReservation,
+  settleLeadOnClose,
 };
