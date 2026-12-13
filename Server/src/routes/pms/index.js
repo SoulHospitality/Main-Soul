@@ -26,6 +26,7 @@ const {
   passwordPolicyMessage,
 } = require('../../lib/staffIdentity');
 const { bumpStaffAuthSessions } = require('../../lib/staffAuthSessions');
+const { parseHireDate } = require('../../lib/hireDate');
 const { instapayProofMissing } = require('../../lib/paymentProof');
 
 const { resolveDriveFolderPhotos } = require('../../services/drivePhotos');
@@ -347,7 +348,8 @@ const STAFF_SELECT = `
   to_char(shift_end, 'HH24:MI') AS shift_end,
   pay_basis,
   weekly_hours::float AS weekly_hours,
-  weekly_hours_since::text AS weekly_hours_since
+  weekly_hours_since::text AS weekly_hours_since,
+  hire_date::text AS hire_date
 `;
 
 function assertCanAssignRole(actorRole, targetRole) {
@@ -580,6 +582,8 @@ router.post('/users', requireRoles(...USER_ACCOUNT_ROLES), async (req, res, next
       return res.status(400).json({ error: 'Choose at least one day off' });
     }
     await assertStaffCodeAvailable(staff_code);
+    // Hiring date: required for staff on the team; owners and CEOs may leave it blank.
+    const hireDate = parseHireDate(b.hire_date, { required: !isOwner && role !== 'admin' });
     // CEOs and owners aren't on attendance: they keep the defaults.
     const shiftPay = isOwner || role === 'admin' ? parseShiftAndPay({}) : parseShiftAndPay(b);
 
@@ -605,9 +609,10 @@ router.post('/users', requireRoles(...USER_ACCOUNT_ROLES), async (req, res, next
          username, password_hash, email, full_name, role, staff_code,
          base_salary, salary_change_status, is_first_login, is_active,
          sales_commission_pct, leave_casual_days, leave_annual_days, leave_unpaid_days, manager_id,
-         petty_cash_location, days_off, shift_start, shift_end, pay_basis, weekly_hours, weekly_hours_since
+         petty_cash_location, days_off, shift_start, shift_end, pay_basis, weekly_hours, weekly_hours_since,
+         hire_date
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,'none',1,1,$8,COALESCE($9,0),COALESCE($10,0),COALESCE($11,0),$12,$13,$14::text[],
-                 $15::time,$16::time,$17,$18,$19::date)
+                 $15::time,$16::time,$17,$18,$19::date,$20::date)
        RETURNING ${STAFF_SELECT}`,
       [
         username,
@@ -629,6 +634,7 @@ router.post('/users', requireRoles(...USER_ACCOUNT_ROLES), async (req, res, next
         shiftPay.pay_basis,
         shiftPay.weekly_hours,
         shiftPay.weekly_hours_since,
+        hireDate,
       ]
     );
 
@@ -784,6 +790,10 @@ router.patch('/users/:id', requireRoles(...USER_ACCOUNT_ROLES), async (req, res,
       unpaidDays = n;
     }
 
+    // Hiring date: only changed when sent; an empty value clears it.
+    const hireDateSent = b.hire_date !== undefined;
+    const hireDate = hireDateSent ? parseHireDate(b.hire_date) : null;
+
     let daysOff = null;
     if (b.days_off !== undefined) {
       daysOff = normalizeDaysOff(b.days_off);
@@ -851,6 +861,7 @@ router.patch('/users/:id', requireRoles(...USER_ACCOUNT_ROLES), async (req, res,
          pay_basis = $22,
          weekly_hours = $23,
          weekly_hours_since = $24::date,
+         hire_date = CASE WHEN $25::boolean THEN $26::date ELSE hire_date END,
          updated_at = now()
        WHERE id = $18
        RETURNING ${STAFF_SELECT}`,
@@ -879,6 +890,8 @@ router.patch('/users/:id', requireRoles(...USER_ACCOUNT_ROLES), async (req, res,
         shiftPay.pay_basis,
         shiftPay.weekly_hours,
         shiftPay.weekly_hours_since,
+        hireDateSent,
+        hireDate,
       ]
     );
     if (nextRole !== 'owner' && managerIdsToSync !== null) {
