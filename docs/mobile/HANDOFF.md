@@ -537,3 +537,4 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
   - Unknown feedback, text salaries and bad phone numbers move into the comment, so nothing is lost.
 - **From HR's file:** 151 interview rows (August 60, September 45, October 13, November 32, and one without a date) and 156 Phone Screening candidates.
 - **Tests:** server 295/296 (known HR failure only); local import 7/7 (non-HR refused, re-import adds nothing); browser fit 13/13 at 1280 and 1440px; `vite build` passes.
+- **Imported to production** on 2026-12-13: 151 schedule rows and 156 Phone Screening candidates (both sheets were empty before). Backup and undo notes: `Desktop/Main-Soul-preserved/hiring-sheets-before-import-2026-12-13.json` and `...-undo.txt`.
