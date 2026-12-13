@@ -137,6 +137,7 @@ router.use(compat);
 router.use(require('./reportsAnalytics'));
 router.use(require('./reservationReceipt'));
 router.use(require('./kpi'));
+router.use(require('./kpiScorecards'));
 router.use(require('./auditLog'));
 router.use(require('./financialSystem'));
 router.use(require('./financeLedger'));
