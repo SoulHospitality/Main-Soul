@@ -513,3 +513,4 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **App:** staff details show "Hiring date" (read only; the app has no add-staff form).
 - **Existing staff:** no date yet. HR fills it in from Edit User.
 - **Tests:** server 284/285 (known HR failure only, 6 new); local API 9/9; website browser 6/6, `vite build` passes; app 296/296, typecheck and lint clean.
+- **Published:** EAS update to `preview` on 2026-12-13 (update group 097e16d8-a391-4b1c-9522-5cb1e861666d, runtime 1.0.0, Android and iOS). Not yet tried on a phone.
