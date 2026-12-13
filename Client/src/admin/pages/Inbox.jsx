@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { ChevronLeft, ClipboardList, Inbox as InboxIcon, Keyboard, MessageSquare, Sparkles, User, UserX, X } from 'lucide-react';
 import { useInbox, useInboxEvents } from '../inbox/InboxContext';
 import { inboxApi, errorMessage } from '../inbox/api';
-import { CHANNELS, currentLead } from '../inbox/utils';
+import { CHANNELS, CONVERSATION_TYPES, currentLead } from '../inbox/utils';
 import QuickRepliesManager from '../inbox/QuickReplies';
 import { Avatar, PresenceDot, SlaChip, useNow } from '../inbox/ui';
 import GuestRail from '../inbox/GuestRail';
@@ -13,7 +13,7 @@ import ConversationList, { QUEUES, STATES, hasAlarm, stateLabel } from '../inbox
 import Thread from '../inbox/Thread';
 import Composer from '../inbox/Composer';
 import BotBar from '../inbox/BotBar';
-import { CloseDialog, CloseMenu, snoozeOptions } from '../inbox/ChatActions';
+import { ClassifyMenu, CloseDialog, CloseMenu, snoozeOptions } from '../inbox/ChatActions';
 import StatusPicker from '../inbox/StatusPicker';
 
 const SHORTCUTS = [
@@ -22,16 +22,15 @@ const SHORTCUTS = [
   ['N', 'Write an internal note'],
   ['/', 'Saved replies'],
   ['A', 'Take the chat yourself'],
-  ['T', 'Lead status / who this is'],
+  ['C', 'Classify: who this is'],
+  ['T', 'Lead status'],
   ['L', 'Lead details & reservation panel'],
-  ['S', 'Snooze or leave (arrow next to Close)'],
+  ['S', 'Close, snooze or leave (Actions menu)'],
   ['E', 'Close'],
   ['Esc', 'Leave the reply box'],
   ['?', 'Show these shortcuts'],
 ];
 
-// Filter value for chats nobody has classified yet (sent to the server as type=unknown).
-const UNCLASSIFIED = '__unclassified';
 
 function parsePeople(conv) {
   if (!conv) return [];
@@ -71,6 +70,8 @@ export default function InboxPage() {
   });
   const [state, setState] = useState('');
   const [leadStage, setLeadStage] = useState('');
+  // Classification filter: a conversation type ('unknown' = not classified yet).
+  const [kind, setKind] = useState('');
   const [channel, setChannel] = useState('');
   const [search, setSearch] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
@@ -104,14 +105,14 @@ export default function InboxPage() {
   }, [activeId, setViewing]);
 
   const list = useQuery({
-    queryKey: ['inbox-conversations', queue, state, channel, leadStage, searchDebounced],
+    queryKey: ['inbox-conversations', queue, state, channel, leadStage, kind, searchDebounced],
     queryFn: () =>
       inboxApi.get('/conversations', {
         view: queue,
         state: state || undefined,
         channel: channel || undefined,
-        stage: leadStage && leadStage !== UNCLASSIFIED ? leadStage : undefined,
-        type: leadStage === UNCLASSIFIED ? 'unknown' : undefined,
+        stage: leadStage || undefined,
+        type: kind || undefined,
         search: searchDebounced || undefined,
       }),
     // Live updates do the work while connected; polling is only a safety net.
@@ -370,6 +371,7 @@ export default function InboxPage() {
       } else if (k === 'a' && !people.some((p) => Number(p.id) === Number(myId))) assign(conv.id, myId);
       else if (k === 'l') setShowRail((v) => !v);
       else if (k === 't') setMenu('status');
+      else if (k === 'c') setMenu('classify');
       else if (k === 's') setMenu('snooze');
       else if (k === 'e' && conv.status !== 'closed') setClosing({ ids: [conv.id], type: conv.type, leadOpen });
     };
@@ -389,7 +391,6 @@ export default function InboxPage() {
         className={`mx-1 h-9 w-[calc(100%-0.5rem)] rounded-lg border px-2 text-[13px] ${leadStage ? 'border-soul-blue bg-blue-50 font-semibold text-soul-blue' : 'border-slate-200 bg-white text-slate-600'}`}
       >
         <option value="">Any lead status</option>
-        <option value={UNCLASSIFIED}>Unclassified{counts.states?.unclassified ? ` (${counts.states.unclassified})` : ''}</option>
         {(me?.stages || []).filter((st) => st.active !== 0 && st.active !== false).map((st) => (
           <option key={st.key} value={st.key}>
             {st.name_en}
@@ -399,6 +400,27 @@ export default function InboxPage() {
       </select>
     </div>
   ) : null;
+  const sideSelect = (on) =>
+    `mx-1 h-9 w-[calc(100%-0.5rem)] rounded-lg border px-2 text-[13px] ${on ? 'border-soul-blue bg-blue-50 font-semibold text-soul-blue' : 'border-slate-200 bg-white text-slate-600'}`;
+  const kindOptions = (anyLabel) => (
+    <>
+      <option value="">{anyLabel}</option>
+      <option value="unknown">Unclassified{counts.states?.unclassified ? ` (${counts.states.unclassified})` : ''}</option>
+      {Object.entries(CONVERSATION_TYPES)
+        .filter(([k]) => k !== 'unknown')
+        .map(([k, label]) => (
+          <option key={k} value={k}>{label}</option>
+        ))}
+    </>
+  );
+  const classificationSelect = (
+    <div className="pt-1.5">
+      <p className="px-2.5 pb-1 text-[11px] font-medium text-slate-500">Classification</p>
+      <select aria-label="Classification filter" value={kind} onChange={(e) => setKind(e.target.value)} className={sideSelect(kind)}>
+        {kindOptions('Any classification')}
+      </select>
+    </div>
+  );
 
   const activeStages = (me?.stages || []).filter((st) => st.active !== 0 && st.active !== false);
   const chipSelect = (on) =>
@@ -409,9 +431,11 @@ export default function InboxPage() {
   const phoneFilters = (
     <>
       <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+      <select aria-label="Classification filter" value={kind} onChange={(e) => setKind(e.target.value)} className={chipSelect(kind)} style={chevron}>
+        {kindOptions('Classification')}
+      </select>
       <select aria-label="Lead status filter" value={leadStage} onChange={(e) => setLeadStage(e.target.value)} className={chipSelect(leadStage)} style={chevron}>
         <option value="">Lead status</option>
-        <option value={UNCLASSIFIED}>Unclassified</option>
         {activeStages.map((st) => (
           <option key={st.key} value={st.key}>{st.name_en}</option>
         ))}
@@ -460,6 +484,7 @@ export default function InboxPage() {
                 </button>
               );
             })}
+            {classificationSelect}
             {leadStageSelect}
           </div>
 
@@ -632,29 +657,39 @@ export default function InboxPage() {
                   </div>
                 </div>
                 <div className="order-last flex w-full min-w-0 items-center gap-1.5 sm:order-none sm:w-auto sm:shrink-0">
-                  <StatusPicker
-                    key={`status-${conv.id}`}
-                    conversation={conv}
-                    lead={lead}
-                    onChanged={refreshAll}
-                    open={menu === 'status'}
-                    setOpen={(v) => setMenu(v ? 'status' : null)}
-                  />
-                  <span className="flex min-w-0 items-center sm:hidden">
-                    <SlaChip conversation={conv} now={now} />
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                  {/* Lead status belongs to sales chats (and unclassified ones, where picking a status makes it a sales lead). */}
+                  {conv.type === 'sales_lead' || !conv.type || conv.type === 'unknown' ? (
+                    <StatusPicker
+                      key={`status-${conv.id}`}
+                      conversation={conv}
+                      lead={lead}
+                      onChanged={refreshAll}
+                      open={menu === 'status'}
+                      setOpen={(v) => setMenu(v ? 'status' : null)}
+                    />
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setShowRail((v) => !v)}
-                    className={`grid h-9 w-9 place-items-center rounded-lg border ${showRail ? 'border-soul-blue bg-soul-blue text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border ${showRail ? 'border-soul-blue bg-soul-blue text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
                     title="Lead details & reservation (L)"
                     aria-label="Lead details and reservation"
                     aria-pressed={showRail}
                   >
                     <ClipboardList className="h-4 w-4" />
                   </button>
+                  <span className="flex min-w-0 items-center sm:hidden">
+                    <SlaChip conversation={conv} now={now} />
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <ClassifyMenu
+                    key={`classify-${conv.id}`}
+                    type={conv.type}
+                    onPick={(type) => act(() => inboxApi.post(`/conversations/${conv.id}/type`, { type }), `Classified as ${CONVERSATION_TYPES[type] || type}`)}
+                    open={menu === 'classify'}
+                    setOpen={(v) => setMenu(v ? 'classify' : null)}
+                  />
                   <CloseMenu
                     status={conv.status}
                     alarm={hasAlarm(conv, myId)}

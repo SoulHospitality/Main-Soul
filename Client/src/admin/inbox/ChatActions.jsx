@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlarmClock, BellRing, CheckCircle2, ChevronDown, LogOut, MoreHorizontal, RotateCcw, UserPlus } from 'lucide-react';
+import { AlarmClock, BellRing, CheckCircle2, ChevronDown, LogOut, MoreHorizontal, RotateCcw, UserPlus, Contact } from 'lucide-react';
 import { PresenceDot } from './ui';
 import { CONVERSATION_TYPES, nextCairoTime, toLocalInput, fromLocalInput } from './utils';
 
@@ -154,35 +154,27 @@ export function CloseButton({ status, onReopen, onClose }) {
 }
 
 /**
- * The chat's finishing actions in one split button: Close (the main action), and under the arrow
- * the ways to put it aside for now (snooze) or step away from it (leave). A closed chat shows Reopen.
+ * The chat's finishing actions behind one button: Close (or Reopen), the ways to put it aside for now
+ * (snooze), and stepping away from it (leave). The header's main button is Classify, not Close.
  */
 export function CloseMenu({ status, onClose, onReopen, onSnooze, onLeave, businessStart = '11:00', open, setOpen, alarm = false }) {
   const [custom, setCustom] = useState(() => toLocalInput(Date.now() + 2 * 3600000));
-  if (status === 'closed') return <CloseButton status={status} onReopen={onReopen} onClose={onClose} />;
   const pick = (fn) => {
     setOpen(false);
     fn();
   };
+  const closed = status === 'closed';
   return (
     <div className="relative flex">
       <button
         type="button"
-        onClick={onClose}
-        className="inline-flex h-9 items-center gap-1.5 rounded-l-lg bg-emerald-600 pl-2.5 pr-2 text-xs font-semibold text-white hover:bg-emerald-700 sm:pl-3 sm:pr-2.5"
-        title="Close (E)"
-        aria-label="Close chat"
-      >
-        <CheckCircle2 className="h-4 w-4" /> <span className="hidden sm:inline">Close</span>
-      </button>
-      <button
-        type="button"
         onClick={() => setOpen(!open)}
-        className="relative grid h-9 w-8 place-items-center rounded-r-lg border-l border-emerald-700/40 bg-emerald-600 text-white hover:bg-emerald-700"
-        aria-label="Snooze or leave"
+        className="relative inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-2.5"
+        aria-label="Close, snooze or leave"
         aria-expanded={open}
-        title={alarm ? 'Snooze alarm set (S)' : status === 'snoozed' ? 'Snoozed (S to change)' : 'Snooze or leave (S)'}
+        title={alarm ? 'Snooze alarm set (S)' : status === 'snoozed' ? 'Snoozed (S to change)' : 'Close, snooze or leave (S)'}
       >
+        <span className="hidden sm:inline">{closed ? 'Closed' : 'Actions'}</span>
         <ChevronDown className="h-4 w-4" />
         {alarm || status === 'snoozed' ? (
           <span className={`pointer-events-none absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full text-white shadow ring-2 ring-white ${alarm ? 'bg-rose-600' : 'bg-indigo-600'}`} aria-hidden="true">
@@ -190,26 +182,37 @@ export function CloseMenu({ status, onClose, onReopen, onSnooze, onLeave, busine
           </span>
         ) : null}
       </button>
-      <Menu open={open} onClose={() => setOpen(false)}>
-        <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{status === 'snoozed' ? 'Snoozed: bring it back' : 'Snooze: bring it back'}</p>
-        {snoozeOptions(businessStart).map((o) => (
-          <MenuItem key={o.key} onClick={() => pick(() => onSnooze(o.at))}>
-            <AlarmClock className="h-3.5 w-3.5 text-slate-400" /> {o.label}
+      <Menu open={open} onClose={() => setOpen(false)} className="w-64 max-w-[calc(100vw-1rem)]">
+        {closed ? (
+          <MenuItem onClick={() => pick(onReopen)}>
+            <RotateCcw className="h-3.5 w-3.5 text-slate-500" /> Reopen this chat
           </MenuItem>
-        ))}
-        <div className="flex items-center gap-1 border-t border-slate-100 p-1.5">
-          <input type="datetime-local" aria-label="Snooze until" className="input h-8 flex-1 py-0 text-xs" value={custom} onChange={(e) => setCustom(e.target.value)} />
-          <button
-            type="button"
-            className="h-8 rounded-lg bg-soul-blue px-2 text-xs font-semibold text-white"
-            onClick={() => {
-              const at = fromLocalInput(custom);
-              if (at && at > Date.now()) pick(() => onSnooze(at));
-            }}
-          >
-            Set
-          </button>
-        </div>
+        ) : (
+          <>
+            <MenuItem onClick={() => pick(onClose)} hint="E">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Close chat
+            </MenuItem>
+            <p className="border-t border-slate-100 px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{status === 'snoozed' ? 'Snoozed: bring it back' : 'Snooze: bring it back'}</p>
+            {snoozeOptions(businessStart).map((o) => (
+              <MenuItem key={o.key} onClick={() => pick(() => onSnooze(o.at))}>
+                <AlarmClock className="h-3.5 w-3.5 text-slate-400" /> {o.label}
+              </MenuItem>
+            ))}
+            <div className="flex items-center gap-1 border-t border-slate-100 p-1.5">
+              <input type="datetime-local" aria-label="Snooze until" className="input h-8 min-w-0 flex-1 py-0 text-xs" value={custom} onChange={(e) => setCustom(e.target.value)} />
+              <button
+                type="button"
+                className="h-8 rounded-lg bg-soul-blue px-2 text-xs font-semibold text-white"
+                onClick={() => {
+                  const at = fromLocalInput(custom);
+                  if (at && at > Date.now()) pick(() => onSnooze(at));
+                }}
+              >
+                Set
+              </button>
+            </div>
+          </>
+        )}
         {onLeave ? (
           <div className="border-t border-slate-100 pt-1">
             <MenuItem onClick={() => pick(onLeave)}>
@@ -217,6 +220,49 @@ export function CloseMenu({ status, onClose, onReopen, onSnooze, onLeave, busine
             </MenuItem>
           </div>
         ) : null}
+      </Menu>
+    </div>
+  );
+}
+
+/** Classification types a person can pick (Unclassified is where chats start, not a choice). */
+export const CLASSIFY_TYPES = Object.entries(CONVERSATION_TYPES).filter(([k]) => k !== 'unknown');
+
+/** The header's main button: who this person is. Sales lead here; its lead status is set next to it. */
+export function ClassifyMenu({ type = 'unknown', onPick, open, setOpen, busy }) {
+  const unclassified = !type || type === 'unknown';
+  return (
+    <div className="relative flex">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        title="Classify: who is this? (C)"
+        className={`inline-flex h-9 max-w-[8.5rem] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold disabled:opacity-60 sm:max-w-[12rem] sm:px-3 ${
+          unclassified ? 'bg-soul-blue text-white hover:bg-soul-blue/90' : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+        }`}
+      >
+        <Contact className="h-4 w-4 shrink-0" />
+        <span className="truncate">{unclassified ? 'Classify' : CONVERSATION_TYPES[type] || type}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+      </button>
+      <Menu open={open} onClose={() => setOpen(false)} className="w-56">
+        <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Who is this?</p>
+        {CLASSIFY_TYPES.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              if (key !== type) onPick(key);
+            }}
+            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50 ${key === type ? 'font-semibold text-slate-900' : 'text-slate-700'}`}
+          >
+            {label}
+            {key === type ? <CheckCircle2 className="h-3.5 w-3.5 text-soul-blue" /> : null}
+          </button>
+        ))}
       </Menu>
     </div>
   );

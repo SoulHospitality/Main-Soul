@@ -4,19 +4,16 @@ import { Check, ChevronDown, Tag } from 'lucide-react';
 import { useInbox } from './InboxContext';
 import { inboxApi, errorMessage } from './api';
 import { Menu } from './ChatActions';
-import { CONVERSATION_TYPES, stageTone } from './utils';
+import { stageTone } from './utils';
 
-const OTHER_TYPES = Object.entries(CONVERSATION_TYPES).filter(([k]) => k !== 'unknown' && k !== 'sales_lead');
-
-/** What a chat is, in one place: a sales lead and its status, or another kind of chat. */
+/** The lead status shown on the button. Who the person is lives on the Classify button. */
 export function chatStatus(conversation, lead, stageByKey) {
   const type = conversation?.type || 'unknown';
   if (type === 'sales_lead' && lead) {
     const st = stageByKey(lead.stage_key);
     return { label: st?.name_en || lead.stage_key, tone: stageTone(st), stage: st };
   }
-  if (type === 'unknown') return { label: 'Unclassified', tone: 'bg-amber-50 text-amber-800 ring-amber-300' };
-  return { label: CONVERSATION_TYPES[type] || type, tone: 'bg-slate-100 text-slate-700' };
+  return { label: 'Lead status', tone: 'bg-white text-slate-600' };
 }
 
 function Item({ on, onClick, children, disabled }) {
@@ -83,12 +80,6 @@ export default function StatusPicker({ conversation, lead, onChanged, open, setO
       if (!isSales) await inboxApi.post(`/conversations/${conversation.id}/type`, { type: 'sales_lead' });
     }, `Lead: ${st.name_en}`);
 
-  const pickType = (key) =>
-    run(async () => {
-      setOpen(false);
-      await inboxApi.post(`/conversations/${conversation.id}/type`, { type: key });
-    }, `Marked as ${CONVERSATION_TYPES[key]}`);
-
   const saveDestination = () => run(() => inboxApi.patch(`/leads/${lead.id}`, { project: destination }), 'Destination saved');
 
   return (
@@ -98,7 +89,7 @@ export default function StatusPicker({ conversation, lead, onChanged, open, setO
         disabled={disabled || busy}
         onClick={() => setOpen(!open)}
         className={`inline-flex h-9 max-w-[13rem] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset ring-slate-200 disabled:opacity-60 ${current.tone}`}
-        title="Lead status, or who this is (T)"
+        title="Lead status (T)"
       >
         <Tag className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{current.label}</span>
@@ -134,12 +125,6 @@ export default function StatusPicker({ conversation, lead, onChanged, open, setO
         {lost.map((st) => (
           <Item key={st.key} on={isSales && lead?.stage_key === st.key} onClick={() => pickStage(st)}>
             {st.name_en}
-          </Item>
-        ))}
-        <Heading>Not a lead</Heading>
-        {OTHER_TYPES.map(([key, label]) => (
-          <Item key={key} on={type === key} onClick={() => pickType(key)}>
-            {label}
           </Item>
         ))}
       </Menu>
