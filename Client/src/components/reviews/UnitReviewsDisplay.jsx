@@ -57,6 +57,8 @@ export default function UnitReviewsDisplay({
 
   return (
     <section className="space-y-4">
+      {/* No score card until there is a score: an empty "0.0 ☆☆☆☆☆" reads as a bad rating. */}
+      {summary.reviewCount > 0 ? (
       <div className="rounded-3xl border border-soul-line bg-white p-5 shadow-[0_20px_50px_-35px_rgba(22,61,104,0.35)]">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-soul-muted">{t('listing.guestFeedback')}</p>
         <div className="mt-2 flex flex-wrap items-end gap-3">
@@ -69,6 +71,7 @@ export default function UnitReviewsDisplay({
           </p>
         </div>
       </div>
+      ) : null}
 
       {loading ? <p className="text-sm text-soul-muted">{t('listing.loadingReviews')}</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

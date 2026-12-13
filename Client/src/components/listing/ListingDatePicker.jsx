@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale } from '../../context/LocaleContext';
+import { weekdayLabels } from '../../utils/weekdays';
 
 const dateToIso = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -258,6 +259,7 @@ export default function ListingDatePicker({
 }
 
 function Month({ month, value, onPick, blockedSet, checkoutSet, blockedSources, dailyPrices, minNights, localeTag, allowPastDates = false }) {
+  const { t } = useLocale();
   const y = month.getFullYear();
   const mo = month.getMonth();
   const first = new Date(y, mo, 1);
@@ -332,9 +334,9 @@ function Month({ month, value, onPick, blockedSet, checkoutSet, blockedSources, 
         disabled={disabled}
         title={
           turnoverOpen
-            ? 'Checkout day — free for the next check-in'
+            ? t('listing.calTurnover')
             : blocked
-              ? 'Unavailable — already booked'
+              ? t('listing.calBooked')
               : undefined
         }
         className={cls}
@@ -359,7 +361,7 @@ function Month({ month, value, onPick, blockedSet, checkoutSet, blockedSources, 
         {month.toLocaleDateString(localeTag || 'en-US', { month: 'long', year: 'numeric' })}
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-[10.5px] font-bold text-soul-muted uppercase tracking-wider mb-1">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
+        {weekdayLabels(localeTag, 1, 'narrow').map((day, i) => (
           <span key={i} className="text-center py-1.5">{day}</span>
         ))}
       </div>

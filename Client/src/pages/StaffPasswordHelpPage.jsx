@@ -11,7 +11,7 @@ export default function StaffPasswordHelpPage() {
       imageSrc="/soul-brand/coast-hero-3.jpg"
       eyebrow={t('auth.accountRecovery')}
       title={t('auth.staffResetPanelTitle')}
-      imageAlt="Soul Hospitality coastal stay"
+      imageAlt="Soul Hospitality"
     >
       <div className="mb-8">
         <p className="soul-eyebrow text-soul-muted">{t('auth.staff')}</p>

@@ -17,7 +17,7 @@ function FooterLink({ label, href }) {
 function FooterColumn({ title, children }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="g-index mb-2 text-white/40">{title}</p>
+      <p className="g-index mb-2 text-white/70">{title}</p>
       {children}
     </div>
   );
@@ -27,6 +27,8 @@ export default function Footer() {
   const { t } = useLocale();
   const { pathname } = useLocation();
   const time = useCairoTime();
+  // Owners get an owner-facing close; everyone else is invited to plan a stay.
+  const forOwners = pathname === '/owners';
 
   return (
     <footer className="g-grain relative mt-20 overflow-hidden bg-soul-blue text-white sm:mt-24">
@@ -41,17 +43,19 @@ export default function Footer() {
       <div className="g-shell relative z-[2]">
         <div className="grid gap-10 border-b border-white/10 py-20 md:py-28 lg:grid-cols-[1.4fr_1fr] lg:items-end">
           <div>
-            <Reveal className="mb-6 flex items-center gap-3 text-white/55">
-              <span className="g-dot" />
-              <span className="g-index">{t('footer.ctaEyebrow')}</span>
-            </Reveal>
             <RevealLines
               className="g-display text-[clamp(48px,7.4vw,118px)]"
-              lines={[t('footer.ctaLead'), <em key="em">{t('footer.ctaEm')}</em>]}
+              lines={
+                forOwners
+                  ? [t('footer.ownerCtaLead'), <em key="em">{t('footer.ownerCtaEm')}</em>]
+                  : [t('footer.ctaLead'), <em key="em">{t('footer.ctaEm')}</em>]
+              }
             />
           </div>
           <Reveal delay={200} className="flex flex-col gap-6 lg:items-end lg:text-end">
-            <p className="max-w-md text-[15px] leading-relaxed text-white/65">{t('footer.ctaBody')}</p>
+            <p className="max-w-md text-[15px] leading-relaxed text-white/75">
+              {t(forOwners ? 'footer.ownerCtaBody' : 'footer.ctaBody')}
+            </p>
             <div className="flex flex-wrap gap-3 lg:justify-end">
               <a
                 href={whatsappHref(listingWhatsAppMessage(pathname))}
@@ -63,9 +67,15 @@ export default function Footer() {
                 {t('nav.whatsappUs')}
                 <ArrowDot />
               </a>
-              <Link to="/contact" className="g-btn g-btn-glass">
-                {t('footer.contact')}
-              </Link>
+              {forOwners ? (
+                <a href="#host-form" className="g-btn g-btn-glass">
+                  {t('owners.formTitle')}
+                </a>
+              ) : (
+                <Link to="/contact" className="g-btn g-btn-glass">
+                  {t('footer.contact')}
+                </Link>
+              )}
             </div>
           </Reveal>
         </div>
@@ -73,7 +83,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 gap-10 py-14 md:grid-cols-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
           <div className="col-span-2 flex flex-col gap-5 md:col-span-4 lg:col-span-1">
             <BrandLogo layout="stacked" inverted iconClassName="h-14 w-auto" textClassName="text-[15px]" />
-            <p className="max-w-sm text-sm leading-7 text-white/55">{t('footer.tagline')}</p>
+            <p className="max-w-sm text-sm leading-7 text-white/75">{t('footer.tagline')}</p>
             <div className="flex items-center gap-2">
               <a
                 href={brand.social.instagram}
@@ -131,7 +141,7 @@ export default function Footer() {
       </div>
 
       <div className="g-shell relative z-[2]">
-        <div className="flex flex-col gap-4 border-t border-white/10 py-6 text-white/45 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-t border-white/10 py-6 text-white/70 sm:flex-row sm:items-center sm:justify-between">
           <span className="g-index">{brand.copyright}</span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link to="/terms" className="g-index g-link hover:text-white">{t('legal.terms')}</Link>

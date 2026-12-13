@@ -97,7 +97,8 @@ export function LocaleProvider({ children }) {
       t,
       tList,
       isRtl: effectiveLocale === 'ar',
-      localeTag: effectiveLocale === 'ar' ? 'ar-EG' : 'en-US',
+      // Arabic text with Western digits (0-9), matching the prices, phone numbers and calendar days.
+      localeTag: effectiveLocale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US',
     }),
     [locale, setLocale, toggleLocale, t, tList, effectiveLocale]
   );

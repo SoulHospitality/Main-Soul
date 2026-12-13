@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { weekdayLabels } from '../../utils/weekdays';
 import { useLocale } from '../../context/LocaleContext';
 
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 const isSameDay = (a, b) =>
@@ -188,7 +188,7 @@ export default function DateRangePicker({
     ? 'g-index block text-white/85'
     : isHero
       ? 'block text-[11px] font-bold uppercase tracking-wider text-white/70'
-      : 'block text-[10px] font-bold uppercase tracking-wider text-soul-muted';
+      : 'block text-[11px] font-bold uppercase tracking-wider text-soul-muted';
   const valueCls = (filled) =>
     isBar
       ? `mt-1 block truncate text-[15px] font-medium ${filled ? 'text-white' : 'text-white/80'}`
@@ -256,10 +256,10 @@ export default function DateRangePicker({
         <button
           type="button"
           onClick={() => setCalendarMonth((c) => addMonths(c, -1))}
-          className="rounded-full px-2 py-1 text-lg font-semibold transition-colors hover:bg-soul-blue-50"
+          className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-soul-blue-50"
           aria-label={t('common.previousMonth')}
         >
-          ←
+          <ChevronLeft size={18} aria-hidden="true" className="rtl:rotate-180" />
         </button>
         <span className="text-sm font-semibold uppercase tracking-[0.18em]">
           {formatMonthLabel(calendarMonth, localeTag)}
@@ -267,18 +267,18 @@ export default function DateRangePicker({
         <button
           type="button"
           onClick={() => setCalendarMonth((c) => addMonths(c, 1))}
-          className="rounded-full px-2 py-1 text-lg font-semibold transition-colors hover:bg-soul-blue-50"
+          className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-soul-blue-50"
           aria-label={t('common.nextMonth')}
         >
-          →
+          <ChevronRight size={18} aria-hidden="true" className="rtl:rotate-180" />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center font-medium">
-        {WEEKDAYS.map((weekday) => (
+        {weekdayLabels(localeTag, 0, 'short').map((weekday, i) => (
           <span
-            key={weekday}
-            className="text-[10px] font-semibold tracking-[0.14em] text-soul-muted/70"
+            key={i}
+            className="text-[11px] font-semibold tracking-[0.14em] text-soul-muted"
           >
             {weekday}
           </span>

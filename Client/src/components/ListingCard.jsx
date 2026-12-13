@@ -37,7 +37,7 @@ export default function ListingCard({ listing, carryDates, wishlistMode = false,
   const rating = Number(listing.average_rating || listing.averageRating || listing.rating || 0);
 
   const location = [...new Set([listing.compound, listing.area, listing.city].filter(Boolean))].join(' · ')
-    || 'North Coast, Egypt';
+    || t('listing.egypt');
 
   const params = new URLSearchParams();
   if (carryDates?.checkin) params.set('checkin', carryDates.checkin);

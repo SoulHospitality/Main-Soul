@@ -29,7 +29,6 @@ export default function TrustSection() {
       <div className="g-shell relative z-[2]">
         <SectionHead
           dark
-          index="03"
           eyebrow={t('home.trustEyebrow')}
           lead={t('home.trustLead')}
           em={t('home.trustEm')}
@@ -62,15 +61,12 @@ export default function TrustSection() {
                 i === 0 ? 'md:col-span-2' : ''
               }`}
             >
-              <div className="flex items-start justify-between">
-                <span className="grid h-12 w-12 place-items-center rounded-full border border-white/15 text-white">
-                  <Icon size={20} strokeWidth={1.5} />
-                </span>
-                <span className="g-index text-white/40">{String(i + 1).padStart(2, '0')}</span>
-              </div>
+              <span className="grid h-12 w-12 place-items-center rounded-full border border-white/15 text-white">
+                <Icon size={20} strokeWidth={1.5} />
+              </span>
               <div>
                 <h3 className="g-display text-[clamp(28px,2.4vw,38px)]">{title}</h3>
-                <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/60">{body}</p>
+                <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/75">{body}</p>
               </div>
             </Reveal>
           ))}

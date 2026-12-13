@@ -78,7 +78,7 @@ export default function OfferPopup() {
   const text = (isRtl && offer.description_ar) || offer.description;
   const percent = Number(offer.discount_percent);
   const until = offer.ends_on
-    ? new Date(`${offer.ends_on}T12:00:00`).toLocaleDateString(isRtl ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long' })
+    ? new Date(`${offer.ends_on}T12:00:00`).toLocaleDateString(isRtl ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long' })
     : null;
 
   return createPortal(

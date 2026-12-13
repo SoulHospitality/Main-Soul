@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import ListingCard, { ListingCardSkeleton } from '../components/ListingCard';
@@ -292,19 +293,10 @@ export default function SearchPage() {
       <Header />
 
       <section className="g-shell pb-6 pt-6 md:pb-10 md:pt-10">
-        <div className="soul-fade-up mb-5 flex items-center gap-3 text-soul-muted">
-          <span className="g-dot" />
-          <span className="g-index">Soul</span>
-          <span className="h-px w-6 bg-soul-blue/25" />
-          <span className="g-index">{t('nav.stays')}</span>
-        </div>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <h1 className="g-display soul-fade-up text-[clamp(44px,6.6vw,104px)] text-soul-blue" style={{ animationDelay: '0.08s' }}>
               {pageTitle}
-              {!loading ? (
-                <sup className="g-index ms-3 align-top text-[13px] text-soul-muted">({total})</sup>
-              ) : null}
             </h1>
             <p className="soul-fade-up mt-4 text-sm text-soul-muted" style={{ animationDelay: '0.16s' }}>
               {loading
@@ -321,7 +313,7 @@ export default function SearchPage() {
                 className="inline-flex h-[42px] items-center gap-2 rounded-full border border-soul-line bg-white px-4 text-[13px] font-semibold text-soul-blue transition-colors hover:border-soul-blue"
               >
                 {t('search.sortPrefix', { label: t(SORT_KEYS[sort]) })}
-                <span className={`text-soul-muted transition-transform ${sortOpen ? 'rotate-180' : ''}`}>▾</span>
+                <ChevronDown size={14} aria-hidden="true" className={`text-soul-muted transition-transform ${sortOpen ? 'rotate-180' : ''}`} />
               </button>
               {sortOpen && (
                 <div className="absolute end-0 top-full z-40 mt-2 min-w-[230px] rounded-[20px] border border-soul-line bg-white p-1.5 shadow-[0_30px_80px_-30px_rgba(15,44,77,0.45)]">
@@ -390,8 +382,7 @@ export default function SearchPage() {
             </div>
           ) : displayed.length === 0 ? (
             <div className="mx-auto max-w-lg py-20 text-center">
-              <span className="g-index text-soul-muted">(0)</span>
-              <h3 className="g-display mt-4 text-[clamp(36px,4vw,56px)] text-soul-blue">
+              <h3 className="g-display text-[clamp(36px,4vw,56px)] text-soul-blue">
                 {t('search.emptyHomes')}
               </h3>
               <p className="mb-8 mt-4 leading-relaxed text-soul-muted">

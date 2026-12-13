@@ -27,7 +27,7 @@ const RENTAL_TYPE_KEYS = {
 };
 
 const inputCls =
-  'w-full rounded-2xl border border-soul-line bg-white px-4 py-3 text-sm text-soul-blue outline-none transition focus:border-soul-blue focus:ring-4 focus:ring-soul-blue/5 disabled:cursor-not-allowed disabled:opacity-55';
+  'w-full rounded-2xl border border-soul-line bg-white px-4 py-3 text-sm text-soul-blue outline-none placeholder:text-soul-muted transition focus:border-soul-blue focus:ring-4 focus:ring-soul-blue/5 disabled:cursor-not-allowed disabled:opacity-55';
 
 
 export default function PropertyFiltersSidebar({

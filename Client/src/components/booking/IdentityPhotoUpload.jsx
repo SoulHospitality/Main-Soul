@@ -182,7 +182,7 @@ export default function IdentityPhotoUpload({
         )}
       </div>
 
-      <p className="text-sm font-bold leading-5 text-red-600">{t('booking.idMandatory')}</p>
+      <p className="text-sm font-semibold leading-5 text-soul-muted">{t('booking.idMandatory')}</p>
     </div>
   );
 }

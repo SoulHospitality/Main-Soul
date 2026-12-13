@@ -49,14 +49,28 @@ function Spec({ num, label, first }) {
   );
 }
 
-function SectionTitle({ n, children }) {
+function SectionTitle({ children }) {
+  return <h2 className="g-display mb-7 text-[clamp(32px,3.4vw,48px)] text-soul-blue">{children}</h2>;
+}
+
+function InfoIcon() {
   return (
-    <div className="mb-7 flex items-baseline gap-4">
-      <span className="g-index text-soul-muted">{n}</span>
-      <h2 className="g-display text-[clamp(32px,3.4vw,48px)] text-soul-blue">{children}</h2>
-    </div>
+    <span className="grid h-6 w-6 flex-none place-items-center rounded-full border border-soul-line text-soul-blue">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+        <path strokeLinecap="round" d="M12 11v6M12 7.5v.01" />
+      </svg>
+    </span>
   );
 }
+
+/** "3BR | Lagoon & Sea View | IL Monte Galala" → "3BR · Lagoon & Sea View" (the project is shown beside it). */
+function displayTitle(title, project) {
+  const parts = String(title || '').split('|').map((p) => p.trim()).filter(Boolean);
+  const kept = project && parts.length > 1 ? parts.filter((p) => p.toLowerCase() !== String(project).toLowerCase()) : parts;
+  return (kept.length ? kept : parts).join(' · ');
+}
+
+const FACILITIES_PREVIEW = 8;
 
 function ExpandableText({ text, limit = 320 }) {
   const { t } = useLocale();
@@ -66,7 +80,7 @@ function ExpandableText({ text, limit = 320 }) {
   const shown = !needs || open ? text : `${text.slice(0, limit).trim()}…`;
   return (
     <div>
-      <p className="m-0 whitespace-pre-line text-[16px] leading-[1.8] text-soul-blue/85">{shown}</p>
+      <p className="m-0 max-w-[68ch] whitespace-pre-line text-[16px] leading-[1.8] text-soul-blue/85">{shown}</p>
       {needs && (
         <button
           type="button"
@@ -259,6 +273,7 @@ export default function ListingDetailPage() {
   }, [unit, failedPhotos]);
 
   const facilities = useMemo(() => (unit ? parseFacilities(unit) : []), [unit]);
+  const [showAllFacilities, setShowAllFacilities] = useState(false);
   const amenities = unit?.amenities || [];
 
   const locationParts = useMemo(() => {
@@ -266,9 +281,12 @@ export default function ListingDetailPage() {
     return [...new Map(
       [unit.compound, unit.area, unit.city]
         .filter((p) => p && String(p).trim())
-        .map((p) => [String(p).trim().toLowerCase(), String(p).trim()])
+        .map((p) => String(p).trim())
+        // Data stores the country in English; show it in the page language.
+        .map((p) => (p.toLowerCase() === 'egypt' ? t('listing.egypt') : p))
+        .map((p) => [p.toLowerCase(), p])
     ).values()];
-  }, [unit]);
+  }, [unit, t]);
 
   const description = unit?.the_property || unit?.short_description || '';
 
@@ -331,21 +349,13 @@ export default function ListingDetailPage() {
               </span>
             ))}
             <span className="g-index opacity-50">/</span>
-            <span className="g-index truncate text-soul-blue">{unit.title}</span>
+            <span className="g-index truncate text-soul-blue">{displayTitle(unit.title, unit.compound || locationParts[0])}</span>
           </div>
 
           <div className="mb-8 mt-4 grid gap-6 md:mb-10 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="min-w-0">
-              {locationParts[0] && (
-                <p className="soul-fade-up mb-4 flex items-center gap-3 text-soul-muted">
-                  <span className="g-dot" />
-                  <span className="g-index">
-                    {locationParts[0]}
-                  </span>
-                </p>
-              )}
-              <h1 className="g-display soul-fade-up text-[clamp(34px,4.2vw,64px)] text-soul-blue" style={{ animationDelay: '0.08s' }}>
-                {unit.title}
+              <h1 className="g-display soul-fade-up text-balance text-[clamp(34px,4.2vw,64px)] text-soul-blue" style={{ animationDelay: '0.08s' }}>
+                {displayTitle(unit.title, unit.compound || locationParts[0])}
               </h1>
             </div>
             <div className="soul-fade-up flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-soul-muted lg:justify-end" style={{ animationDelay: '0.16s' }}>
@@ -460,12 +470,12 @@ export default function ListingDetailPage() {
               </section>
 
               <section id="about" className="mb-14 scroll-mt-[150px]">
-                <SectionTitle n="01">{t('listing.description')}</SectionTitle>
+                <SectionTitle>{t('listing.description')}</SectionTitle>
                 <ExpandableText text={description} />
               </section>
 
               <section id="details" className="mb-14 scroll-mt-[150px]">
-                <SectionTitle n="02">{t('listing.details')}</SectionTitle>
+                <SectionTitle>{t('listing.details')}</SectionTitle>
                 <dl className="grid grid-cols-1 gap-x-12 border-t border-soul-line sm:grid-cols-2">
                   {detailRows.map((r) => (
                     <div
@@ -480,7 +490,7 @@ export default function ListingDetailPage() {
               </section>
 
               <section id="features" className="mb-14 scroll-mt-[150px]">
-                <SectionTitle n="03">{t('listing.features')}</SectionTitle>
+                <SectionTitle>{t('listing.features')}</SectionTitle>
 
                 {!!amenities.length && (
                   <>
@@ -498,15 +508,28 @@ export default function ListingDetailPage() {
 
                 {!!facilities.length && (
                   <>
-                    <h3 className="g-index mb-4 text-soul-muted">{t('listing.facilities')}</h3>
-                    <div className="grid grid-cols-1 gap-x-12 border-t border-soul-line sm:grid-cols-2">
-                      {facilities.map((f) => (
+                    <h3 className="g-index mb-4 text-soul-muted">{t('listing.compoundFacilities')}</h3>
+                    <div id="compound-facilities" className="grid grid-cols-1 gap-x-12 border-t border-soul-line sm:grid-cols-2">
+                      {(showAllFacilities ? facilities : facilities.slice(0, FACILITIES_PREVIEW)).map((f) => (
                         <div key={f} className="flex items-center gap-3 border-b border-soul-line py-3.5 text-[15px] text-soul-blue">
                           <CheckIcon />
                           {f}
                         </div>
                       ))}
                     </div>
+                    {facilities.length > FACILITIES_PREVIEW ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllFacilities((v) => !v)}
+                        aria-expanded={showAllFacilities}
+                        aria-controls="compound-facilities"
+                        className="g-link mt-5 text-sm font-semibold text-soul-blue"
+                      >
+                        {showAllFacilities
+                          ? t('listing.showFewerFacilities')
+                          : t('listing.showAllFacilities', { count: facilities.length })}
+                      </button>
+                    ) : null}
                   </>
                 )}
 
@@ -548,7 +571,7 @@ export default function ListingDetailPage() {
               </section>
 
               <section id="reviews" className="mb-14 scroll-mt-[150px]">
-                <SectionTitle n="04">{t('listing.reviews')}</SectionTitle>
+                <SectionTitle>{t('listing.reviews')}</SectionTitle>
                 <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
                   <div className="space-y-3">
                     {user ? (
@@ -582,7 +605,7 @@ export default function ListingDetailPage() {
 
                 <section id="rules" className="mb-14 grid scroll-mt-[150px] gap-12 sm:grid-cols-2">
                   <div>
-                    <SectionTitle n="05">{t('listing.houseRules')}</SectionTitle>
+                    <SectionTitle>{t('listing.houseRules')}</SectionTitle>
                     <ul className="m-0 list-none border-t border-soul-line p-0 text-[15px] text-soul-blue">
                       {[
                         t('listing.checkInAfter'),
@@ -597,12 +620,12 @@ export default function ListingDetailPage() {
                       ))}
                     </ul>
                   </div>
-                  <div>
-                    <SectionTitle n="06">{t('listing.guestRegulations')}</SectionTitle>
+                  <div id="regulations" className="scroll-mt-[150px]">
+                    <SectionTitle>{t('listing.guestRegulations')}</SectionTitle>
                     <ul className="m-0 list-none border-t border-soul-line p-0 text-[15px] text-soul-blue">
                       {GUEST_REGULATION_KEYS.map((key) => (
                         <li key={key} className="flex items-start gap-3 border-b border-soul-line py-3.5">
-                          <CheckIcon />
+                          <InfoIcon />
                           <span>{t(key)}</span>
                         </li>
                       ))}

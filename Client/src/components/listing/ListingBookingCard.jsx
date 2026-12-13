@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Info } from 'lucide-react';
+import api from '../../api/http';
 import { getMinimumStayNights, isGaiaUnit } from '../../utils/bookingRules';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useLocale } from '../../context/LocaleContext';
@@ -23,6 +25,43 @@ export default function ListingBookingCard({
   const money = (n) => formatPrice(n, { perNight: false }) || '—';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const inquiryOnly = Boolean(unit?.disable_automatic_reservations);
+  // The stay the guest picked (from search, or in the booking form), so the card can show the full total.
+  const [stay, setStay] = useState({
+    checkin: initialCheckin || '',
+    checkout: initialCheckout || '',
+    adults: typeof initialGuests === 'number' && initialGuests > 0 ? initialGuests : initialGuests?.adults || 1,
+    children: initialGuests?.children || 0,
+  });
+  const [quote, setQuote] = useState(null);
+
+  useEffect(() => {
+    if (inquiryOnly || !unit?.slug || !stay.checkin || !stay.checkout) {
+      setQuote(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .get(`/units/${unit.slug}/quote`, {
+        params: {
+          checkin: stay.checkin,
+          checkout: stay.checkout,
+          adults: stay.adults,
+          teens: stay.children,
+          guests: Number(stay.adults || 0) + Number(stay.children || 0),
+        },
+      })
+      .then((r) => {
+        if (!cancelled) setQuote(r.data);
+      })
+      .catch(() => {
+        if (!cancelled) setQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inquiryOnly, unit?.slug, stay.checkin, stay.checkout, stay.adults, stay.children]);
+
+  const total = quote?.available && Number(quote.total_egp) > 0 ? Number(quote.total_egp) : null;
 
   const todayKey = useMemo(() => {
     try {
@@ -107,9 +146,29 @@ export default function ListingBookingCard({
             </span>
             {pricePerNight != null ? <span className="text-sm text-soul-muted">{t('common.perNight')}</span> : null}
           </div>
+          {!inquiryOnly && pricePerNight != null ? (
+            total != null ? (
+              <p className="flex items-baseline justify-between gap-3 text-sm text-soul-muted">
+                <span>{t('listing.totalNights', { count: quote.nights })}</span>
+                <span className="font-num text-base font-semibold text-soul-blue">{money(total)}</span>
+              </p>
+            ) : (
+              <p className="text-sm text-soul-muted">{t('listing.pickDatesForTotal')}</p>
+            )
+          ) : null}
           <div className="space-y-1.5 pt-1 text-sm text-soul-muted">
             {beachSummary && <p>{t('listing.beachAccess', { summary: beachSummary })}</p>}
             {inquiryOnly ? <p>{t('listing.inquiryOnlyNote')}</p> : null}
+          </div>
+        </div>
+        <div className="flex gap-3 rounded-2xl bg-soul-blue-50 p-4 text-sm">
+          <Info className="mt-0.5 h-4 w-4 flex-none text-soul-blue" strokeWidth={2} aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-semibold text-soul-blue">{t('listing.whoCanBook')}</p>
+            <p className="leading-relaxed text-soul-muted">{t('listing.whoCanBookText')}</p>
+            <a href="#regulations" className="g-link inline-block pt-1 font-semibold text-soul-blue">
+              {t('listing.readRegulations')}
+            </a>
           </div>
         </div>
         <div className="flex flex-col gap-3">
@@ -143,7 +202,7 @@ export default function ListingBookingCard({
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-[17px] leading-tight truncate text-soul-blue">
-                  {pricePerNight != null ? money(pricePerNight) : t('listing.inquire')}
+                  {pricePerNight != null ? money(pricePerNight) : t('listing.ratesOnRequest')}
                   {pricePerNight != null && (
                     <span className="text-[12px] font-medium text-soul-muted"> {t('common.perNight')}</span>
                   )}
@@ -173,9 +232,10 @@ export default function ListingBookingCard({
           blockedDates={blockedDates}
           checkoutDates={checkoutDates}
           dailyPrices={dailyPrices}
-          initialCheckin={initialCheckin || ''}
-          initialCheckout={initialCheckout || ''}
-          initialGuests={guestSeed}
+          initialCheckin={stay.checkin}
+          initialCheckout={stay.checkout}
+          onStayChange={setStay}
+          initialGuests={{ adults: stay.adults || guestSeed.adults, children: stay.children, infants: guestSeed.infants || 0 }}
         />
       ) : null}
     </>

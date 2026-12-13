@@ -311,7 +311,7 @@ function FullMenu({ onClose, pathname, user, currency, setCurrency }) {
       <div className="g-shell relative z-[2] w-full pb-8">
         <div className="grid gap-6 border-t border-white/10 pt-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-2 text-sm">
-            <span className="g-index text-white/45">{t('nav.yourStay')}</span>
+            <span className="g-index text-white/70">{t('nav.yourStay')}</span>
             <Link to={user ? '/account' : '/sign-in'} onClick={onClose} className="g-link w-fit text-white/85 hover:text-white">
               {user ? t('nav.account') : t('nav.signIn')}
             </Link>
@@ -320,7 +320,7 @@ function FullMenu({ onClose, pathname, user, currency, setCurrency }) {
             </Link>
           </div>
           <div className="flex flex-col gap-2 text-sm">
-            <span className="g-index text-white/45">{t('nav.preferences')}</span>
+            <span className="g-index text-white/70">{t('nav.preferences')}</span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={toggleLocale} className="g-btn g-btn-glass !px-3.5 !py-2.5 !text-xs">
                 <Globe size={14} /> {locale === 'en' ? t('nav.switchToAr') : t('nav.switchToEn')}
@@ -339,7 +339,7 @@ function FullMenu({ onClose, pathname, user, currency, setCurrency }) {
             </div>
           </div>
           <div className="flex flex-col gap-2 text-sm">
-            <span className="g-index text-white/45">{t('nav.talkToUs')}</span>
+            <span className="g-index text-white/70">{t('nav.talkToUs')}</span>
             <a
               href={whatsappHref(listingWhatsAppMessage(pathname))}
               target="_blank"
@@ -374,7 +374,7 @@ function FullMenu({ onClose, pathname, user, currency, setCurrency }) {
                 <FacebookIcon className="h-4 w-4" />
               </a>
             </div>
-            <span className="g-index text-white/55">
+            <span className="g-index text-white/70">
               {t('nav.localTime')} · {time}
             </span>
           </div>

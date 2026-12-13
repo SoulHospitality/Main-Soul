@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-const brandSans = ['"Neue Montreal"', '"General Sans"', 'system-ui', 'sans-serif'];
+// Alexandria draws only the Arabic letters: the Latin faces come first, so English text never uses it.
+const brandSans = ['"Neue Montreal"', '"General Sans"', 'Alexandria', 'system-ui', 'sans-serif'];
 
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],

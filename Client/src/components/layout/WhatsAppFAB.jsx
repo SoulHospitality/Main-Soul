@@ -31,6 +31,9 @@ export default function WhatsAppFAB({ message }) {
         ? listingWhatsAppMessage(pathname)
         : undefined;
   const href = whatsappHref(text);
+  // On phones, listing pages already have WhatsApp in the booking bar and search has the Filters pill at the
+  // bottom; a floating button there only covers prices and the Reserve button.
+  const phoneHidden = pathname.startsWith('/listings/') || pathname === '/search';
   const label = t('fab.whatsapp');
 
   return (
@@ -40,7 +43,7 @@ export default function WhatsAppFAB({ message }) {
       rel="noopener noreferrer"
       aria-label={label}
       title={label}
-      className={`group fixed end-5 bottom-5 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-none backdrop-blur-md transition-[background-color,border-color,color] duration-500 md:end-6 md:bottom-6 md:h-[60px] md:w-[60px] ${
+      className={`group fixed end-5 bottom-5 z-50 ${phoneHidden ? 'hidden md:flex' : 'flex'} h-14 w-14 items-center justify-center rounded-full shadow-none backdrop-blur-md transition-[background-color,border-color,color] duration-500 md:end-6 md:bottom-6 md:h-[60px] md:w-[60px] ${
         withScroll
           ? 'wa-fab--with-scroll border border-white/40 bg-white/10 text-white hover:border-white/60 hover:bg-white/20'
           : 'border border-soul-line/80 bg-white/55 text-[#128C7E] hover:bg-white/80'

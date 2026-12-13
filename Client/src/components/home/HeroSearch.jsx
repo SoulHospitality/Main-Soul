@@ -87,6 +87,7 @@ const HeroSearch = forwardRef(function HeroSearch(_props, forwardedRef) {
             setProjectOpen((o) => !o);
             setGuestOpen(false);
           }}
+          aria-expanded={projectOpen}
           className={`${segment} ${projectOpen ? 'bg-white/15' : 'hover:bg-white/10'}`}
         >
           <span className="g-index text-white/85">{t('home.project')}</span>
@@ -161,11 +162,12 @@ const HeroSearch = forwardRef(function HeroSearch(_props, forwardedRef) {
             setGuestOpen((o) => !o);
             setProjectOpen(false);
           }}
+          aria-expanded={guestOpen}
           className={`${segment} ${guestOpen ? 'bg-white/15' : 'hover:bg-white/10'}`}
         >
           <span className="g-index text-white/85">{t('home.searchGuests')}</span>
           <span className="mt-1 truncate text-[15px] font-medium text-white">
-            {t('common.guestsCount', { count: criteria.guests })}
+            {criteria.guests === 1 ? t('common.guestsCountOne') : t('common.guestsCount', { count: criteria.guests })}
           </span>
         </button>
 
@@ -177,7 +179,7 @@ const HeroSearch = forwardRef(function HeroSearch(_props, forwardedRef) {
                 onClick={() => setCriteria((c) => ({ ...c, guests: Math.max(1, c.guests - 1) }))}
                 disabled={criteria.guests <= 1}
                 className="grid h-11 w-11 place-items-center rounded-full border border-soul-line text-soul-blue transition-colors hover:border-soul-blue hover:bg-soul-blue hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-soul-blue"
-                aria-label="-"
+                aria-label={t('home.decreaseGuests')}
               >
                 <Minus size={16} />
               </button>
@@ -189,7 +191,7 @@ const HeroSearch = forwardRef(function HeroSearch(_props, forwardedRef) {
                 type="button"
                 onClick={() => setCriteria((c) => ({ ...c, guests: c.guests + 1 }))}
                 className="grid h-11 w-11 place-items-center rounded-full border border-soul-line text-soul-blue transition-colors hover:border-soul-blue hover:bg-soul-blue hover:text-white"
-                aria-label="+"
+                aria-label={t('home.increaseGuests')}
               >
                 <Plus size={16} />
               </button>

@@ -9,7 +9,7 @@
 @font-face { font-family: 'Neue Montreal'; font-weight: 700; src: local('Neue Montreal Bold'), local('NeueMontreal-Bold'); }
 
 :root {
-  --font-brand: 'Neue Montreal', 'General Sans', system-ui, sans-serif;
+  --font-brand: 'Neue Montreal', 'General Sans', 'Alexandria', system-ui, sans-serif;
   --soul-blue: #163d68;
   --soul-blue-dark: #0f2c4d;
   --soul-blue-50: #edf1f7;
@@ -38,6 +38,22 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Browser surfaces in the brand palette. In the base layer so a component's own focus style (outline-none plus a
+   border change) still wins; the ring uses currentColor so it shows on both the paper and the navy sections. */
+@layer base {
+  ::selection {
+    background: rgba(22, 61, 104, 0.18);
+  }
+  html {
+    caret-color: #163d68;
+    scrollbar-color: rgba(22, 61, 104, 0.35) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-brand);
   font-weight: 600;
@@ -56,7 +72,7 @@ h1, h2, h3, h4, .font-display {
 /* PMS admin + sales: no royal display type — Outfit everywhere */
 .pms-shell,
 .sales-shell {
-  font-family: 'Outfit', system-ui, sans-serif;
+  font-family: 'Outfit', 'Alexandria', system-ui, sans-serif;
   letter-spacing: 0.01em;
 }
 
@@ -71,7 +87,7 @@ h1, h2, h3, h4, .font-display {
 .sales-shell h3,
 .sales-shell h4,
 .sales-shell .font-display {
-  font-family: 'Outfit', system-ui, sans-serif !important;
+  font-family: 'Outfit', 'Alexandria', system-ui, sans-serif !important;
   letter-spacing: -0.015em;
   font-weight: 600;
   line-height: 1.25;
@@ -113,11 +129,12 @@ h1, h2, h3, h4, .font-display {
   :root { --g-gutter: 2rem; }
 }
 
+/* Arabic is a joined script: any letter-spacing (the tracked labels, the tight display headings) pulls the
+   letters apart, so the Arabic site sets none. */
+html[lang='ar'] *,
 [dir='rtl'] .soul-eyebrow,
 [dir='rtl'] .g-index,
-[dir='rtl'] .g-btn,
-[dir='rtl'] .tracking-royal,
-[dir='rtl'] .tracking-royal-wide {
+[dir='rtl'] .g-btn {
   letter-spacing: 0 !important;
 }
 
@@ -691,7 +708,7 @@ tr.cancelled-row td span[class*="inline-flex"] {
   .page-header { @apply mb-6; }
   .page-title {
     @apply text-2xl sm:text-3xl font-semibold text-soul-blue tracking-tight;
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: 'Outfit', 'Alexandria', system-ui, sans-serif;
   }
   .page-subtitle { @apply text-sm text-soul-muted mt-1; }
 

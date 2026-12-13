@@ -212,7 +212,7 @@ export default function ChatWidget() {
           onClick={() => setOpen(true)}
           aria-label={tr.open}
           title={tr.open}
-          className="fixed bottom-[88px] end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-soul-blue text-white shadow-lg transition hover:scale-105 md:bottom-[96px] md:end-6 md:h-[60px] md:w-[60px]"
+          className={`fixed ${pathname.startsWith('/listings/') ? 'bottom-[136px]' : pathname === '/search' ? 'bottom-5' : 'bottom-[88px]'} end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-soul-blue text-white shadow-lg transition hover:scale-105 md:bottom-[96px] md:end-6 md:h-[60px] md:w-[60px]`}
         >
           <MessageCircle className="h-7 w-7" />
         </button>
@@ -259,7 +259,7 @@ export default function ChatWidget() {
             {chat.bot_typing ? (
               <div className="inline-flex gap-1 rounded-2xl bg-white px-3.5 py-3 shadow-sm" aria-label="typing">
                 {[0, 1, 2].map((i) => (
-                  <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-soul-blue/50" style={{ animationDelay: `${i * 150}ms` }} />
+                  <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-soul-blue/50" style={{ animationDelay: `${i * 150}ms` }} />
                 ))}
               </div>
             ) : null}

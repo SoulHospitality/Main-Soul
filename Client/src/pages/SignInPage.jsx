@@ -41,7 +41,7 @@ export default function SignInPage() {
       imageSrc="/soul-brand/coast-hero-2.jpg"
       eyebrow={staffOnly ? t('auth.staffAccess') : t('auth.letsGetStarted')}
       title={staffOnly ? t('auth.staffPmsTitle') : t('auth.panelTitle')}
-      imageAlt="Soul Hospitality North Coast"
+      imageAlt="Soul Hospitality"
     >
       <div className="mb-8 text-center">
         <img

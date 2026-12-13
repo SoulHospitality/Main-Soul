@@ -39,7 +39,7 @@ export default function ContactPage() {
     <div className="bg-soul-paper">
       <Header />
       <main>
-        <PageHero index="01" eyebrow={t('contact.eyebrow')} lead={t('contact.title')} body={t('contact.subtitle')} compact />
+        <PageHero eyebrow={t('contact.eyebrow')} lead={t('contact.title')} body={t('contact.subtitle')} compact />
 
         <section className="g-shell pb-10">
           <div className="mb-8 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">

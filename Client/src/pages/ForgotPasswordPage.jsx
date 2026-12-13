@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
       imageSrc="/soul-brand/coast-hero-3.jpg"
       eyebrow={t('auth.accountRecovery')}
       title={t('auth.resetPanelTitle')}
-      imageAlt="Soul Hospitality coastal stay"
+      imageAlt="Soul Hospitality"
     >
       <div className="mb-8">
         <p className="soul-eyebrow text-soul-muted">{t('auth.guests')}</p>

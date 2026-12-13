@@ -4,7 +4,6 @@ import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import PartnersSection from '../components/home/PartnersSection';
 import { ArrowDot, PageHero, Reveal, RevealLines, SectionHead } from '../components/ui/Editorial';
-import { brand } from '../theme/brand';
 import { useLocale } from '../context/LocaleContext';
 
 const VALUE_IMAGES = [
@@ -34,7 +33,6 @@ export default function AboutPage() {
 
       <PageHero
         image="/soul-brand/coast-hero-2.jpg"
-        eyebrow={brand.name}
         lead={t('about.titleBefore')}
         em={t('about.titleEm')}
         body={t('about.heroBody')}
@@ -52,8 +50,6 @@ export default function AboutPage() {
 
       <section className="g-shell grid gap-12 py-24 md:py-32 lg:grid-cols-[minmax(0,3fr)_minmax(0,9fr)] lg:gap-16">
         <Reveal className="flex items-center gap-3 self-start text-soul-muted">
-          <span className="g-index">(01)</span>
-          <span className="h-px w-8 bg-soul-blue/25" />
           <span className="g-index">{t('about.storyEyebrow')}</span>
         </Reveal>
         <div>
@@ -80,7 +76,6 @@ export default function AboutPage() {
         <div className="g-shell relative z-[2]">
           <SectionHead
             dark
-            index="02"
             eyebrow={t('about.valuesEyebrow')}
             lead={t('about.valuesTitle')}
           />
@@ -103,13 +98,13 @@ export default function AboutPage() {
                       onFocus={() => setActive(i)}
                       className="grid w-full grid-cols-[2.5rem_1fr] gap-4 py-6 text-start"
                     >
-                      <span className={`g-index pt-3 transition-colors ${on ? 'text-white' : 'text-white/40'}`}>
+                      <span className={`g-index pt-3 transition-colors ${on ? 'text-white' : 'text-white/70'}`}>
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <span>
                         <span
                           className={`g-display block text-[clamp(34px,3.6vw,56px)] transition-all duration-700 ease-soul ${
-                            on ? 'italic text-white' : 'text-white/45'
+                            on ? 'italic text-white' : 'text-white/60'
                           }`}
                         >
                           {item.title}
@@ -119,7 +114,7 @@ export default function AboutPage() {
                             on ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                           }`}
                         >
-                          <span className="overflow-hidden text-[15px] leading-relaxed text-white/65">{item.body}</span>
+                          <span className="overflow-hidden text-[15px] leading-relaxed text-white/80">{item.body}</span>
                         </span>
                       </span>
                     </button>

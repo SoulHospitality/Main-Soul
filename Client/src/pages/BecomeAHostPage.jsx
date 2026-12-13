@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import api from '../api/http';
@@ -51,8 +51,27 @@ const EMPTY = {
   preferredContactTime: '',
 };
 
-const fieldClass =
-  'w-full rounded-2xl border border-soul-line bg-soul-paper px-4 py-3.5 font-sans text-[15px] normal-case tracking-normal text-soul-blue outline-none transition focus:border-soul-blue focus:bg-white disabled:opacity-60';
+const fieldBase =
+  'w-full rounded-2xl border bg-soul-paper px-4 py-3.5 font-sans text-[15px] normal-case tracking-normal text-soul-blue outline-none transition placeholder:text-soul-muted focus:border-soul-blue focus:bg-white disabled:opacity-60';
+const fieldClass = `${fieldBase} border-soul-line`;
+const fieldClassMissing = `${fieldBase} border-rose-400`;
+
+const REQUIRED_FIELDS = [
+  ['fullName', 'owners.fullName'],
+  ['email', 'owners.email'],
+  ['phone', 'owners.phone'],
+  ['destination', 'owners.destination'],
+  ['project', 'owners.project'],
+  ['propertyType', 'owners.propertyType'],
+  ['furnishingStatus', 'owners.furnishing'],
+  ['preferredContactTime', 'owners.contactTime'],
+];
+
+const STEPS = [
+  ['owners.step0Title', 'owners.step0Body'],
+  ['owners.step1Title', 'owners.step1Body'],
+  ['owners.step2Title', 'owners.step2Body'],
+];
 
 export default function BecomeAHostPage() {
   const { t } = useLocale();
@@ -62,6 +81,31 @@ export default function BecomeAHostPage() {
   const [form, setForm] = useState(EMPTY);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState(null);
+  const [showMissing, setShowMissing] = useState(false);
+  const [homes, setHomes] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/units', { params: { status: 'published', listing_type: 'rent', limit: 1 } })
+      .then((r) => {
+        if (!cancelled) setHomes(Number(r.data?.total) || null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const projectCount = useMemo(() => {
+    const all = Object.values(projectsByDestination || {}).flat();
+    return new Set(all.map((p) => String(p).toLowerCase())).size;
+  }, [projectsByDestination]);
+  const stats = [
+    homes ? { value: homes, label: t('home.statHomes') } : null,
+    projectCount ? { value: projectCount, label: t('home.statProjects') } : null,
+    destinations?.length ? { value: destinations.length, label: t('home.statDestinations') } : null,
+  ].filter(Boolean);
 
   const projectOptions = useMemo(() => {
     if (!form.destination || form.destination === 'Other') return [];
@@ -79,24 +123,20 @@ export default function BecomeAHostPage() {
     setStatus(null);
   };
 
-  const canSubmit = useMemo(
-    () =>
-      Boolean(
-        form.fullName.trim() &&
-          form.email.trim() &&
-          form.phone.trim() &&
-          form.destination &&
-          form.project &&
-          form.furnishingStatus &&
-          form.propertyType &&
-          form.preferredContactTime
-      ),
-    [form]
-  );
+  const missing = REQUIRED_FIELDS.filter(([key]) => !String(form[key] || '').trim());
+  const field = (key) => (showMissing && !String(form[key] || '').trim() ? fieldClassMissing : fieldClass);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!canSubmit || submitting) return;
+    if (submitting) return;
+    if (missing.length) {
+      setShowMissing(true);
+      setStatus({
+        type: 'error',
+        message: t('owners.missingFields', { fields: missing.map(([, label]) => t(label)).join(', ') }),
+      });
+      return;
+    }
     setSubmitting(true);
     setStatus(null);
     try {
@@ -112,6 +152,7 @@ export default function BecomeAHostPage() {
         preferred_contact_time: form.preferredContactTime,
       });
       setForm({ ...EMPTY, countryCode: form.countryCode });
+      setShowMissing(false);
       setStatus({
         type: 'success',
         message: t('owners.success'),
@@ -131,8 +172,7 @@ export default function BecomeAHostPage() {
       <Header overHero />
       <main>
         <PageHero
-          image="/soul-brand/coast-hero-2.jpg"
-          eyebrow={t('owners.eyebrow')}
+          image="/soul-brand/coast-hero-3.jpg"
           lead={t('owners.title')}
           body={t('owners.subtitle')}
         >
@@ -145,33 +185,43 @@ export default function BecomeAHostPage() {
         <section id="host-form" className="g-shell scroll-mt-28 py-20 md:py-28">
           <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <div className="flex items-center gap-3 text-soul-muted">
-                <span className="g-index">(01)</span>
-                <span className="h-px w-8 bg-soul-blue/25" />
-                <span className="g-index">{t('owners.eyebrow')}</span>
-              </div>
-              <h2 className="g-display mt-6 text-[clamp(40px,4.6vw,68px)] text-soul-blue">
+              <h2 className="g-display text-[clamp(40px,4.6vw,68px)] text-soul-blue">
                 {t('owners.formTitle')}
               </h2>
               <p className="mt-5 max-w-md text-[15px] leading-[1.8] text-soul-muted">
                 {t('owners.formBody')}
               </p>
-              <ol className="mt-10 border-t border-soul-line">
-                {['owners.bullet0', 'owners.bullet1', 'owners.bullet2'].map((key, i) => (
+              <h3 className="mt-12 text-[15px] font-semibold text-soul-blue">{t('owners.howTitle')}</h3>
+              <ol className="mt-4 border-t border-soul-line">
+                {STEPS.map(([title, body], i) => (
                   <Reveal
                     as="li"
-                    key={key}
+                    key={title}
                     delay={i * 90}
                     className="grid grid-cols-[3rem_1fr] items-baseline gap-4 border-b border-soul-line py-5"
                   >
-                    <span className="g-display text-3xl italic text-soul-blue/40">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="text-[15px] leading-relaxed text-soul-blue">{t(key)}</span>
+                    <span className="g-display font-num text-3xl text-soul-blue/45">{i + 1}</span>
+                    <span>
+                      <span className="block text-[15px] font-semibold text-soul-blue">{t(title)}</span>
+                      <span className="mt-1 block text-[15px] leading-relaxed text-soul-muted">{t(body)}</span>
+                    </span>
                   </Reveal>
                 ))}
               </ol>
+              {stats.length ? (
+                <dl className="mt-10 grid grid-cols-3 gap-4">
+                  {stats.map((st) => (
+                    <div key={st.label}>
+                      <dt className="text-sm text-soul-muted">{st.label}</dt>
+                      <dd className="g-display font-num mt-1 text-[clamp(32px,3.4vw,44px)] text-soul-blue">{st.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </div>
 
             <form
+              noValidate
               onSubmit={handleSubmit}
               className="rounded-[32px] border border-soul-line bg-white p-6 shadow-[0_40px_90px_-60px_rgba(15,44,77,0.55)] sm:p-10"
             >
@@ -182,9 +232,9 @@ export default function BecomeAHostPage() {
                     type="text"
                     autoComplete="name"
                     value={form.fullName}
+                    aria-invalid={showMissing && !String(form.fullName || '').trim()}
                     onChange={setField('fullName')}
-                    className={fieldClass}
-                    required
+                    className={field('fullName')}
                   />
                 </label>
 
@@ -194,9 +244,9 @@ export default function BecomeAHostPage() {
                     type="email"
                     autoComplete="email"
                     value={form.email}
+                    aria-invalid={showMissing && !String(form.email || '').trim()}
                     onChange={setField('email')}
-                    className={fieldClass}
-                    required
+                    className={field('email')}
                   />
                 </label>
 
@@ -213,7 +263,6 @@ export default function BecomeAHostPage() {
                       value={form.countryCode}
                       onChange={setField('countryCode')}
                       className={`${fieldClass} sm:max-w-[11.5rem]`}
-                      required
                     >
                       {COUNTRY_CODES.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -227,9 +276,9 @@ export default function BecomeAHostPage() {
                       autoComplete="tel-national"
                       placeholder={t('owners.phonePh')}
                       value={form.phone}
+                    aria-invalid={showMissing && !String(form.phone || '').trim()}
                       onChange={setField('phone')}
-                      className={fieldClass}
-                      required
+                      className={field('phone')}
                     />
                   </div>
                 </div>
@@ -238,9 +287,9 @@ export default function BecomeAHostPage() {
                   {t('owners.destination')}
                   <select
                     value={form.destination}
+                    aria-invalid={showMissing && !String(form.destination || '').trim()}
                     onChange={setField('destination')}
-                    className={fieldClass}
-                    required
+                    className={field('destination')}
                   >
                     <option value="">{t('owners.selectDestination')}</option>
                     {destinationOptions.map((d) => (
@@ -258,9 +307,9 @@ export default function BecomeAHostPage() {
                   {t('owners.project')}
                   <select
                     value={form.project}
+                    aria-invalid={showMissing && !String(form.project || '').trim()}
                     onChange={setField('project')}
-                    className={fieldClass}
-                    required
+                    className={field('project')}
                     disabled={!form.destination}
                   >
                     <option value="">
@@ -279,9 +328,9 @@ export default function BecomeAHostPage() {
                   {t('owners.propertyType')}
                   <select
                     value={form.propertyType}
+                    aria-invalid={showMissing && !String(form.propertyType || '').trim()}
                     onChange={setField('propertyType')}
-                    className={fieldClass}
-                    required
+                    className={field('propertyType')}
                   >
                     <option value="">{t('owners.selectType')}</option>
                     {UNIT_TYPES.map((type) => (
@@ -296,9 +345,9 @@ export default function BecomeAHostPage() {
                   {t('owners.furnishing')}
                   <select
                     value={form.furnishingStatus}
+                    aria-invalid={showMissing && !String(form.furnishingStatus || '').trim()}
                     onChange={setField('furnishingStatus')}
-                    className={fieldClass}
-                    required
+                    className={field('furnishingStatus')}
                   >
                     <option value="">{t('owners.selectStatus')}</option>
                     {FURNISHING_OPTIONS.map((o) => (
@@ -313,9 +362,9 @@ export default function BecomeAHostPage() {
                   {t('owners.contactTime')}
                   <select
                     value={form.preferredContactTime}
+                    aria-invalid={showMissing && !String(form.preferredContactTime || '').trim()}
                     onChange={setField('preferredContactTime')}
-                    className={fieldClass}
-                    required
+                    className={field('preferredContactTime')}
                   >
                     <option value="">{t('owners.selectTime')}</option>
                     {CONTACT_TIMES.map((c) => (
@@ -342,7 +391,7 @@ export default function BecomeAHostPage() {
 
               <button
                 type="submit"
-                disabled={!canSubmit || submitting}
+                disabled={submitting}
                 className="g-btn g-btn-primary mt-8 w-full !justify-between !py-4 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? t('owners.sending') : t('owners.submit')}
