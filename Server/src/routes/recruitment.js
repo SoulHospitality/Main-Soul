@@ -3,6 +3,7 @@ const { query } = require('../config/db');
 const { upload, attachCloudinaryUrls } = require('../config/cloudinary');
 const { authStaff, requireRoles } = require('../middleware/auth');
 const { cleanSheetInput, hiringSummary } = require('../lib/hiringSheet');
+const { FEEDBACK, cleanScheduleInput, scheduleMonth } = require('../lib/hiringSchedule');
 const { logAudit } = require('../lib/audit');
 
 const router = express.Router();
@@ -374,6 +375,102 @@ router.patch('/sheet/:id', ...staffRecruitment, async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Not found' });
     res.json(await sheetRow(rows[0].id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Hiring schedule: HR's month-by-month interview sheet ──
+
+const SCHEDULE_COLUMNS = `s.id, s.calling_date::text AS calling_date, s.interview_date::text AS interview_date,
+  to_char(s.interview_time, 'HH24:MI') AS interview_time, s.second_interview, s.hr_name, s.full_name, s.title, s.phone,
+  s.source, s.feedback, s.comment, s.salary::float AS salary, s.hiring_date::text AS hiring_date,
+  s.created_by, s.created_at, s.updated_at`;
+
+async function scheduleRow(id) {
+  const { rows } = await query(`SELECT ${SCHEDULE_COLUMNS} FROM hiring_schedule s WHERE s.id = $1`, [id]);
+  return rows[0] || null;
+}
+
+async function allScheduleRows() {
+  const { rows } = await query(
+    `SELECT ${SCHEDULE_COLUMNS} FROM hiring_schedule s
+     ORDER BY COALESCE(s.interview_date, s.calling_date, s.created_at::date), s.interview_time NULLS LAST, s.id
+     LIMIT 10000`
+  );
+  return rows.map((r) => ({ ...r, month: scheduleMonth(r) }));
+}
+
+router.get('/schedule', ...staffRecruitment, async (_req, res, next) => {
+  try {
+    res.json({ items: await allScheduleRows(), feedback: FEEDBACK });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const SCHEDULE_ID = /^\d{1,10}$/;
+
+router.post('/schedule', ...staffRecruitment, async (req, res, next) => {
+  try {
+    const { values, error } = cleanScheduleInput(req.body || {}, { create: true });
+    if (error) return res.status(400).json({ error });
+    const cols = ['created_by', ...Object.keys(values)];
+    const vals = [req.user.id, ...Object.values(values)];
+    const { rows } = await query(
+      `INSERT INTO hiring_schedule (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+      vals
+    );
+    await logAudit({ userId: req.user.id, action: 'HIRING_SCHEDULE_ADD', entityType: 'hiring_schedule', entityId: rows[0].id, details: { name: values.full_name } }).catch(() => {});
+    const row = await scheduleRow(rows[0].id);
+    res.status(201).json({ ...row, month: scheduleMonth(row) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/schedule/:id', ...staffRecruitment, async (req, res, next) => {
+  try {
+    if (!SCHEDULE_ID.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+    const { values, error } = cleanScheduleInput(req.body || {});
+    if (error) return res.status(400).json({ error });
+    const keys = Object.keys(values);
+    if (!keys.length) return res.status(400).json({ error: 'Nothing to change' });
+    const set = keys.map((k, i) => `${k} = $${i + 2}`);
+    const { rows } = await query(
+      `UPDATE hiring_schedule SET ${[...set, 'updated_at = now()'].join(', ')} WHERE id = $1 RETURNING id`,
+      [req.params.id, ...Object.values(values)]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Not found' });
+    const row = await scheduleRow(rows[0].id);
+    res.json({ ...row, month: scheduleMonth(row) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/schedule/:id', ...staffRecruitment, async (req, res, next) => {
+  try {
+    if (!SCHEDULE_ID.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+    const { rows } = await query('DELETE FROM hiring_schedule WHERE id = $1 RETURNING id, full_name', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Not found' });
+    await logAudit({ userId: req.user.id, action: 'HIRING_SCHEDULE_DELETE', entityType: 'hiring_schedule', entityId: rows[0].id, details: { name: rows[0].full_name } }).catch(() => {});
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** The schedule as an Excel workbook that looks like HR's own sheet: one tab per month, purple header, borders. */
+router.get('/schedule/export', ...staffRecruitment, async (req, res, next) => {
+  try {
+    const { buildScheduleWorkbook } = require('../lib/hiringScheduleWorkbook');
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : null;
+    const rows = (await allScheduleRows()).filter((r) => !month || r.month === month);
+    const buf = await buildScheduleWorkbook(rows);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="hiring_schedule_${month || 'all'}.xlsx"`);
+    res.send(buf);
   } catch (err) {
     next(err);
   }
