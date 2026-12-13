@@ -14,9 +14,15 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     cssCodeSplit: true,
+    // The only chunk over the 500 kB default is the Excel library, loaded on demand by staff pages that export
+    // spreadsheets; guests never download it.
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Build helpers (Vite's preload helper, CommonJS interop) get their own tiny chunk; otherwise Rollup can
+          // put them inside a library chunk (it chose jspdf) and every page would download that library.
+          if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) return 'helpers';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('recharts') || id.includes('d3-')) return 'charts';
           if (id.includes('xlsx')) return 'xlsx';

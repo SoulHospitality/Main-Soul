@@ -12,20 +12,23 @@ export default function ListingCard({ listing, carryDates, wishlistMode = false,
   const { t } = useLocale();
   const { has, toggle, remove } = useWishlist();
   const removeFromWishlist = onRemove || remove;
+  // Photos that fail to load (e.g. a Drive file that is not shared) are skipped, so a card never shows a broken image.
+  const [failed, setFailed] = useState(() => new Set());
   const photos = (() => {
     const list = [];
     if (listing.cover_url) list.push(listing.cover_url);
     for (const url of listing.photo_urls || []) {
       if (url && !list.includes(url)) list.push(url);
     }
-    return list.slice(0, 6);
+    return list.filter((url) => !failed.has(url)).slice(0, 6);
   })();
   // Each card downloads the size it shows (sharp on high-resolution screens), in AVIF / WebP at top quality.
   const CARD_WIDTHS = [480, 720, 1080, 1440];
   const photoSrc = (url) => sharpImageUrl(url, { width: 1080, quality: 'auto:good' });
   const photoSrcSet = (url) => sharpImageSrcSet(url, CARD_WIDTHS, { quality: 'auto:good' });
 
-  const [index, setIndex] = useState(0);
+  const [rawIndex, setIndex] = useState(0);
+  const index = photos.length ? rawIndex % photos.length : 0;
   const wpId = getListingWpId(listing);
   const wished = has(wpId);
   const amount = getDisplayPriceEgp(listing);
@@ -77,6 +80,7 @@ export default function ListingCard({ listing, carryDates, wishlistMode = false,
             sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
             className="h-full w-full object-cover"
             draggable={false}
+            onError={() => setFailed((prev) => new Set(prev).add(photos[index]))}
           />
         ) : (
           <div className="grid h-full w-full place-items-center text-sm text-soul-muted">{t('listing.noPhoto')}</div>

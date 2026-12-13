@@ -101,12 +101,23 @@ function YouTubeBackground({ videoId, reduce }) {
       }
     }
 
-    loadYouTube().then(() => {
-      if (cancelled || !slot.current) return;
-      playerRef.current = new window.YT.Player(slot.current, {
-        videoId,
-        host: 'https://www.youtube-nocookie.com',
-        playerVars: playerVars(),
+    // The player is attached only once its frame has loaded: the API messages the frame straight away, and a frame
+    // still on about:blank makes the browser log an origin-mismatch warning on every visit.
+    const frameReady = new Promise((resolve) => {
+      if (!slot.current) return;
+      const params = new URLSearchParams({ ...playerVars(), enablejsapi: 1 });
+      const frame = document.createElement('iframe');
+      frame.src = `https://www.youtube-nocookie.com/embed/${videoId}?${params}`;
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+      frame.title = '';
+      frame.tabIndex = -1;
+      frame.addEventListener('load', () => resolve(frame), { once: true });
+      slot.current.replaceChildren(frame);
+    });
+
+    Promise.all([loadYouTube(), frameReady]).then(([, frame]) => {
+      if (cancelled || !frame) return;
+      playerRef.current = new window.YT.Player(frame, {
         events: {
           onReady: (event) => {
             event.target.mute();

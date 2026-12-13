@@ -243,6 +243,9 @@ export default function ListingDetailPage() {
     }
   };
 
+  // Photos that fail to load (e.g. a Drive file that is not shared) drop out of the gallery.
+  const [failedPhotos, setFailedPhotos] = useState(() => new Set());
+  const dropPhoto = (url) => setFailedPhotos((prev) => new Set(prev).add(url));
   const photos = useMemo(() => {
     if (!unit) return [];
     const list = [];
@@ -250,8 +253,10 @@ export default function ListingDetailPage() {
     for (const url of unit.photo_urls || []) {
       if (url && !list.includes(url)) list.push(url);
     }
-    return list.map((url, i) => optimizeImageUrl(url, { width: i === 0 ? 1400 : 800 }));
-  }, [unit]);
+    return list
+      .map((url, i) => optimizeImageUrl(url, { width: i === 0 ? 1400 : 800 }))
+      .filter((url) => !failedPhotos.has(url));
+  }, [unit, failedPhotos]);
 
   const facilities = useMemo(() => (unit ? parseFacilities(unit) : []), [unit]);
   const amenities = unit?.amenities || [];
@@ -367,6 +372,7 @@ export default function ListingDetailPage() {
                 >
                   <img
                     src={photos[0]}
+                    onError={() => dropPhoto(photos[0])}
                     alt={unit.title}
                     fetchPriority="high"
                     decoding="async"
@@ -382,6 +388,7 @@ export default function ListingDetailPage() {
                   >
                     <img
                       src={p}
+                      onError={() => dropPhoto(p)}
                       alt={t('listing.photoAlt', { title: unit.title, n: i + 2 })}
                       loading="lazy"
                       decoding="async"
@@ -399,6 +406,7 @@ export default function ListingDetailPage() {
                   >
                     <img
                       src={p}
+                      onError={() => dropPhoto(p)}
                       alt={i === 0 ? unit.title : t('listing.photoAlt', { title: unit.title, n: i + 1 })}
                       loading={i === 0 ? 'eager' : 'lazy'}
                       decoding="async"
@@ -677,6 +685,7 @@ export default function ListingDetailPage() {
                 <img
                   key={p}
                   src={p}
+                  onError={() => dropPhoto(p)}
                   alt={t('listing.photoAlt', { title: unit.title, n: i + 1 })}
                   loading={i < 4 ? 'eager' : 'lazy'}
                   className="w-full break-inside-avoid rounded-[20px]"
