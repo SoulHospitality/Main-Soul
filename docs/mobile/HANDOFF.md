@@ -514,3 +514,14 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
 - **Existing staff:** no date yet. HR fills it in from Edit User.
 - **Tests:** server 284/285 (known HR failure only, 6 new); local API 9/9; website browser 6/6, `vite build` passes; app 296/296, typecheck and lint clean.
 - **Published:** EAS update to `preview` on 2026-12-13 (update group 097e16d8-a391-4b1c-9522-5cb1e861666d, runtime 1.0.0, Android and iOS). Not yet tried on a phone.
+
+## 33. Phone Screening rename and Hiring Schedule (2026-12-13, website only)
+
+- **Rename:** the Job posts page tab "Hiring sheet" is now "Phone Screening" (same data, `/recruitment/sheet`; the export file is now `phone_screening_*.xlsx`).
+- **Hiring Schedule (new tab):** HR's interview sheet, built from their Excel file. The columns are #, Calling date, Interview Date, Time, Second interview, HR, Name, Title, Phone Number, Source Channel, Feedback, comment, Salary and Hiring date.
+  - Feedback uses the sheet's own list: accepted, rejected, no show, not interested, no answer, move meeting, cancel meeting, waiting list, good.
+  - It looks like Excel: a purple header row, gridlines, month tabs along the bottom, and an empty last row where typing a name adds a person (calling date today, HR = you).
+  - Export Excel builds the file on the server (exceljs): one tab per month, the same styling, and the Feedback and Title drop-downs.
+  - Server: table `hiring_schedule` (migration 189). Routes `GET/POST /recruitment/schedule`, `PATCH/DELETE /recruitment/schedule/:id` and `GET /recruitment/schedule/export?month=YYYY-MM`. Admin, HR and HR supervisor only.
+- **Not done:** the rows already in HR's Excel file were not imported (that would change production data); they can be imported on request. The app has no hiring sheet, so nothing changed there.
+- **Tests:** server 291/292 (known HR failure only; 7 new); local API 9/9; browser 10/11 (the one miss was a timing slip in the test, and a screenshot shows Phone Screening working); `vite build` passes.

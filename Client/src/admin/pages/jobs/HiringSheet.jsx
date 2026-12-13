@@ -9,7 +9,7 @@ import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import SearchFilter from '../../components/ui/SearchFilter';
 
 /**
- * Hiring sheet: every careers-page applicant lands here automatically; HR adds headhunted candidates
+ * Phone Screening (was "Hiring sheet"): every careers-page applicant lands here automatically; HR adds headhunted candidates
  * and fills in status, feedback and dates. The figures at the top are worked out on the server.
  */
 
@@ -114,12 +114,13 @@ function Summary({ s }) {
 }
 
 /** A sheet cell that saves when you leave it (only if the value changed). */
-function Cell({ value, onSave, type = 'text', className = '', placeholder = '', label, multiline = false }) {
+export function Cell({ value, onSave, type = 'text', className = '', placeholder = '', label, multiline = false, list }) {
   const [draft, setDraft] = useState(null);
   const shown = draft ?? (value ?? '');
   const props = {
     value: shown,
     placeholder,
+    list,
     'aria-label': label,
     title: shown ? String(shown) : label,
     onChange: (e) => setDraft(e.target.value),
@@ -238,8 +239,8 @@ export default function HiringSheet({ jobs = [] }) {
       'Job post': r.job_title || '',
     }));
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet), 'Hiring sheet');
-    XLSX.writeFile(wb, `hiring_sheet_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet), 'Phone Screening');
+    XLSX.writeFile(wb, `phone_screening_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   if (isLoading) return <LoadingSpinner />;
@@ -454,7 +455,7 @@ export default function HiringSheet({ jobs = [] }) {
         onClose={() => setToDelete(null)}
         onConfirm={() => remove.mutate(toDelete.id)}
         title="Remove candidate"
-        message={toDelete ? `Remove ${toDelete.full_name} from the hiring sheet? This can't be undone.` : ''}
+        message={toDelete ? `Remove ${toDelete.full_name} from phone screening? This can't be undone.` : ''}
         confirmText="Remove"
         danger
         loading={remove.isPending}
