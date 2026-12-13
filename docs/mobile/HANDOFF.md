@@ -525,3 +525,15 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
   - Server: table `hiring_schedule` (migration 189). Routes `GET/POST /recruitment/schedule`, `PATCH/DELETE /recruitment/schedule/:id` and `GET /recruitment/schedule/export?month=YYYY-MM`. Admin, HR and HR supervisor only.
 - **Not done:** the rows already in HR's Excel file were not imported (that would change production data); they can be imported on request. The app has no hiring sheet, so nothing changed there.
 - **Tests:** server 291/292 (known HR failure only; 7 new); local API 9/9; browser 10/11 (the one miss was a timing slip in the test, and a screenshot shows Phone Screening working); `vite build` passes.
+
+## 34. HR sheets fit the screen, Phone Screening matches the schedule, Excel import (2026-12-13, website only)
+
+- **Fit:** both sheets use percentage column widths and compact date/time cells (shown as 2-8-2026; a click opens the picker), so they fit at 1280px and wider with no sideways scrolling.
+- **Phone Screening now looks like the Hiring Schedule:** purple header, gridlines, # column, and an empty last row (type a name). It gains two columns from HR's "data banks" sheet: HR and Source Channel (migration 190). The "Add candidate" form (with CV) is still there.
+- **Import Excel (both tabs):** `POST /recruitment/import` takes HR's workbook.
+  - The month tabs go to the Hiring Schedule, and "data banks" goes to Phone Screening. Other tabs (the "Request" hiring plan) are ignored.
+  - People already in the sheets are skipped. People listed twice in the file are merged, and the later copy's values win.
+  - Mistyped years (2025 or 2926 in the August 2026 tab) get the tab's year, and the comment notes the change.
+  - Unknown feedback, text salaries and bad phone numbers move into the comment, so nothing is lost.
+- **From HR's file:** 151 interview rows (August 60, September 45, October 13, November 32, and one without a date) and 156 Phone Screening candidates.
+- **Tests:** server 295/296 (known HR failure only); local import 7/7 (non-HR refused, re-import adds nothing); browser fit 13/13 at 1280 and 1440px; `vite build` passes.

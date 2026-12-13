@@ -7,10 +7,13 @@ import api from '../../api/axios';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import SearchFilter from '../../components/ui/SearchFilter';
+import { useAuth } from '../../context/AuthContext';
+import { Cell, ImportWorkbookButton, NewRowInput, PickerCell, SHEET_TABLE, TD, TH } from './SheetGrid';
+import { SOURCES, TITLES } from './HiringSchedule';
 
 /**
  * Phone Screening (was "Hiring sheet"): every careers-page applicant lands here automatically; HR adds headhunted candidates
- * and fills in status, feedback and dates. The figures at the top are worked out on the server.
+ * and fills in status, feedback and dates. Laid out like the Hiring Schedule (HR's Excel look) and fits the screen. The figures at the top are worked out on the server.
  */
 
 const HR_STATUSES = ['Pending', 'Accepted', 'Rejected'];
@@ -23,7 +26,27 @@ const SOURCE_LABEL = { website: 'Website', headhunted: 'Headhunted' };
 const EMPTY_NEW = {
   full_name: '', phone: '', email: '', current_title: '', department: '', company: '',
   current_salary: '', expected_salary: '', hr_status: 'Pending', source: 'headhunted', feedback: '', sheet_date: '',
+  hr_name: '', source_channel: '',
 };
+
+// Percentage widths, so the sheet fits the screen (same look as the Hiring Schedule).
+const SHEET_COLS = [
+  ['#', '#', 'w-[3%]'],
+  ['date', 'Date', 'w-[7.5%]'],
+  ['hr', 'HR', 'w-[5%]'],
+  ['name', 'Name', 'w-[10.5%]'],
+  ['title', 'Title', 'w-[8.5%]'],
+  ['phone', 'Phone Number', 'w-[8.5%]'],
+  ['email', 'Email', 'w-[8%]'],
+  ['company', 'Company', 'w-[6.5%]'],
+  ['department', 'Department', 'w-[6.5%]'],
+  ['channel', 'Source Channel', 'w-[7%]'],
+  ['now', 'Salary now', 'w-[5.5%]', 'Current salary, EGP a month'],
+  ['wants', 'Salary wants', 'w-[5.5%]', 'Expected salary, EGP a month'],
+  ['status', 'HR status', 'w-[7%]'],
+  ['feedback', 'Feedback', 'w-[8%]'],
+  ['cv', 'CV', 'w-[3%]'],
+];
 
 const egp = (n) => (n == null || n === '' ? '—' : `EGP ${Math.round(Number(n)).toLocaleString('en-US')}`);
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -113,39 +136,9 @@ function Summary({ s }) {
   );
 }
 
-/** A sheet cell that saves when you leave it (only if the value changed). */
-export function Cell({ value, onSave, type = 'text', className = '', placeholder = '', label, multiline = false, list }) {
-  const [draft, setDraft] = useState(null);
-  const shown = draft ?? (value ?? '');
-  const props = {
-    value: shown,
-    placeholder,
-    list,
-    'aria-label': label,
-    title: shown ? String(shown) : label,
-    onChange: (e) => setDraft(e.target.value),
-    onBlur: () => {
-      if (draft !== null && String(draft) !== String(value ?? '')) onSave(draft);
-      setDraft(null);
-    },
-    onKeyDown: (e) => {
-      if (e.key === 'Enter' && !(multiline && e.shiftKey)) {
-        e.preventDefault();
-        e.currentTarget.blur();
-      }
-      if (e.key === 'Escape') {
-        setDraft(null);
-        e.currentTarget.blur();
-      }
-    },
-    className: `block w-full min-w-0 ${multiline ? '' : 'truncate'} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm placeholder:text-slate-300 hover:border-slate-200 focus:border-soul-blue focus:bg-white focus:outline-none ${className}`,
-  };
-  if (multiline) return <textarea rows={3} {...props} className={`${props.className} resize-none`} />;
-  return <input type={type} {...props} />;
-}
-
 export default function HiringSheet({ jobs = [] }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [status, setStatus] = useState('');
@@ -193,6 +186,21 @@ export default function HiringSheet({ jobs = [] }) {
     onError: (err) => toast.error(err.response?.data?.error || 'Could not add the candidate'),
   });
 
+  // The empty last row: a name is enough; HR is you, the date is today.
+  const quickAdd = useMutation({
+    mutationFn: (full_name) => {
+      const fd = new FormData();
+      fd.append('full_name', full_name);
+      fd.append('source', 'headhunted');
+      fd.append('sheet_date', new Date().toLocaleDateString('en-CA'));
+      const me = (user?.full_name || '').split(' ')[0];
+      if (me) fd.append('hr_name', me);
+      return api.post('/recruitment/sheet', fd).then((r) => r.data);
+    },
+    onSuccess: refresh,
+    onError: (err) => toast.error(err.response?.data?.error || 'Could not add the candidate'),
+  });
+
   const remove = useMutation({
     mutationFn: (id) => api.delete(`/recruitment/applications/${id}`),
     onSuccess: () => {
@@ -215,7 +223,7 @@ export default function HiringSheet({ jobs = [] }) {
     const term = search.trim().toLowerCase();
     if (!term) return true;
     const digits = term.replace(/\D/g, '');
-    const text = [r.full_name, r.email, r.current_title, r.department, r.company, r.job_title, r.feedback].join(' ').toLowerCase();
+    const text = [r.full_name, r.email, r.current_title, r.department, r.company, r.job_title, r.feedback, r.hr_name, r.source_channel].join(' ').toLowerCase();
     return text.includes(term) || (digits.length >= 4 && String(r.phone || '').replace(/\D/g, '').includes(digits));
   });
 
@@ -232,7 +240,8 @@ export default function HiringSheet({ jobs = [] }) {
       Company: r.company || '',
       'Current salary': r.current_salary ?? '',
       'Expected salary': r.expected_salary ?? '',
-      Source: SOURCE_LABEL[r.source] || r.source,
+      HR: r.hr_name || '',
+      'Source channel': r.source_channel || SOURCE_LABEL[r.source] || r.source,
       'HR status': r.hr_status,
       Feedback: r.feedback || '',
       CV: r.resume_url || '',
@@ -275,9 +284,10 @@ export default function HiringSheet({ jobs = [] }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">
-          {filtered.length} of {rows.length} candidates · click any value to edit it; it saves when you click away
+          {filtered.length} of {rows.length} candidates · click any cell to edit it; it saves when you click away
         </p>
         <div className="flex gap-2">
+          <ImportWorkbookButton />
           <button type="button" className="btn-secondary" onClick={exportExcel} disabled={!filtered.length}>
             <Download className="h-4 w-4" />
             Export Excel
@@ -313,6 +323,8 @@ export default function HiringSheet({ jobs = [] }) {
               </datalist>
             </label>
             <label className="text-xs text-slate-500">Company{field('company')}</label>
+            <label className="text-xs text-slate-500">HR{field('hr_name')}</label>
+            <label className="text-xs text-slate-500">Source channel{field('source_channel', { list: 'schedule-sources' })}</label>
             <label className="text-xs text-slate-500">Current salary (EGP){field('current_salary', { type: 'number', min: 0 })}</label>
             <label className="text-xs text-slate-500">Expected salary (EGP){field('expected_salary', { type: 'number', min: 0 })}</label>
             <label className="text-xs text-slate-500">
@@ -346,106 +358,81 @@ export default function HiringSheet({ jobs = [] }) {
         </form>
       ) : null}
 
-      {/* Fits the page: related fields share a column (stacked), every field still edits in place. */}
-      <div className="table-wrapper">
-        <table className="table w-full table-fixed text-sm [&_td]:!px-1.5 [&_td]:!py-2 [&_th]:!px-2">
+      <datalist id="schedule-titles">{TITLES.map((t) => <option key={t} value={t} />)}</datalist>
+      <datalist id="schedule-sources">{SOURCES.map((x) => <option key={x} value={x} />)}</datalist>
+      <datalist id="hiring-departments-cells">{departments.map((d) => <option key={d} value={d} />)}</datalist>
+
+      {/* Same look as the Hiring Schedule: purple header, gridlines, fits the screen. */}
+      <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+        <table className={SHEET_TABLE}>
           <colgroup>
-            <col className="w-[11%]" />
-            <col className="w-[18%]" />
-            <col className="w-[14%]" />
-            <col className="w-[10%]" />
-            <col className="w-[12%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[11%]" />
-            <col className="w-[4%]" />
+            {SHEET_COLS.map(([k, , w]) => <col key={k} className={w} />)}
           </colgroup>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Candidate</th>
-              <th>Current role</th>
-              <th>Department</th>
-              <th className="!text-right" title="Monthly, EGP">Salary</th>
-              <th>Source</th>
-              <th>HR status</th>
-              <th>Feedback</th>
-              <th>CV</th>
+              {SHEET_COLS.map(([k, label, , hint]) => <th key={k} className={TH} title={hint}>{label}</th>)}
             </tr>
           </thead>
-          <tbody>
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="py-10 text-center text-slate-400">
-                  {rows.length ? 'No candidates match these filters.' : 'No candidates yet. Applicants from the careers page appear here, or add one.'}
+          <tbody className="text-center">
+            {filtered.map((r, i) => (
+              <tr key={r.id} className="hover:bg-violet-50/40">
+                <td className={`${TD} bg-slate-50 tabular-nums text-slate-500`}>{i + 1}</td>
+                <td className={TD}><PickerCell label="Date" value={r.sheet_date} onSave={set(r.id, 'sheet_date')} /></td>
+                <td className={TD}><Cell label="HR" value={r.hr_name} onSave={set(r.id, 'hr_name')} className="text-center" /></td>
+                <td className={TD}>
+                  <Cell label="Name" value={r.full_name} onSave={set(r.id, 'full_name')} className="text-center font-medium text-slate-900" />
+                </td>
+                <td className={TD}><Cell label="Title" value={r.current_title} onSave={set(r.id, 'current_title')} list="schedule-titles" placeholder={r.job_title ? `for ${r.job_title}` : ''} className="text-center" /></td>
+                <td className={TD}><Cell type="tel" label="Phone number" value={r.phone} onSave={set(r.id, 'phone')} className="text-center tabular-nums" /></td>
+                <td className={TD}><Cell type="email" label="Email" value={r.email} onSave={set(r.id, 'email')} className="text-center" /></td>
+                <td className={TD}><Cell label="Company" value={r.company} onSave={set(r.id, 'company')} className="text-center" /></td>
+                <td className={TD}><Cell label="Department" value={r.department} onSave={set(r.id, 'department')} list="hiring-departments-cells" className="text-center" /></td>
+                <td className={TD}>
+                  <Cell label="Source channel" value={r.source_channel} onSave={set(r.id, 'source_channel')} list="schedule-sources" placeholder={SOURCE_LABEL[r.source] || ''} className="text-center" />
+                </td>
+                <td className={TD}><Cell type="number" label="Current salary" value={r.current_salary} onSave={set(r.id, 'current_salary')} className="text-center tabular-nums text-slate-600" /></td>
+                <td className={TD}><Cell type="number" label="Expected salary" value={r.expected_salary} onSave={set(r.id, 'expected_salary')} className="text-center font-semibold tabular-nums" /></td>
+                <td className={TD}>
+                  <select
+                    className={`w-full appearance-none rounded-full border px-0.5 py-0.5 text-center text-[11px] font-semibold ${STATUS_CLASS[r.hr_status] || ''}`}
+                    value={r.hr_status}
+                    onChange={(e) => set(r.id, 'hr_status')(e.target.value)}
+                    aria-label={`HR status for ${r.full_name}`}
+                  >
+                    {HR_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </select>
+                </td>
+                <td className={TD}><Cell label="Feedback" value={r.feedback} onSave={set(r.id, 'feedback')} placeholder="—" className="text-center" /></td>
+                <td className={TD}>
+                  <div className="flex items-center justify-center gap-1">
+                    {r.resume_url ? (
+                      <a href={r.resume_url} target="_blank" rel="noreferrer" className="text-soul-blue hover:text-soul-blue/70" title="Open CV" aria-label={`Open ${r.full_name}'s CV`}>
+                        <FileText className="h-3.5 w-3.5" />
+                      </a>
+                    ) : null}
+                    <button type="button" className="rounded text-slate-400 hover:text-red-600" onClick={() => setToDelete(r)} aria-label={`Remove ${r.full_name}`} title="Remove">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </td>
               </tr>
-            ) : (
-              filtered.map((r) => (
-                <tr key={r.id} className="align-top">
-                  <td><Cell type="date" label="Date" value={r.sheet_date} onSave={set(r.id, 'sheet_date')} className="!px-0.5 text-xs tabular-nums" /></td>
-                  <td>
-                    <Cell label="Candidate name" value={r.full_name} onSave={set(r.id, 'full_name')} className="font-medium text-slate-900" />
-                    <Cell type="tel" label="Phone number" value={r.phone} onSave={set(r.id, 'phone')} placeholder="Phone" className="text-xs text-slate-600" />
-                    <Cell type="email" label="Email" value={r.email} onSave={set(r.id, 'email')} placeholder="Email" className="text-xs text-slate-600" />
-                    {r.job_title ? <p className="truncate px-1.5 text-[11px] text-slate-400" title={r.job_title}>for {r.job_title}</p> : null}
-                  </td>
-                  <td>
-                    <Cell label="Current title" value={r.current_title} onSave={set(r.id, 'current_title')} placeholder="Title" />
-                    <Cell label="Company" value={r.company} onSave={set(r.id, 'company')} placeholder="Company" className="text-xs text-slate-600" />
-                  </td>
-                  <td><Cell label="Department" value={r.department} onSave={set(r.id, 'department')} className="text-xs" /></td>
-                  <td>
-                    <div className="flex items-center gap-1">
-                      <span className="w-8 shrink-0 text-[10px] text-slate-400">Now</span>
-                      <Cell type="number" label="Current salary" value={r.current_salary} onSave={set(r.id, 'current_salary')} className="!px-0.5 text-right text-xs tabular-nums text-slate-600" />
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="w-8 shrink-0 text-[10px] text-slate-400">Wants</span>
-                      <Cell type="number" label="Expected salary" value={r.expected_salary} onSave={set(r.id, 'expected_salary')} className="!px-0.5 text-right text-xs font-semibold tabular-nums text-slate-900" />
-                    </div>
-                  </td>
-                  <td>
-                    <select
-                      className="w-full appearance-none truncate rounded-md border border-transparent bg-transparent px-1 py-1 text-xs hover:border-slate-200"
-                      value={r.source}
-                      onChange={(e) => set(r.id, 'source')(e.target.value)}
-                      aria-label={`Source for ${r.full_name}`}
-                    >
-                      <option value="website">Website</option>
-                      <option value="headhunted">Headhunted</option>
-                    </select>
-                  </td>
-                  <td>
-                    <select
-                      className={`w-full appearance-none rounded-full border px-1 py-1 text-center text-xs font-semibold ${STATUS_CLASS[r.hr_status] || ''}`}
-                      value={r.hr_status}
-                      onChange={(e) => set(r.id, 'hr_status')(e.target.value)}
-                      aria-label={`HR status for ${r.full_name}`}
-                    >
-                      {HR_STATUSES.map((st) => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td><Cell multiline label="Feedback" value={r.feedback} onSave={set(r.id, 'feedback')} placeholder="Add feedback" className="text-xs" /></td>
-                  <td>
-                    <div className="flex flex-col items-start gap-2">
-                      {r.resume_url ? (
-                        <a href={r.resume_url} target="_blank" rel="noreferrer" className="text-soul-blue hover:text-soul-blue/70" title="Open CV" aria-label={`Open ${r.full_name}'s CV`}>
-                          <FileText className="h-4 w-4" />
-                        </a>
-                      ) : (
-                        <span className="text-slate-300" title="No CV">—</span>
-                      )}
-                      <button type="button" className="rounded text-slate-400 hover:text-red-600" onClick={() => setToDelete(r)} aria-label={`Remove ${r.full_name}`} title="Remove">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
+            ))}
+            {filtered.length === 0 && rows.length > 0 ? (
+              <tr>
+                <td colSpan={SHEET_COLS.length} className={`${TD} py-6 text-slate-400`}>No candidates match these filters.</td>
+              </tr>
+            ) : null}
+            {/* The empty row at the bottom, as in Excel: type a name to add someone. */}
+            <tr>
+              <td className={`${TD} bg-slate-50 text-slate-400`}>{filtered.length + 1}</td>
+              <td className={`${TD} text-left text-[11px] text-slate-400`} colSpan={2}>
+                <span className="px-1">New row: today, HR you</span>
+              </td>
+              <td className={TD}>
+                <NewRowInput busy={quickAdd.isPending} onAdd={(name, done) => quickAdd.mutate(name, { onSuccess: done })} />
+              </td>
+              <td className={TD} colSpan={SHEET_COLS.length - 4} />
+            </tr>
           </tbody>
         </table>
       </div>
