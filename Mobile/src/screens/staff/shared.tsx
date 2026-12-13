@@ -140,6 +140,7 @@ export function ListRow({
   onPress,
   accessibilityLabel,
   pmsBadge = false,
+  tags,
 }: {
   title: string;
   subtitle?: string;
@@ -155,11 +156,13 @@ export function ListRow({
   accessibilityLabel?: string;
   /** Show the badge as a PMS status capsule (dot + tint) instead of the app badge. */
   pmsBadge?: boolean;
+  /** Short labels right under the title (for a chat: channel, who they are, lead status). */
+  tags?: { tone: Tone; label: string }[];
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? [title, subtitle, badge?.label, unread ? `${unread} unread` : ''].filter(Boolean).join(', ')}
+      accessibilityLabel={accessibilityLabel ?? [title, ...(tags ?? []).map((t) => t.label), subtitle, badge?.label, unread ? `${unread} unread` : ''].filter(Boolean).join(', ')}
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -189,6 +192,13 @@ export function ListRow({
             </AppText>
           ) : null}
         </View>
+        {tags?.length ? (
+          <View style={styles.rowTags}>
+            {tags.map((t) => (
+              <PmsStatus key={t.label} tone={t.tone} label={t.label} />
+            ))}
+          </View>
+        ) : null}
         {subtitle ? (
           <AppText variant="meta" numberOfLines={2}>
             {subtitle}
@@ -425,6 +435,7 @@ const styles = StyleSheet.create({
   },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   rowBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxs, marginTop: spacing.xxs + 2 },
+  rowTags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxs, marginTop: spacing.xxs, marginBottom: spacing.xxs },
   pressed: { backgroundColor: colors.surfaceSelected },
   iconTile: { width: sizes.avatar - 4, height: sizes.avatar - 4, borderRadius: radii.md, backgroundColor: colors.surfaceSelected, alignItems: 'center', justifyContent: 'center' },
   metaUnread: { color: colors.primary },

@@ -44,14 +44,16 @@ export const CHAT_STATUS: Record<ChatStatus, { tone: Tone; text: string }> = {
 
 const CHANNEL_ICON: Record<string, IconName> = { whatsapp: 'logo-whatsapp', instagram: 'logo-instagram', messenger: 'logo-facebook', website: 'globe-outline', email: 'mail' };
 
-type Queue = 'mine' | 'unassigned' | 'open';
+/** "All" is every chat the person can see: open, waiting, snoozed and closed. */
+type Queue = 'mine' | 'unassigned' | 'all';
 const QUEUES: { key: Queue; text: string }[] = [
   { key: 'mine', text: 'Mine' },
   { key: 'unassigned', text: 'Unassigned' },
-  { key: 'open', text: 'All open' },
+  { key: 'all', text: 'All' },
 ];
+/** The first chip is "no state filter": open chats in Mine/Unassigned, everything in All. */
 const STATES: { key: InboxState | undefined; text: string }[] = [
-  { key: undefined, text: 'All' },
+  { key: undefined, text: 'Active' },
   { key: 'unread', text: 'Unread' },
   { key: 'needs_reply', text: 'Needs reply' },
   { key: 'overdue', text: 'Overdue' },
@@ -60,6 +62,19 @@ const STATES: { key: InboxState | undefined; text: string }[] = [
 
 type Stage = NonNullable<InboxMe['stages']>[number];
 const NOT_A_LEAD = CHAT_TYPES.filter((t) => t !== 'sales_lead');
+
+const CHANNEL_NAME: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', website: 'Website chat', email: 'Email' };
+
+/** What a chat is at a glance: the channel, who the person is, and their lead status. */
+function chatTags(c: ConversationRow, stages: Stage[]): { tone: Tone; label: string }[] {
+  const tags: { tone: Tone; label: string }[] = [{ tone: 'neutral', label: CHANNEL_NAME[c.channel_kind] ?? label(c.channel_kind) }];
+  tags.push(c.type === 'unknown' ? { tone: 'warning', label: 'Unclassified' } : { tone: 'neutral', label: label(c.type) });
+  if (c.stage_key) {
+    const st = stages.find((x) => x.key === c.stage_key);
+    tags.push({ tone: st?.kind === 'won' ? 'success' : st?.kind === 'lost' ? 'danger' : 'warning', label: st?.name_en ?? label(c.stage_key) });
+  }
+  return tags;
+}
 
 /** What a chat is, in one word: its lead status for sales chats, otherwise who the person is. */
 function chatStatusLabel(type: ChatType, stageKey: string | null | undefined, stages: Stage[]): string {
@@ -104,7 +119,7 @@ function InboxList() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 400);
   const q: ConversationQuery = {
-    view: queue === 'mine' ? 'mine' : 'open',
+    view: queue === 'mine' ? 'mine' : queue === 'all' ? 'all' : 'open',
     ...(queue === 'unassigned' ? { assigned: 'none' as const } : {}),
     ...(state ? { state } : {}),
     ...(unclassified ? { type: 'unknown' as const } : {}),
@@ -117,7 +132,7 @@ function InboxList() {
     return <EmptyState icon="chatbubbles-outline" title="Inbox not set up for you" message="Your account isn't on the inbox team yet. Ask your manager to add you." />;
   }
   const counts = list.data?.counts;
-  const queueCount: Record<Queue, number | undefined> = { mine: counts?.mine, unassigned: counts?.unassigned, open: counts?.open };
+  const queueCount: Record<Queue, number | undefined> = { mine: counts?.mine, unassigned: counts?.unassigned, all: undefined };
   const items = list.data?.items ?? [];
 
   return (
@@ -145,7 +160,8 @@ function InboxList() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {STATES.map((x) => {
               const n = x.key ? counts?.states?.[x.key] : undefined;
-              return <Chip key={x.text} label={n ? `${x.text} ${n}` : x.text} selected={state === x.key} onPress={() => setState(x.key)} />;
+              const text = !x.key && queue === 'all' ? 'Everything' : x.text;
+              return <Chip key={x.key ?? 'any'} label={n ? `${text} ${n}` : text} selected={state === x.key} onPress={() => setState(x.key)} />;
             })}
             <Chip label="Unclassified" selected={unclassified} onPress={() => setUnclassified((v) => !v)} />
           </ScrollView>
@@ -166,14 +182,14 @@ function InboxList() {
 }
 
 function ConversationListRow({ c, stages, onPress }: { c: ConversationRow; stages: Stage[]; onPress: () => void }) {
-  const who = c.assignees?.length ? c.assignees.map((a) => a.name).join(', ') : 'Unassigned';
-  const what = chatStatusLabel(c.type, c.stage_key, stages);
+  const who = c.assignees?.length ? c.assignees.map((a) => a.name).join(', ') : c.status === 'closed' ? '' : 'Unassigned';
   return (
     <ListRow
       avatar={c.customer_name || c.phone || 'Guest'}
       avatarBadge={CHANNEL_ICON[c.channel_kind] ?? 'chatbubble'}
       title={c.customer_name || c.phone || `Chat #${c.id}`}
-      subtitle={[c.last_message_preview, `${what} · ${label(c.channel_kind)} · ${who}`].filter(Boolean).join('\n')}
+      tags={chatTags(c, stages)}
+      subtitle={[c.last_message_preview, who].filter(Boolean).join('\n')}
       meta={timeAgo(c.last_message_at)}
       badge={toBadge(c.status)}
       unread={Number(c.unread_count) || 0}
