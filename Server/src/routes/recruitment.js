@@ -311,7 +311,7 @@ router.delete('/applications/:id', ...staffRecruitment, async (req, res, next) =
 
 const SHEET_COLUMNS = `a.id, a.job_id, a.full_name, a.email, a.phone, a.resume_url, a.current_title, a.department, a.company,
   a.current_salary::float AS current_salary, a.expected_salary::float AS expected_salary, a.hr_status, a.feedback,
-  a.sheet_date::text AS sheet_date, a.source, a.created_at, a.updated_at, a.created_by,
+  a.sheet_date::text AS sheet_date, a.source, a.hr_name, a.source_channel, a.created_at, a.updated_at, a.created_by,
   j.title AS job_title, su.full_name AS created_by_name`;
 
 async function sheetRow(id) {
@@ -456,6 +456,28 @@ router.delete('/schedule/:id', ...staffRecruitment, async (req, res, next) => {
     if (!rows[0]) return res.status(404).json({ error: 'Not found' });
     await logAudit({ userId: req.user.id, action: 'HIRING_SCHEDULE_DELETE', entityType: 'hiring_schedule', entityId: rows[0].id, details: { name: rows[0].full_name } }).catch(() => {});
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Import HR's hiring workbook: month tabs go to the schedule, the "data banks" tab to Phone Screening. */
+const workbookUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+router.post('/import', ...staffRecruitment, workbookUpload.single('file'), async (req, res, next) => {
+  try {
+    const file = req.file;
+    if (!file || !/\.xlsx$/i.test(file.originalname || '')) return res.status(400).json({ error: 'Upload the hiring Excel file (.xlsx)' });
+    const { parseHiringWorkbook, importHiringData } = require('../lib/hiringImport');
+    let parsed;
+    try {
+      parsed = await parseHiringWorkbook(file.buffer);
+    } catch {
+      return res.status(400).json({ error: 'Could not read that Excel file' });
+    }
+    const { pool } = require('../config/db');
+    const added = await importHiringData(parsed, { pool, userId: req.user.id });
+    await logAudit({ userId: req.user.id, action: 'HIRING_IMPORT', entityType: 'hiring_schedule', entityId: null, details: { file: file.originalname, ...added } }).catch(() => {});
+    res.json({ ...added, skipped: parsed.skipped, sheets: parsed.sheets });
   } catch (err) {
     next(err);
   }

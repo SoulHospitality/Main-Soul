@@ -4,7 +4,7 @@
  */
 const HR_STATUSES = ['Pending', 'Accepted', 'Rejected'];
 const SOURCES = ['website', 'headhunted'];
-const TEXT_FIELDS = { full_name: 120, email: 160, phone: 30, current_title: 120, department: 120, company: 120, feedback: 2000 };
+const TEXT_FIELDS = { full_name: 120, email: 160, phone: 30, current_title: 120, department: 120, company: 120, feedback: 2000, hr_name: 80, source_channel: 60 };
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const pct = (part, whole) => (whole ? round1((part / whole) * 100) : 0);
