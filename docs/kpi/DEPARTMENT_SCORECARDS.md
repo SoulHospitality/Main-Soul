@@ -1,0 +1,55 @@
+# Department scorecards
+
+The weekly department checklists (`Checklist_<Department>.xlsx`, one per department) live in Soul OS under **KPI → Department scorecards**. They sit alongside the per-person KPI targets and do not change them.
+
+## Who can do what
+
+| Who | Can |
+|---|---|
+| Admin, HR (`hr`, `hr_supervisor`) | See every scorecard and the company overview, import workbooks, choose who enters each department's numbers, mark sample checks, export |
+| Staff HR added to a scorecard | See that scorecard, enter its weekly numbers, export it |
+| Everyone else | Nothing |
+
+The API is at `/api/pms/scorecards` (not under `/kpi`), so access follows HR's assignments rather than the KPI page's read/write grant. The server checks this on every request.
+
+## Scoring (same as the workbook formulas)
+
+- Weeks run Sunday to Saturday from the scorecard's start (W1 = Sun 3 Jan 2027 for the 2027 H1 files).
+- A **month-end week** is the one holding the month's last Thursday; in March, June, September and December it is a **quarter-end week**. This reproduces row 3 of the workbooks, and the import refuses a file whose row 3 disagrees.
+- An item is **due** when the week is inside its From–To weeks and its frequency matches: weekly every week, monthly in month-end weeks, quarterly in quarter-end weeks.
+- A due item with a number and a target **passes** when the number meets the target in its direction (≥ or ≤, target included).
+- **Section and department score** = passed weight ÷ counted weight. Items without a target (status U) are not scored but still count as missing when empty.
+- **Missing** = due items with no number. **Hit rate** = weeks met ÷ due weeks with a number.
+- Numbers are due by **Thursday 5 PM Cairo time**; later entries are kept and marked late.
+- A department **below 70% two weeks running** is flagged for a correction plan.
+- Shares are entered as fractions, as in the workbooks (0.7 = 70%).
+
+Code: `Server/src/lib/kpiScorecard.js` (rules), `kpiScorecardImport.js` (Excel), `kpiScorecardAuto.js` (Soul OS numbers), `routes/pms/kpiScorecards.js` (API), `Client/src/admin/pages/kpi/DepartmentScorecards.jsx` (page). Migration `192_kpi_department_scorecards.sql`.
+
+## Import
+
+HR uploads one or more workbooks with **Import checklists**. Each file creates or updates the scorecard with the same department name. Items are matched by their `#`; re-importing updates targets and keeps entered numbers. Items removed from the file are deleted if they have no numbers, otherwise hidden. Weekly numbers typed into the Excel file are not imported. Password- or label-protected files must be saved unprotected first.
+
+## Numbers Soul OS suggests
+
+For these items the entry screen shows a "Soul OS" number the head can use or overwrite. The saved entry records whether the Soul OS number was kept or changed (and what Soul OS showed).
+
+| Department | Item | Soul OS number |
+|---|---|---|
+| Reservations | Platform + website share of new booking value | Value of new bookings from Airbnb, Booking.com and the website ÷ all new bookings |
+| Reservations | Platform + website booking value | Value of those bookings |
+| Reservations | 30-day occupancy, El Gouna / Ain Sokhna | Guest nights booked in the 30 days after the week's Thursday ÷ (published rental units in the area × 30 − owner-stay nights) |
+| Reservations, Technology | Double bookings | Overlapping non-cancelled stays on one unit, counted in the week the later one was created |
+| Reservations | Bookings with the channel recorded | Share of new bookings whose source is a real channel (not empty, "Manual" or "Excel") |
+| Sales | Broker bookings | New bookings with source "Broker" or a broker name |
+| Sales | Sales booking value | Value of new bookings from every channel other than Airbnb, Booking.com and the website |
+| Sales | Repeat-guest bookings | New bookings whose guest phone (last 10 digits) appears on an earlier booking |
+| Finance | Guests checked in without full payment | Check-ins in the week (up to today) where the amount paid is below the total and the booking is not marked paid |
+
+"New bookings" means created in the week (Cairo time), not cancelled, and not owner stays. Channels use the same mapping as the channel revenue report (`lib/bookingSources.js`).
+
+## Not included yet
+
+- The mobile app (website first).
+- Pay: the 60% checklist / 40% KPI variable-pay formula is not calculated.
+- `Reservation Checklist.xlsx` (protected; needs an unprotected copy).

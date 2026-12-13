@@ -24,6 +24,7 @@ import Modal from '../components/ui/Modal';
 import { ROLE_LABELS } from '../utils/permissions';
 import { useAuth } from '../context/AuthContext';
 import { currency } from '../utils/formatters';
+import DepartmentScorecards, { useScorecardList } from './kpi/DepartmentScorecards';
 
 /* ───────────────────────── vocabulary & helpers ───────────────────────── */
 
@@ -1497,6 +1498,7 @@ export default function Kpi() {
   const [wizard, setWizard] = useState(false);
   const [editing, setEditing] = useState(null);
   const [checklistFor, setChecklistFor] = useState(null);
+  const scorecards = useScorecardList();
 
   const staff = data?.staff || [];
   const grouped = useMemo(() => groupKpis(staff), [staff]);
@@ -1505,10 +1507,12 @@ export default function Kpi() {
 
   const canManage = Boolean(data.can_manage);
   const me = staff.find((p) => Number(p.id) === Number(user?.id)) || null;
+  const showScorecards = Boolean(scorecards.data?.can_manage || scorecards.data?.scorecards?.length);
   const tabs = [
     me && me.kpis.length ? { id: 'mine', label: 'My day' } : null,
     canManage || staff.length > 1 ? { id: 'team', label: 'Team' } : null,
     canManage ? { id: 'manage', label: `Manage KPIs (${grouped.length})` } : null,
+    showScorecards ? { id: 'scorecards', label: 'Department scorecards' } : null,
   ].filter(Boolean);
   const active = tabs.find((t) => t.id === tab)?.id || tabs[0]?.id || 'mine';
 
@@ -1517,12 +1521,16 @@ export default function Kpi() {
       <div className="page-header mb-0 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title">KPI</h1>
-          <p className="page-subtitle">
-            Targets are measured automatically. Each KPI shows where it should be by today and where the current pace lands; a person’s
-            score is the average of their running KPIs (all count the same), each counted up to 100%.
-          </p>
+          {active === 'scorecards' ? (
+            <p className="page-subtitle">Weekly department checklists: each department’s numbers against its targets.</p>
+          ) : (
+            <p className="page-subtitle">
+              Targets are measured automatically. Each KPI shows where it should be by today and where the current pace lands; a person’s
+              score is the average of their running KPIs (all count the same), each counted up to 100%.
+            </p>
+          )}
         </div>
-        {canManage ? (
+        {canManage && active !== 'scorecards' ? (
           <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={() => setWizard(true)}>
             <Plus className="h-4 w-4" /> New KPI
           </button>
@@ -1553,6 +1561,7 @@ export default function Kpi() {
       {active === 'manage' ? (
         <ManageView grouped={grouped} today={data.today} canManage={canManage} onEdit={setEditing} onChecklist={setChecklistFor} />
       ) : null}
+      {active === 'scorecards' ? <DepartmentScorecards /> : null}
 
       {wizard ? <NewKpiWizard data={data} onClose={() => setWizard(false)} /> : null}
       {editing ? <EditKpiModal kpi={editing} today={data.today} onClose={() => setEditing(null)} /> : null}
