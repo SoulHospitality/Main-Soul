@@ -237,7 +237,7 @@ describe('inbox', () => {
     expect(screen.getByLabelText('Reply').props.value).toBe('Hello again');
   });
 
-  it('takes the chat from the status line, changes its status, and closes it from the header only after choosing a type and confirming', async () => {
+  it('takes the chat from the status line, changes its status, and closes it from Chat actions only after choosing a type and confirming', async () => {
     http.onPost('/pms/inbox/conversations/41/assign').reply(200, { assignees: [{ id: 7, name: 'Amira' }] });
     http.onPost('/pms/inbox/conversations/41/status').reply(200, { ok: true });
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
@@ -251,6 +251,8 @@ describe('inbox', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Mark as waiting for guest' }));
     await waitFor(() => expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/status')[0]!.data)).toEqual({ status: 'waiting_customer' }));
 
+    expect(screen.queryByRole('button', { name: 'Close chat…' })).toBeNull(); // no close button in the header
+    await fireEvent.press(screen.getByRole('button', { name: 'Chat actions' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
     expect(screen.getByRole('button', { name: 'Close chat' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Existing guest' }));
@@ -283,7 +285,7 @@ describe('inbox', () => {
     { key: 'low_budget', name_en: 'Low budget', kind: 'lost' },
   ];
 
-  it('shows Unclassified and sets the lead status or type from one picker', async () => {
+  it('shows Unclassified, sets the lead status from the status pill and the classification from Classify', async () => {
     http.onGet('/pms/inbox/me').reply(200, { ...inboxMe, stages: salesStages });
     http.onPost('/pms/inbox/conversations/41/leads').reply(200, { lead: { id: 9, stage_key: 'interested' } });
     http.onPost('/pms/inbox/conversations/41/type').reply(200, { ok: true });
@@ -294,7 +296,8 @@ describe('inbox', () => {
     expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/leads')[0]!.data)).toEqual({ stage_key: 'interested' });
     await waitFor(() => expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/type')[0]!.data)).toEqual({ type: 'sales_lead' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Status: Unclassified' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Classify this chat' }));
+    expect(screen.queryByRole('button', { name: 'Interested' })).toBeNull(); // Classify lists who they are, not lead statuses
     await fireEvent.press(screen.getByRole('button', { name: 'Complaint' }));
     await waitFor(() => expect(asked('post', '/pms/inbox/conversations/41/type')).toHaveLength(2));
     expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/type')[1]!.data)).toEqual({ type: 'complaint' });
@@ -316,7 +319,8 @@ describe('inbox', () => {
     http.onGet('/pms/inbox/conversations/41').reply(200, { ...detail({ type: 'sales_lead', current_lead_id: 9 }), leads: [{ id: 9, stage_key: 'interested', project: null, unit_title: null }] });
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
     await start(RESERVATIONS, '/staff/inbox/41');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Close chat…' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Chat actions' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
     expect(screen.getByText('What happened to this lead?')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Close chat' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Still interested: follow up' }));
@@ -337,7 +341,8 @@ describe('inbox', () => {
     http.onGet('/pms/inbox/conversations/41').reply(200, detail({ type: 'sales_lead' }));
     http.onPost('/pms/inbox/conversations/41/close').reply(200, { ok: true });
     await start(RESERVATIONS, '/staff/inbox/41');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Close chat…' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Chat actions' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close chat…' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Low budget' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close chat' }));
     const confirmClose = await screen.findAllByRole('button', { name: 'Close chat' });
@@ -346,11 +351,13 @@ describe('inbox', () => {
     expect(JSON.parse(asked('post', '/pms/inbox/conversations/41/close')[0]!.data)).toEqual({ type: 'sales_lead', lead_outcome: { stage: 'low_budget' } });
   });
 
-  it('filters to unclassified chats', async () => {
+  it('filters by classification: unclassified, then brokers', async () => {
     await start(RESERVATIONS, '/staff/inbox');
     expect(await screen.findByText('Hana Fathy')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Unclassified' }));
     await waitFor(() => expect(asked('get', '/pms/inbox/conversations').some((r) => r.params?.type === 'unknown')).toBe(true));
+    await fireEvent.press(screen.getByRole('button', { name: 'Broker' }));
+    await waitFor(() => expect(asked('get', '/pms/inbox/conversations').some((r) => r.params?.type === 'broker')).toBe(true));
   });
 
   it('read-only inbox access: no composer and no actions', async () => {

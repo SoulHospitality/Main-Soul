@@ -112,8 +112,8 @@ export interface ConversationQuery {
   state?: InboxState;
   search?: string;
   assigned?: 'none';
-  /** 'unknown' lists chats nobody has classified yet. */
-  type?: 'unknown';
+  /** Classification filter; 'unknown' lists chats nobody has classified yet. */
+  type?: ChatType;
 }
 
 export interface ChatMessage {

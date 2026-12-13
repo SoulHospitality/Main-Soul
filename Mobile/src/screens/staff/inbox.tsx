@@ -61,7 +61,6 @@ const STATES: { key: InboxState | undefined; text: string }[] = [
 ];
 
 type Stage = NonNullable<InboxMe['stages']>[number];
-const NOT_A_LEAD = CHAT_TYPES.filter((t) => t !== 'sales_lead');
 
 const CHANNEL_NAME: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', website: 'Website chat', email: 'Email' };
 
@@ -115,14 +114,15 @@ function InboxList() {
   const me = useInboxMe();
   const [queue, setQueue] = useState<Queue>('mine');
   const [state, setState] = useState<InboxState | undefined>();
-  const [unclassified, setUnclassified] = useState(false);
+  // Classification filter: a chat type ('unknown' = not classified yet).
+  const [kind, setKind] = useState<ChatType | undefined>();
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 400);
   const q: ConversationQuery = {
     view: queue === 'mine' ? 'mine' : queue === 'all' ? 'all' : 'open',
     ...(queue === 'unassigned' ? { assigned: 'none' as const } : {}),
     ...(state ? { state } : {}),
-    ...(unclassified ? { type: 'unknown' as const } : {}),
+    ...(kind ? { type: kind } : {}),
     ...(term ? { search: term } : {}),
   };
   const list = useConversations(q);
@@ -163,7 +163,12 @@ function InboxList() {
               const text = !x.key && queue === 'all' ? 'Everything' : x.text;
               return <Chip key={x.key ?? 'any'} label={n ? `${text} ${n}` : text} selected={state === x.key} onPress={() => setState(x.key)} />;
             })}
-            <Chip label="Unclassified" selected={unclassified} onPress={() => setUnclassified((v) => !v)} />
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Classification filter">
+            <Chip label="Anyone" selected={!kind} onPress={() => setKind(undefined)} />
+            {(['unknown', ...CHAT_TYPES] as ChatType[]).map((t) => (
+              <Chip key={t} label={t === 'unknown' ? 'Unclassified' : label(t)} selected={kind === t} onPress={() => setKind(kind === t ? undefined : t)} />
+            ))}
           </ScrollView>
         </View>
       }
@@ -218,7 +223,7 @@ function Conversation({ id }: { id: number }) {
   const send = useSendReply(id);
   const markRead = useMarkRead(id);
   const [text, setText] = useState('');
-  const [sheet, setSheet] = useState<null | 'actions' | 'close' | 'info' | 'status'>(null);
+  const [sheet, setSheet] = useState<null | 'actions' | 'close' | 'info' | 'status' | 'classify'>(null);
   const take = useChatAction(id);
   const sending = useRef(false);
   useInboxLive(id);
@@ -262,9 +267,16 @@ function Conversation({ id }: { id: number }) {
             <Pressable accessibilityRole="button" accessibilityLabel="Guest details" onPress={() => setSheet('info')} hitSlop={spacing.xs} style={styles.headerBtn}>
               <Icon name="person-circle-outline" color={colors.primary} />
             </Pressable>
-            {canWrite && c.status !== 'closed' ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Close chat…" onPress={() => setSheet('close')} hitSlop={spacing.xs} style={styles.headerBtn}>
-                <Icon name="checkmark-done-circle-outline" color={colors.success} />
+            {canWrite ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={c.type === 'unknown' ? 'Classify this chat' : `Classification: ${label(c.type)}`}
+                accessibilityHint="Who is this: sales lead, broker, spam…"
+                onPress={() => setSheet('classify')}
+                hitSlop={spacing.xs}
+                style={styles.headerBtn}
+              >
+                <Icon name="pricetags-outline" color={c.type === 'unknown' ? colors.warning : colors.primary} />
               </Pressable>
             ) : null}
             {canWrite ? (
@@ -318,7 +330,7 @@ function Conversation({ id }: { id: number }) {
               accessibilityLabel={`Status: ${statusText}`}
               accessibilityHint={canWrite ? 'Set the lead status or who this is' : undefined}
               disabled={!canWrite}
-              onPress={() => setSheet('status')}
+              onPress={() => setSheet(c!.type === 'sales_lead' || c!.type === 'unknown' ? 'status' : 'classify')}
               hitSlop={spacing.xs}
               style={[styles.statusPill, c!.type === 'unknown' && styles.statusPillWarn]}
             >
@@ -416,6 +428,7 @@ function Conversation({ id }: { id: number }) {
             leadStage={lead?.stage_key ?? null}
             stages={stages}
           />
+          <ClassifySheet id={id} visible={sheet === 'classify'} onClose={() => setSheet(null)} chatType={c.type} />
           <GuestSheet id={id} visible={sheet === 'info'} onClose={() => setSheet(null)} detail={chat.data!} />
         </>
       ) : null}
@@ -623,7 +636,7 @@ function StatusSheet({
   };
   const pickStage = (s: Stage) => (isSales && leadStage === s.key ? onClose() : pick({ kind: 'lead_status', stage: s.key, leadId, isSales }));
   return (
-    <Modal visible={visible} title="Status" onClose={onClose}>
+    <Modal visible={visible} title="Lead status" onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheetBody}>
         {action.error ? (
           <AppText variant="secondary" style={styles.errorText} accessibilityRole="alert">
@@ -642,10 +655,31 @@ function StatusSheet({
             <Chip key={s.key} label={s.name_en} selected={isSales && leadStage === s.key} onPress={() => pickStage(s)} />
           ))}
         </View>
-        <AppText variant="label">Not a lead</AppText>
+      </ScrollView>
+    </Modal>
+  );
+}
+
+/** Who this person is: the chat's classification. Lead status is its own sheet. */
+function ClassifySheet({ id, visible, onClose, chatType }: { id: number; visible: boolean; onClose: () => void; chatType: ChatType }) {
+  const action = useChatAction(id);
+  const pick = (t: ChatType) => {
+    if (action.isPending) return;
+    if (t === chatType) return onClose();
+    action.mutate({ kind: 'type', type: t }, { onSuccess: onClose });
+  };
+  return (
+    <Modal visible={visible} title="Classify" onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.sheetBody}>
+        {action.error ? (
+          <AppText variant="secondary" style={styles.errorText} accessibilityRole="alert">
+            {toApiError(action.error).message}
+          </AppText>
+        ) : null}
+        <AppText variant="label">Who is this?</AppText>
         <View style={styles.chipsWrap}>
-          {NOT_A_LEAD.map((t) => (
-            <Chip key={t} label={label(t)} selected={chatType === t} onPress={() => (chatType === t ? onClose() : pick({ kind: 'type', type: t }))} />
+          {CHAT_TYPES.map((t) => (
+            <Chip key={t} label={label(t)} selected={chatType === t} onPress={() => pick(t)} />
           ))}
         </View>
       </ScrollView>
