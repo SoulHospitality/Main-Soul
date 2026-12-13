@@ -104,7 +104,7 @@ export default function StatusPicker({ conversation, lead, onChanged, open, setO
         <span className="truncate">{current.label}</span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
-      <Menu open={open} onClose={() => setOpen(false)} className="w-64 max-h-[70vh] overflow-y-auto">
+      <Menu open={open} onClose={() => setOpen(false)} align="left" className="w-64 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto">
         {leadOpen ? (
           <div className="border-b border-slate-100 p-1.5 pb-2">
             <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Destination</p>

@@ -2,12 +2,15 @@ import { BellRing, Search, X } from 'lucide-react';
 import { Avatar, Chip, SlaChip } from './ui';
 import { CHANNELS, CONVERSATION_TYPES, hideLinks, stageTone, timeAgo } from './utils';
 
-/** Queues answer "whose chats"; states answer "what do they need". */
+/** Queues answer "whose chats"; states answer "what do they need". "All" is every chat: open, waiting, snoozed and closed. */
 export const QUEUES = [
-  { key: 'open', label: 'All open' },
+  { key: 'all', label: 'All' },
   { key: 'mine', label: 'Mine' },
   { key: 'unassigned', label: 'Unassigned' },
 ];
+
+/** The first state means "no state filter": open chats in Mine/Unassigned, everything in All. */
+export const stateLabel = (s, queue) => (!s.key && queue === 'all' ? 'Everything' : s.label);
 
 export const STATES = [
   { key: '', label: 'Active' },
@@ -19,6 +22,37 @@ export const STATES = [
 /** The red bell: a chat you snoozed (still snoozed, or back and not dealt with yet). */
 export function hasAlarm(conv, myId) {
   return Boolean(conv?.snooze_alarm_at) && Number(conv.snooze_alarm_by) === Number(myId);
+}
+
+const CHAT_STATE_CHIP = {
+  waiting_customer: { label: 'Waiting for guest', cls: 'bg-sky-50 text-sky-800' },
+  snoozed: { label: 'Snoozed', cls: 'bg-indigo-50 text-indigo-700' },
+  closed: { label: 'Closed', cls: 'bg-slate-200 text-slate-700' },
+};
+
+/**
+ * What a chat is, at a glance: the channel, who the person is (classification),
+ * their lead status, and the chat's state when it isn't waiting on us.
+ */
+export function ChatTags({ conv, stageByKey = () => null, className = 'mt-1' }) {
+  const channel = CHANNELS[conv.channel_kind];
+  const stage = conv.stage_key ? stageByKey(conv.stage_key) : null;
+  const chatState = CHAT_STATE_CHIP[conv.status];
+  return (
+    <div className={`flex flex-wrap items-center gap-1 ${className}`}>
+      <span className="inline-flex items-center gap-1 pr-0.5 text-[11px] font-medium text-slate-600" title={conv.channel_name || undefined}>
+        <span className={`h-1.5 w-1.5 rounded-full ${channel?.dot || 'bg-slate-400'}`} aria-hidden="true" />
+        {channel?.label || conv.channel_kind}
+      </span>
+      {conv.type && conv.type !== 'unknown' ? (
+        <Chip className="bg-slate-100 text-slate-700">{CONVERSATION_TYPES[conv.type] || conv.type}</Chip>
+      ) : (
+        <Chip className="bg-amber-50 text-amber-800">Unclassified</Chip>
+      )}
+      {conv.stage_key ? <Chip className={stageTone(stage)}>{stage?.name_en || conv.stage_key}</Chip> : null}
+      {chatState ? <Chip className={chatState.cls}>{chatState.label}</Chip> : null}
+    </div>
+  );
 }
 
 function waitingFor(conv, now) {
@@ -49,6 +83,7 @@ export default function ConversationList({
   now,
   stageByKey = () => null,
   showStates = true,
+  filters = null,
 }) {
   const selecting = selected.size > 0;
   return (
@@ -70,24 +105,27 @@ export default function ConversationList({
           ) : null}
         </div>
         {showStates ? (
-          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 lg:hidden">
+          <div className="no-scrollbar -mx-2.5 flex items-center gap-1.5 overflow-x-auto px-2.5 lg:hidden">
             {STATES.map((s) => {
-              const n = s.key ? stateCounts?.[s.key] : stateCounts?.total;
+              // "Everything" in All has no honest single count, so it shows none.
+              const n = s.key ? stateCounts?.[s.key] : queue === 'all' ? null : stateCounts?.total;
               const on = state === s.key;
               return (
                 <button
                   key={s.key || 'all'}
                   type="button"
                   onClick={() => onState(s.key)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                  aria-pressed={on}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium ${
                     on ? 'border-soul-blue bg-soul-blue text-white' : `border-slate-200 bg-white hover:bg-slate-50 ${s.tone || 'text-slate-600'}`
                   }`}
                 >
-                  {s.label}
+                  {stateLabel(s, queue)}
                   {n ? <span className={`rounded-full px-1 text-[10px] font-bold ${on ? 'bg-white/20' : 'bg-slate-100'}`}>{n}</span> : null}
                 </button>
               );
             })}
+            {filters}
           </div>
         ) : null}
       </div>
@@ -119,12 +157,12 @@ export default function ConversationList({
                   active ? 'border-l-soul-blue bg-blue-50/70' : isSelected ? 'border-l-soul-blue/40 bg-blue-50/40' : overdue ? 'border-l-rose-500 hover:bg-slate-50' : conv.unread_count > 0 ? 'border-l-amber-400 hover:bg-slate-50' : 'border-l-transparent hover:bg-slate-50'
                 }`}
               >
-                <div className="relative flex w-14 shrink-0 flex-col items-center">
-                  <span className={`${selecting || isSelected ? 'hidden' : 'group-hover:hidden'}`}>
+                <div className="relative shrink-0">
+                  <span className={`${selecting || isSelected ? 'hidden' : 'lg:group-hover:hidden'}`}>
                     <Avatar name={conv.customer_name} url={conv.avatar_url} size="md" />
                   </span>
                   <span
-                    className={`${selecting || isSelected ? 'flex' : 'hidden group-hover:flex'} h-10 w-10 items-center justify-center`}
+                    className={`${selecting || isSelected ? 'flex' : 'hidden lg:group-hover:flex'} h-10 w-10 items-center justify-center`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleSelect(conv.id);
@@ -132,35 +170,26 @@ export default function ConversationList({
                   >
                     <input type="checkbox" readOnly checked={isSelected} className="h-4 w-4 cursor-pointer" aria-label="Select chat" />
                   </span>
-                  <span className="mt-1 max-w-full truncate text-[9.5px] font-semibold leading-none text-slate-500">{CHANNELS[conv.channel_kind]?.label || conv.channel_kind}</span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className={`flex min-w-0 items-center gap-1 text-sm ${conv.unread_count > 0 ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'}`}>
-                      <span className="truncate">{conv.customer_name || 'Guest'}</span>
+                      <span dir="auto" className="truncate">{conv.customer_name || 'Guest'}</span>
                       {hasAlarm(conv, myId) ? <BellRing className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-label="Snooze alarm" /> : null}
                     </p>
-                    <span className="shrink-0 text-[10px] text-slate-400">{timeAgo(conv.last_message_at, now)}</span>
+                    <span className="shrink-0 text-[11px] text-slate-500">{timeAgo(conv.last_message_at, now)}</span>
                   </div>
-                  <p className={`mt-0.5 truncate text-xs ${conv.unread_count > 0 ? 'text-slate-700' : 'text-slate-500'}`}>{conv.last_message_preview ? hideLinks(conv.last_message_preview) : 'No messages yet'}</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <ChatTags conv={conv} stageByKey={stageByKey} />
+                  <p dir="auto" className={`mt-1 truncate text-xs ${conv.unread_count > 0 ? 'text-slate-700' : 'text-slate-500'}`}>{conv.last_message_preview ? hideLinks(conv.last_message_preview) : 'No messages yet'}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 empty:hidden">
                     {overdue || conv.status === 'needs_reply' ? <SlaChip conversation={conv} now={now} /> : null}
-                    {conv.status === 'snoozed' ? <Chip className="bg-indigo-50 text-indigo-700">Snoozed</Chip> : null}
-                    {conv.status === 'closed' ? <Chip className="bg-slate-100 text-slate-500">Closed</Chip> : null}
-                    {conv.type === 'sales_lead' && conv.stage_key ? (
-                      <Chip className={stageTone(stageByKey(conv.stage_key))}>{stageByKey(conv.stage_key)?.name_en || conv.stage_key}</Chip>
-                    ) : conv.type && conv.type !== 'unknown' ? (
-                      <Chip className="bg-slate-100 text-slate-600">{CONVERSATION_TYPES[conv.type]}</Chip>
-                    ) : conv.status !== 'closed' ? (
-                      <Chip className="bg-amber-50 text-amber-800">Unclassified</Chip>
-                    ) : null}
-                    {queue !== 'mine' ? (
+                    {queue !== 'mine' && (people.length || conv.status !== 'closed') ? (
                       <Chip className={people.length ? 'bg-slate-100 text-slate-600' : 'bg-orange-50 text-orange-700'}>
                         {people.length ? people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ') : 'Unassigned'}
                       </Chip>
                     ) : null}
                     {watching.length ? <Chip className="bg-amber-50 text-amber-800" title="Open by a teammate right now">👀 {watching.map((id) => userName(id)).join(', ')}</Chip> : null}
-                    {wait && !overdue ? <span className="text-[10px] text-slate-400">waiting {wait}</span> : null}
+                    {wait && !overdue ? <span className="text-[11px] text-slate-500">waiting {wait}</span> : null}
                   </div>
                 </div>
                 {conv.unread_count > 0 ? (

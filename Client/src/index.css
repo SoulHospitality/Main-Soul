@@ -787,6 +787,19 @@ tr.cancelled-row td span[class*="inline-flex"] {
     height: calc(100dvh - 4rem);
   }
 }
+/* Inside an open chat on a phone, the bottom menu steps aside so the thread and reply box get the room (like any chat app). Back returns to the list and the menu. */
+@media (max-width: 1023px) {
+  .pms-shell:has(.inbox-chat-open) .pms-dock {
+    display: none;
+  }
+  .pms-shell:has(.inbox-chat-open) .pms-main {
+    padding-bottom: 0;
+  }
+  .inbox-shell.inbox-chat-open {
+    height: calc(100dvh - 4rem - env(safe-area-inset-top, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
 
 .pms-dock {
   position: fixed;
@@ -1210,9 +1223,10 @@ td.sched-drag-hit > div {
 .pms-shell[data-full-bleed="inbox"] .soully {
   bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
 }
+/* On phones and tablets the inbox needs every pixel (chips, bubbles, the reply box), so Soully waits on the other pages. */
 @media (max-width: 1023px) {
   .pms-shell[data-full-bleed="inbox"] .soully {
-    bottom: calc(4.6rem + 7.5rem + env(safe-area-inset-bottom, 0px));
+    display: none;
   }
 }
 

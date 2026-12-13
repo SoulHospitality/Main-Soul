@@ -169,10 +169,11 @@ export function CloseMenu({ status, onClose, onReopen, onSnooze, onLeave, busine
       <button
         type="button"
         onClick={onClose}
-        className="inline-flex h-9 items-center gap-1.5 rounded-l-lg bg-emerald-600 pl-3 pr-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+        className="inline-flex h-9 items-center gap-1.5 rounded-l-lg bg-emerald-600 pl-2.5 pr-2 text-xs font-semibold text-white hover:bg-emerald-700 sm:pl-3 sm:pr-2.5"
         title="Close (E)"
+        aria-label="Close chat"
       >
-        <CheckCircle2 className="h-4 w-4" /> Close
+        <CheckCircle2 className="h-4 w-4" /> <span className="hidden sm:inline">Close</span>
       </button>
       <button
         type="button"

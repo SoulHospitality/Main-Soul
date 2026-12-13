@@ -9,7 +9,7 @@ import { CHANNELS, currentLead } from '../inbox/utils';
 import QuickRepliesManager from '../inbox/QuickReplies';
 import { Avatar, PresenceDot, SlaChip, useNow } from '../inbox/ui';
 import GuestRail from '../inbox/GuestRail';
-import ConversationList, { QUEUES, STATES, hasAlarm } from '../inbox/ConversationList';
+import ConversationList, { QUEUES, STATES, hasAlarm, stateLabel } from '../inbox/ConversationList';
 import Thread from '../inbox/Thread';
 import Composer from '../inbox/Composer';
 import BotBar from '../inbox/BotBar';
@@ -64,9 +64,9 @@ export default function InboxPage() {
   const [queue, setQueue] = useState(() => {
     try {
       const saved = localStorage.getItem('inbox-queue-v2');
-      return QUEUES.some((qd) => qd.key === saved) ? saved : 'open';
+      return QUEUES.some((qd) => qd.key === saved) ? saved : 'all';
     } catch {
-      return 'open';
+      return 'all';
     }
   });
   const [state, setState] = useState('');
@@ -400,8 +400,33 @@ export default function InboxPage() {
     </div>
   ) : null;
 
+  const activeStages = (me?.stages || []).filter((st) => st.active !== 0 && st.active !== false);
+  const chipSelect = (on) =>
+    `h-8 shrink-0 appearance-none rounded-full border bg-[length:0.9rem] bg-[right_0.5rem_center] bg-no-repeat pl-3 pr-7 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-soul-blue/20 ${
+      on ? 'border-soul-blue bg-blue-50 text-soul-blue' : 'border-slate-200 bg-white text-slate-600'
+    }`;
+  const chevron = { backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" };
+  const phoneFilters = (
+    <>
+      <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+      <select aria-label="Lead status filter" value={leadStage} onChange={(e) => setLeadStage(e.target.value)} className={chipSelect(leadStage)} style={chevron}>
+        <option value="">Lead status</option>
+        <option value={UNCLASSIFIED}>Unclassified</option>
+        {activeStages.map((st) => (
+          <option key={st.key} value={st.key}>{st.name_en}</option>
+        ))}
+      </select>
+      <select aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} className={chipSelect(channel)} style={chevron}>
+        <option value="">Channel</option>
+        {Object.entries(CHANNELS).map(([k, c]) => (
+          <option key={k} value={k}>{c.label}</option>
+        ))}
+      </select>
+    </>
+  );
+
   return (
-    <div className="inbox-shell flex-row bg-slate-50 font-sans">
+    <div className={`inbox-shell flex-row bg-slate-50 font-sans ${activeId ? 'inbox-chat-open' : ''}`}>
       {/* Sidebar: one place to choose what you see. Queues (whose), status (what's needed), channel, then you. */}
       <aside className="hidden w-52 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
@@ -415,7 +440,7 @@ export default function InboxPage() {
           <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Queues</p>
           <div className="space-y-0.5">
             {QUEUES.map((qd) => {
-              const Icon = { open: InboxIcon, mine: User, unassigned: UserX }[qd.key];
+              const Icon = { all: InboxIcon, mine: User, unassigned: UserX }[qd.key];
               const on = queue === qd.key;
               const n = queueCount(qd.key);
               return (
@@ -442,7 +467,7 @@ export default function InboxPage() {
               <div className="space-y-0.5">
                 {STATES.map((st) => {
                   const on = state === st.key;
-                  const n = st.key ? counts.states?.[st.key] : counts.states?.total;
+                  const n = st.key ? counts.states?.[st.key] : queue === 'all' ? null : counts.states?.total;
                   const alert = st.key === 'overdue' && n > 0;
                   return (
                     <button
@@ -451,7 +476,7 @@ export default function InboxPage() {
                       onClick={() => setState(st.key)}
                       className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-left text-[13px] ${on ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}
                     >
-                      <span className={alert ? 'font-semibold text-rose-700' : ''}>{st.label}</span>
+                      <span className={alert ? 'font-semibold text-rose-700' : ''}>{stateLabel(st, queue)}</span>
                       {n ? <span className={`text-[11px] font-semibold ${alert ? 'rounded-full bg-rose-100 px-1.5 text-rose-700' : 'text-slate-400'}`}>{n}</span> : null}
                     </button>
                   );
@@ -485,34 +510,40 @@ export default function InboxPage() {
 
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {/* List */}
-        <div className={`${activeId ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[19rem] 2xl:w-[22rem]`}>
-          <div className="flex items-center gap-2 border-b border-slate-200 p-2 lg:hidden">
-            <select aria-label="Queue" value={queue} onChange={(e) => { setQueue(e.target.value); setState(''); }} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium">
-              {QUEUES.map((qd) => (
-                <option key={qd.key} value={qd.key}>
-                  {qd.label}
-                  {queueCount(qd.key) ? ` (${queueCount(qd.key)})` : ''}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Lead status filter" value={leadStage} onChange={(e) => setLeadStage(e.target.value)} className="h-10 w-24 rounded-lg border border-slate-200 bg-white px-2 text-sm">
-              <option value="">Lead</option>
-              <option value={UNCLASSIFIED}>Unclassified</option>
-              {(me?.stages || []).filter((st) => st.active !== 0 && st.active !== false).map((st) => (
-                <option key={st.key} value={st.key}>{st.name_en}</option>
-              ))}
-            </select>
-            <select aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm">
-              <option value="">All channels</option>
-              {Object.entries(CHANNELS).map(([k, c]) => (
-                <option key={k} value={k}>{c.label}</option>
-              ))}
-            </select>
-            <select aria-label="My status" value={me?.user?.presence || 'offline'} onChange={(e) => setPresence(e.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm">
-              <option value="online">On</option>
-              <option value="away">Away</option>
-              <option value="offline">Off</option>
-            </select>
+        <div className={`${activeId ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[20rem] xl:w-[22rem] 2xl:w-[24rem]`}>
+          {/* Phones: whose chats as tabs, and your own status beside them. Lead status and channel sit with the state chips below the search. */}
+          <div className="flex items-center gap-2 border-b border-slate-200 px-2.5 pb-2 pt-2.5 lg:hidden">
+            <div role="tablist" aria-label="Queue" className="flex min-w-0 flex-1 rounded-lg bg-slate-100 p-0.5">
+              {QUEUES.map((qd) => {
+                const on = queue === qd.key;
+                const n = queueCount(qd.key);
+                return (
+                  <button
+                    key={qd.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => {
+                      setQueue(qd.key);
+                      setState('');
+                      setSelected(new Set());
+                    }}
+                    className={`flex h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-md px-2 text-[13px] font-semibold ${on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+                  >
+                    <span className="truncate">{qd.label}</span>
+                    {n ? <span className={`rounded-full px-1.5 text-[10px] font-bold ${on ? 'bg-soul-blue text-white' : 'bg-white text-slate-600'}`}>{n}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="relative flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white pl-2.5 pr-1 text-xs font-medium text-slate-700">
+              <PresenceDot presence={me?.user?.presence || 'offline'} />
+              <select aria-label="My status" value={me?.user?.presence || 'offline'} onChange={(e) => setPresence(e.target.value)} className="h-full appearance-none bg-transparent pr-1 text-xs font-medium focus:outline-none">
+                <option value="online">Online</option>
+                <option value="away">Away</option>
+                <option value="offline">Off</option>
+              </select>
+            </label>
           </div>
           <ConversationList
             items={conversations}
@@ -533,6 +564,7 @@ export default function InboxPage() {
             userName={userName}
             now={now}
             stageByKey={stageByKey}
+            filters={phoneFilters}
           />
           {selected.size ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 bg-slate-900 px-3 py-2 text-white">
@@ -564,35 +596,42 @@ export default function InboxPage() {
         <div className={`${activeId ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-100`}>
           {activeId && conv ? (
             <>
-              <div className="flex min-h-14 flex-shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-2 py-2 sm:px-4">
-                <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Back" onClick={back}>
+              {/* Phones: name and actions on one row, then lead status and tags. Wider screens: one row. */}
+              <div className="flex flex-shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 border-b border-slate-200 bg-white px-2 py-2 sm:min-h-14 sm:flex-nowrap sm:px-4">
+                <button type="button" className="-ml-0.5 grid h-10 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Back to chats" onClick={back}>
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <Avatar name={conv.customer_name} url={conv.avatar_url} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="truncate text-sm font-bold text-slate-900">{conv.customer_name || 'Guest'}</h2>
-                    <span className="text-[10px] text-slate-400">#{conv.id}</span>
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <h2 dir="auto" className="truncate text-[15px] font-bold text-slate-900 sm:text-sm">{conv.customer_name || 'Guest'}</h2>
+                    <span className="shrink-0 text-[11px] text-slate-500">#{conv.id}</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
-                    <span>{CHANNELS[conv.channel_kind]?.label}</span>
+                  <div className="flex min-w-0 items-center gap-1 text-xs text-slate-500 sm:text-[11px]">
+                    <span className="truncate" title={conv.channel_name || undefined}>
+                      {CHANNELS[conv.channel_kind]?.label || conv.channel_kind}
+                      {conv.channel_name ? <span className="hidden md:inline"> · {conv.channel_name}</span> : null}
+                    </span>
                     <span aria-hidden="true">·</span>
                     {people.length ? (
-                      <span className="max-w-[14rem] truncate" title="Staff on this chat">
-                        On it: <b className="font-semibold text-slate-700">{people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ')}</b>
+                      <span className="min-w-0 truncate" title="Staff on this chat">
+                        <span className="hidden sm:inline">On it: </span>
+                        <b className="font-semibold text-slate-700">{people.map((p) => (Number(p.id) === Number(myId) ? 'You' : p.name)).join(', ')}</b>
                       </span>
                     ) : (
-                      <span className="font-semibold text-orange-700">Unassigned</span>
+                      <span className="shrink-0 font-semibold text-orange-700">Unassigned</span>
                     )}
                     {!onChat && conv.status !== 'closed' ? (
-                      <button type="button" onClick={() => assign(conv.id, myId)} className="rounded-md bg-soul-blue px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-soul-blue/90" title="Take it yourself (A)">
+                      <button type="button" onClick={() => assign(conv.id, myId)} className="shrink-0 rounded-md bg-soul-blue px-2 py-0.5 text-[11px] font-bold text-white hover:bg-soul-blue/90" title="Take it yourself (A)">
                         Take
                       </button>
                     ) : null}
-                    <SlaChip conversation={conv} now={now} />
+                    <span className="hidden shrink-0 sm:inline-flex">
+                      <SlaChip conversation={conv} now={now} />
+                    </span>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="order-last flex w-full min-w-0 items-center gap-1.5 sm:order-none sm:w-auto sm:shrink-0">
                   <StatusPicker
                     key={`status-${conv.id}`}
                     conversation={conv}
@@ -601,6 +640,11 @@ export default function InboxPage() {
                     open={menu === 'status'}
                     setOpen={(v) => setMenu(v ? 'status' : null)}
                   />
+                  <span className="flex min-w-0 items-center sm:hidden">
+                    <SlaChip conversation={conv} now={now} />
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowRail((v) => !v)}
