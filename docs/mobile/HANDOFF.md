@@ -505,3 +505,11 @@ Not tested on a phone yet: urgent sound and vibration, and the time-sensitive ba
   - App: a Close button (green tick) in the header opens the close step directly. "Take" sits next to "Unassigned" on the line under the header. The "..." sheet keeps Leave, Snooze, the status buttons and notes.
   - App tests: 296/296, typecheck and lint clean.
   - Published: EAS update to `preview` on 2026-12-11 (update group a1299c39-e5ae-433a-a3f5-9dd27f668cfb, runtime 1.0.0, Android and iOS). Not yet tried on a phone.
+
+## 32. Hiring date on staff accounts (2026-12-13)
+
+- **Server:** new `staff_users.hire_date` column (migration 188, additive). `POST /pms/users` requires it for staff (not owners or CEOs); `PATCH` changes it only when sent (empty clears it). Returned as `hire_date` ('YYYY-MM-DD').
+- **Website:** "Hiring date" in the New / Edit staff form; the staff list shows "Hired 1 Mar 2025".
+- **App:** staff details show "Hiring date" (read only; the app has no add-staff form).
+- **Existing staff:** no date yet. HR fills it in from Edit User.
+- **Tests:** server 284/285 (known HR failure only, 6 new); local API 9/9; website browser 6/6, `vite build` passes; app 296/296, typecheck and lint clean.

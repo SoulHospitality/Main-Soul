@@ -99,6 +99,12 @@ function ownerUnitLabel(unit) {
   return [name, project].filter(Boolean).join(' · ');
 }
 
+function formatHireDate(d) {
+  const [y, m, day] = String(d).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !day) return String(d);
+  return new Date(y, m - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 function formatDaysOff(days) {
   const picked = new Set(Array.isArray(days) ? days : []);
   const labels = WEEKDAY_OPTIONS.filter((day) => picked.has(day.value)).map((day) => WEEKDAY_SHORT[day.value]);
@@ -140,6 +146,7 @@ const EMPTY_STAFF_FORM = {
   leave_annual_days: '0',
   leave_unpaid_days: '0',
   days_off: ['fri'],
+  hire_date: '',
   shift_start: '11:00',
   shift_end: '19:00',
   pay_basis: 'shift',
@@ -463,6 +470,19 @@ function StaffForm({
             placeholder="Select role…"
             options={roleOptions.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           />
+        </div>
+        <div>
+          <label className="label" htmlFor="staff-hire-date">
+            Hiring date{form.role !== 'admin' ? ' *' : ''}
+          </label>
+          <input
+            id="staff-hire-date"
+            type="date"
+            className="input"
+            value={form.hire_date || ''}
+            onChange={(e) => setForm((f) => ({ ...f, hire_date: e.target.value }))}
+          />
+          <p className="mt-1 text-xs text-gray-500">The day they joined, or will join, Soul.</p>
         </div>
         {form.role !== 'admin' && form.role !== 'owner' ? (
           isWebDeveloperRole(form.role) ? (
@@ -1350,6 +1370,7 @@ export default function Users() {
         leave_annual_days: String(u.leave_annual_days ?? 0),
         leave_unpaid_days: String(u.leave_unpaid_days ?? 0),
         days_off: Array.isArray(u.days_off) ? u.days_off : [],
+        hire_date: u.hire_date ? String(u.hire_date).slice(0, 10) : '',
         shift_start: u.shift_start || '11:00',
         shift_end: u.shift_end || '19:00',
         pay_basis: u.pay_basis || 'shift',
@@ -1402,6 +1423,10 @@ export default function Users() {
     const ceo = staffForm.role === 'admin';
     if (!staffForm.full_name?.trim() || !staffForm.email?.trim() || (!ceo && staffForm.base_salary === '')) {
       toast.error(ceo ? 'Name and email are required' : 'Name, email, and base salary are required');
+      return;
+    }
+    if (!ceo && !staffForm.hire_date && modal !== 'edit-staff') {
+      toast.error('Hiring date is required');
       return;
     }
     if (!ceo && (!Array.isArray(staffForm.days_off) || staffForm.days_off.length < 1)) {
@@ -1820,6 +1845,7 @@ export default function Users() {
                             Casual {u.leave_casual_days ?? 0} · Annual {u.leave_annual_days ?? 0} · Unpaid Unlimited
                             {' · '}Days off {formatDaysOff(u.days_off)}
                             {' · '}{formatShiftAndPay(u)}
+                            {u.hire_date ? <>{' · '}Hired {formatHireDate(u.hire_date)}</> : null}
                           </div>
                         </>
                       )}

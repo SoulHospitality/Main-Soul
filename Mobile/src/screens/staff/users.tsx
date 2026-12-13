@@ -29,6 +29,7 @@ interface StaffAccount {
   weekly_hours?: number | string | null;
   leave_casual_days?: number | null;
   leave_annual_days?: number | null;
+  hire_date?: string | null;
   last_login_at?: string | null;
   created_at?: string | null;
 }
@@ -149,6 +150,7 @@ function AccountEditor({ u, canEdit }: { u: StaffAccount; canEdit: boolean }) {
         </View>
         <Field name="Username" value={u.username} selectable />
         <Field name="Staff ID" value={u.staff_code} selectable />
+        <Field name="Hiring date" value={hireDate(u.hire_date)} />
         <Field name="Shift" value={u.shift_start ? `${hm(u.shift_start)}–${hm(u.shift_end)}` : null} />
         <Field name="Paid by" value={u.pay_basis === 'weekly_hours' ? `Hours per week (${u.weekly_hours ?? '—'} h)` : 'Shift'} />
         <Field name="Days off" value={u.days_off?.length ? u.days_off.join(', ') : null} />
@@ -220,3 +222,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
 });
+
+/** A calendar date ('YYYY-MM-DD') shown as e.g. "1 Mar 2025", without a time-zone shift. */
+function hireDate(d: string | null | undefined): string | null {
+  const [y, m, day] = String(d ?? '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !day) return null;
+  return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`;
+}

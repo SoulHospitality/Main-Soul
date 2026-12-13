@@ -179,12 +179,15 @@ describe('navigation', () => {
 
   it('User Management lists staff accounts and opens one', async () => {
     http.onGet('/pms/users').reply(200, [
-      { id: 3, username: 'omar', full_name: 'Omar Hassan', role: 'reservations', is_active: 1, email: 'o@soul.co', staff_code: 'S3' },
+      { id: 3, username: 'omar', full_name: 'Omar Hassan', role: 'reservations', is_active: 1, email: 'o@soul.co', staff_code: 'S3', hire_date: '2025-03-01' },
       { id: 4, username: 'own', full_name: 'Owner Person', role: 'owner', is_active: 1, email: null, staff_code: null },
     ]);
     await startSignedInStaff({ ...staff, role: 'admin' }, '/staff/users');
     expect(await screen.findByText('Omar Hassan')).toBeOnTheScreen();
     expect(screen.queryByText('Owner Person')).toBeNull();
+    await fireEvent.press(screen.getByText('Omar Hassan'));
+    expect(await screen.findByText('Hiring date')).toBeOnTheScreen();
+    expect(screen.getByText('1 Mar 2025')).toBeOnTheScreen();
   });
 
   it('Job posts: a name and a description, and Copy link shares the job’s careers link', async () => {
