@@ -153,10 +153,7 @@ export default function NewRequestWizard({ user, leaveSnap, initial = {}, onClos
     return setStep(step + 1);
   };
 
-  const approvers =
-    form.category === 'wfh'
-      ? 'Your manager, then the HR Manager'
-      : 'Your manager (one approval)';
+  const approvers = 'Your manager (one approval)';
   const whenText = (() => {
     if (form.category === 'loan') return `EGP ${Number(form.amount || 0).toLocaleString('en-EG')}`;
     if (!form.from) return '—';

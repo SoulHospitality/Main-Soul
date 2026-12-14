@@ -526,8 +526,7 @@ function StaffForm({
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
                 Web developers can have more than one manager. Each selected manager can assign tasks.
-                Only the primary manager (first selected) approves holidays, excuses and loans (one approval),
-                and WFH requests before the HR Manager.
+                Only the primary manager (first selected) approves holidays, excuses, loans and WFH (one approval).
               </p>
             </div>
           ) : (
@@ -578,14 +577,14 @@ function StaffForm({
             />
             <p className="mt-1 text-[11px] text-slate-400">
               {isReservationAgentRole(form.role)
-                ? 'This manager sees the agent\'s reservations and approves holidays, excuses and loans (one approval), and WFH requests before the HR Manager.'
+                ? 'This manager sees the agent\'s reservations and approves holidays, excuses, loans and WFH (one approval).'
                 : isUnitAcquisitionAgentRole(form.role)
-                  ? 'This manager sees the agent\'s daily audit and approves holidays, excuses and loans (one approval), and WFH requests before the HR Manager.'
+                  ? 'This manager sees the agent\'s daily audit and approves holidays, excuses, loans and WFH (one approval).'
                   : isResaleAgentRole(form.role)
                     ? 'This manager tracks units added and signed sales for this agent on the Performance page.'
                     : isFinanceAgentRole(form.role)
                       ? 'This manager tracks finance desk activity for this agent on the Audit page.'
-                      : 'Approves holidays, excuses and loans (one approval), and WFH requests before the HR Manager.'}
+                      : 'Approves holidays, excuses, loans and WFH (one approval).'}
             </p>
           </div>
           )
