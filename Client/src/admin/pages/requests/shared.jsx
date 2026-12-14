@@ -125,7 +125,7 @@ export function CategoryIcon({ category, size = 'h-9 w-9' }) {
   );
 }
 
-/** Manager → HR Manager → Financial Manager, with who accepted each step. */
+/** The steps stored on the request (new holidays, excuses and loans: manager only), with who accepted each. */
 export function approvalSteps(item) {
   const { kind, row } = item;
   const steps = [];

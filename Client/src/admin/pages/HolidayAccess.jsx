@@ -413,7 +413,7 @@ export default function HolidayAccess() {
           <h1 className="page-title mt-1">Holidays access & balances</h1>
           <p className="page-subtitle">
             Who can request paid holidays, when it opens automatically (6 months after joining), and everyone’s casual, annual, unpaid
-            and excuse balances. Casual, annual, unpaid leave and excuses all need the manager then the HR Manager.
+            and excuse balances. Casual, annual, unpaid leave and excuses need one approval, from the line manager.
             {data?.cycle ? ` Excuses count for this pay month (${shortDay(data.cycle.from)} – ${shortDay(data.cycle.through)}), up to 2 each.` : ''}
           </p>
         </div>

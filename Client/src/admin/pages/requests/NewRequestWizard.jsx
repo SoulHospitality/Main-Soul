@@ -154,9 +154,9 @@ export default function NewRequestWizard({ user, leaveSnap, initial = {}, onClos
   };
 
   const approvers =
-    form.category === 'loan'
-      ? 'The HR Manager, then the Financial Manager'
-      : 'Your manager, then the HR Manager';
+    form.category === 'wfh'
+      ? 'Your manager, then the HR Manager'
+      : 'Your manager (one approval)';
   const whenText = (() => {
     if (form.category === 'loan') return `EGP ${Number(form.amount || 0).toLocaleString('en-EG')}`;
     if (!form.from) return '—';
