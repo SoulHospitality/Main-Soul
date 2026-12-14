@@ -306,7 +306,8 @@ router.get('/', async (req, res, next) => {
       }
     }
 
-    params.push(Number(limit), Number(offset));
+    // The whole catalogue fits in one page (the search page loads every match at once).
+    params.push(Math.min(Math.max(Number(limit) || 24, 1), 500), Math.max(Number(offset) || 0, 0));
 
     const sql = `
       SELECT u.id, u.slug, u.title, u.status, u.compound, u.project, u.area, u.city, u.beds, u.baths, u.guests,
@@ -317,6 +318,7 @@ router.get('/', async (req, res, next) => {
              END AS photo_urls,
              u.wp_post_id, u.featured, u.price_currency, u.property_type, u.price_fallback,
              u.size_m2, u.listing_type, u.price_monthly_egp, u.min_nights, u.created_at,
+             u.view, u.amenities,
              u.commission_mode, u.commission_tenant_pct,
              COALESCE(u.average_rating, 0) AS average_rating,
              COALESCE(u.review_count, 0) AS review_count
