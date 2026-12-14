@@ -1,0 +1,56 @@
+---
+title: "Owners and unit acquisition"
+---
+erDiagram
+  acquisition_leads ||--o{ acquisition_contracts : "lead_id"
+  units ||--o{ acquisition_contracts : "unit_id"
+  units ||--o{ acquisition_leads : "unit_id"
+  acquisition_leads ||--o{ acquisition_negotiation_events : "lead_id"
+  owner_comment_threads ||--o{ owner_comment_messages : "thread_id"
+  staff_users ||--o{ owner_comment_threads : "owner_id"
+  units ||--o{ owner_comment_threads : "unit_id"
+  staff_users ||--o{ owner_units : "owner_id"
+  units ||--o{ owner_units : "unit_id"
+  acquisition_contracts {
+    integer id PK
+    integer lead_id FK
+    uuid unit_id FK
+    more plus_9_more_columns
+  }
+  acquisition_leads {
+    integer id PK
+    uuid unit_id FK
+    numeric_14_2 expected_price
+    more plus_18_more_columns
+  }
+  acquisition_negotiation_events {
+    integer id PK
+    integer lead_id FK
+    numeric_14_2 proposed_price
+    more plus_5_more_columns
+  }
+  owner_comment_messages {
+    integer id PK
+    integer thread_id FK
+    more plus_4_more_columns
+  }
+  owner_comment_threads {
+    integer id PK
+    integer owner_id FK
+    uuid unit_id FK
+    more plus_9_more_columns
+  }
+  owner_units {
+    integer id PK
+    integer owner_id FK
+    uuid unit_id FK
+    more plus_1_more_columns
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }

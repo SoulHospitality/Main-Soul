@@ -1,0 +1,191 @@
+---
+title: "Inbox, leads and chatbot (CRM)"
+---
+erDiagram
+  chatbot_sessions ||--o{ chatbot_messages : "session_id"
+  staff_users ||--o{ inbox_agents : "staff_user_id"
+  inbox_conversations ||--o{ inbox_assignments : "conversation_id"
+  inbox_channels ||--o{ inbox_comments : "channel_id"
+  inbox_customers ||--o{ inbox_comments : "customer_id"
+  inbox_leads ||--o{ inbox_comments : "lead_id"
+  inbox_conversations ||--o{ inbox_conversation_assignees : "conversation_id"
+  staff_users ||--o{ inbox_conversation_assignees : "user_id"
+  inbox_channels ||--o{ inbox_conversations : "channel_id"
+  inbox_customers ||--o{ inbox_conversations : "customer_id"
+  inbox_customer_identities ||--o{ inbox_conversations : "identity_id"
+  inbox_channels ||--o{ inbox_customer_identities : "channel_id"
+  inbox_customers ||--o{ inbox_customer_identities : "customer_id"
+  inbox_conversations ||--o{ inbox_follow_ups : "conversation_id"
+  inbox_leads ||--o{ inbox_follow_ups : "lead_id"
+  inbox_leads ||--o{ inbox_lead_stage_history : "lead_id"
+  staff_users ||--o{ inbox_lead_stage_history : "user_id"
+  inbox_conversations ||--o{ inbox_leads : "conversation_id"
+  inbox_customers ||--o{ inbox_leads : "customer_id"
+  inbox_lost_reasons ||--o{ inbox_leads : "lost_reason_key"
+  reservations ||--o{ inbox_leads : "reservation_id"
+  inbox_lead_stages ||--o{ inbox_leads : "stage_key"
+  units ||--o{ inbox_leads : "unit_id"
+  inbox_conversations ||--o{ inbox_messages : "conversation_id"
+  staff_users ||--o{ inbox_messages : "user_id"
+  inbox_conversations ||--o{ inbox_notes : "conversation_id"
+  staff_users ||--o{ inbox_notes : "user_id"
+  inbox_conversations ||--o{ inbox_responses : "conversation_id"
+  staff_users ||--o{ inbox_responses : "user_id"
+  inbox_conversations ||--o{ inbox_sla_events : "conversation_id"
+  staff_users ||--o{ inbox_sla_events : "user_id"
+  staff_users ||--o{ sales_notifications : "user_id"
+  inbox_leads ||..o{ inbox_conversations : "current_lead_id"
+  inbox_conversations ||..o{ chatbot_sessions : "inbox_conversation_id"
+  inbox_leads ||..o{ chatbot_sessions : "lead_id"
+  profiles ||..o{ chatbot_sessions : "profile_id"
+  chatbot_messages {
+    integer id PK
+    integer session_id FK
+    more plus_6_more_columns
+  }
+  chatbot_sessions {
+    integer id PK
+    integer inbox_conversation_id FK "not enforced"
+    integer lead_id FK "not enforced"
+    uuid profile_id FK "not enforced"
+    more plus_19_more_columns
+  }
+  inbox_agents {
+    integer staff_user_id PK,FK
+    more plus_6_more_columns
+  }
+  inbox_assignments {
+    integer id PK
+    integer conversation_id FK
+    more plus_5_more_columns
+  }
+  inbox_channels {
+    integer id PK
+    more plus_8_more_columns
+  }
+  inbox_comments {
+    integer id PK
+    integer channel_id FK
+    integer customer_id FK
+    integer lead_id FK
+    more plus_18_more_columns
+  }
+  inbox_conversation_assignees {
+    integer conversation_id PK,FK
+    integer user_id PK,FK
+    more plus_1_more_columns
+  }
+  inbox_conversations {
+    integer id PK
+    integer customer_id FK
+    integer identity_id FK
+    integer channel_id FK
+    integer current_lead_id FK "not enforced"
+    more plus_30_more_columns
+  }
+  inbox_customer_identities {
+    integer id PK
+    integer customer_id FK
+    integer channel_id FK
+    more plus_5_more_columns
+  }
+  inbox_customers {
+    integer id PK
+    more plus_8_more_columns
+  }
+  inbox_events {
+    bigint id PK
+    more plus_6_more_columns
+  }
+  inbox_follow_ups {
+    integer id PK
+    integer lead_id FK
+    integer conversation_id FK
+    more plus_10_more_columns
+  }
+  inbox_lead_stage_history {
+    integer id PK
+    integer lead_id FK
+    integer user_id FK
+    more plus_3_more_columns
+  }
+  inbox_lead_stages {
+    text key PK
+    more plus_8_more_columns
+  }
+  inbox_leads {
+    integer id PK
+    integer customer_id FK
+    integer conversation_id FK
+    text stage_key FK
+    uuid unit_id FK
+    text lost_reason_key FK
+    integer reservation_id FK
+    numeric_14_2 booking_value
+    more plus_18_more_columns
+  }
+  inbox_lost_reasons {
+    text key PK
+    more plus_4_more_columns
+  }
+  inbox_messages {
+    integer id PK
+    integer conversation_id FK
+    integer user_id FK
+    more plus_9_more_columns
+  }
+  inbox_notes {
+    integer id PK
+    integer conversation_id FK
+    integer user_id FK
+    more plus_2_more_columns
+  }
+  inbox_responses {
+    integer id PK
+    integer conversation_id FK
+    integer user_id FK
+    more plus_9_more_columns
+  }
+  inbox_settings {
+    text key PK
+    more plus_1_more_columns
+  }
+  inbox_sla_events {
+    integer id PK
+    integer conversation_id FK
+    integer user_id FK
+    more plus_2_more_columns
+  }
+  inbox_templates {
+    integer id PK
+    more plus_7_more_columns
+  }
+  inbox_webhook_log {
+    bigint id PK
+    more plus_4_more_columns
+  }
+  sales_notifications {
+    integer id PK
+    integer user_id FK
+    more plus_5_more_columns
+  }
+  whatsapp_outbound_log {
+    integer id PK
+    more plus_8_more_columns
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  profiles {
+    uuid id PK
+    more see_its_own_diagram
+  }

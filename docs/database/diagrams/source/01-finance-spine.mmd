@@ -1,0 +1,233 @@
+---
+title: "Finance spine: from a stay to ledger lines (dashed = not enforced)"
+---
+erDiagram
+  staff_users ||--o{ bookings : "assigned_sales_id"
+  inquiries ||--o{ bookings : "inquiry_id"
+  offers ||--o{ bookings : "offer_id"
+  units ||--o{ bookings : "unit_id"
+  staff_users ||--o{ expenses : "owner_id"
+  units ||--o{ expenses : "unit_id"
+  ledger_accounts ||--o{ ledger_accounts : "parent_code"
+  ledger_policies ||--o{ ledger_entries : "policy_version"
+  ledger_entries ||--o{ ledger_entries : "replaces_id, reversed_by_id, reverses_id"
+  ledger_entries ||--o{ ledger_events : "entry_id"
+  ledger_accounts ||--o{ ledger_lines : "account_code"
+  staff_users ||--o{ ledger_lines : "employee_id, owner_id"
+  ledger_entries ||--o{ ledger_lines : "entry_id"
+  reservations ||--o{ ledger_lines : "reservation_id"
+  units ||--o{ ledger_lines : "unit_id"
+  vendors ||--o{ ledger_lines : "vendor_id"
+  staff_users ||--o{ owner_payout_requests : "owner_id"
+  owner_settlements ||--o{ owner_payout_requests : "settlement_id"
+  staff_users ||--o{ owner_settlements : "owner_id"
+  staff_users ||--o{ owner_units : "owner_id"
+  units ||--o{ owner_units : "unit_id"
+  bookings ||--o{ payments : "booking_id"
+  reservations ||--o{ payments : "reservation_id"
+  expenses ||--o{ petty_cash : "linked_expense_id"
+  reservations ||--o{ petty_cash : "linked_reservation_id"
+  staff_users ||--o{ petty_cash : "owner_id"
+  units ||--o{ petty_cash : "unit_id"
+  payments ||--o{ reservation_cancel_requests : "payment_id"
+  reservations ||--o{ reservation_cancel_requests : "reservation_id"
+  bookings ||--o{ reservations : "booking_id"
+  channel_connections ||--o{ reservations : "channel_connection_id"
+  staff_users ||--o{ reservations : "sales_person_id"
+  units ||--o{ reservations : "unit_id"
+  staff_salary_deductions ||--o{ staff_loan_requests : "deduction_id"
+  staff_users ||--o{ staff_loan_requests : "staff_user_id"
+  staff_users ||--o{ staff_payroll_entries : "staff_user_id"
+  hr_payroll_rules ||--o{ staff_salary_deductions : "rule_id"
+  staff_users ||--o{ staff_salary_deductions : "staff_user_id"
+  staff_users ||--o{ staff_users : "manager_id"
+  expenses ||--o{ vendor_invoices : "expense_id"
+  units ||--o{ vendor_invoices : "unit_id"
+  vendors ||--o{ vendor_invoices : "vendor_id"
+  units ||..o{ bookings : "listing_wp_id"
+  units {
+    uuid id PK
+    numeric_14_2 utilities_cost
+    numeric_3_2 average_rating
+    numeric_12_2 price_monthly_egp
+    more plus_83_more_columns
+  }
+  owner_units {
+    integer id PK
+    integer owner_id FK
+    uuid unit_id FK
+    more plus_1_more_columns
+  }
+  bookings {
+    uuid id PK
+    uuid inquiry_id FK
+    bigint listing_wp_id FK "not enforced"
+    uuid unit_id FK
+    integer assigned_sales_id FK
+    integer offer_id FK
+    numeric offer_discount_egp
+    numeric_12_2 points_discount_egp
+    more plus_34_more_columns
+  }
+  reservations {
+    integer id PK
+    uuid unit_id FK
+    uuid booking_id FK
+    integer sales_person_id FK
+    uuid channel_connection_id FK
+    numeric_14_2 total_amount
+    numeric_14_2 amount_paid
+    numeric_14_2 price_per_night
+    numeric_14_2 housekeeping_fees
+    numeric_14_2 insurance
+    more plus_96_more_columns
+  }
+  payments {
+    integer id PK
+    integer reservation_id FK
+    uuid booking_id FK
+    numeric_14_2 amount
+    more plus_24_more_columns
+  }
+  reservation_cancel_requests {
+    integer id PK
+    integer reservation_id FK
+    integer payment_id FK
+    numeric_14_2 requested_refund
+    numeric_14_2 collected
+    numeric_14_2 refund_amount
+    more plus_14_more_columns
+  }
+  expenses {
+    integer id PK
+    uuid unit_id FK
+    integer owner_id FK
+    numeric_14_2 amount
+    more plus_9_more_columns
+  }
+  vendors {
+    integer id PK
+    more plus_15_more_columns
+  }
+  vendor_invoices {
+    integer id PK
+    integer vendor_id FK
+    integer expense_id FK
+    uuid unit_id FK
+    numeric_12_2 amount
+    numeric_12_2 wht_amount
+    numeric_12_2 net_payable
+    more plus_18_more_columns
+  }
+  petty_cash {
+    integer id PK
+    integer linked_expense_id FK
+    integer linked_reservation_id FK
+    uuid unit_id FK
+    integer owner_id FK
+    numeric_14_2 amount
+    more plus_18_more_columns
+  }
+  owner_settlements {
+    integer id PK
+    integer owner_id FK
+    numeric_14_2 gross_amount
+    numeric_14_2 commission_amount
+    numeric_14_2 net_amount
+    more plus_6_more_columns
+  }
+  owner_payout_requests {
+    integer id PK
+    integer owner_id FK
+    integer settlement_id FK
+    numeric_14_2 amount
+    more plus_14_more_columns
+  }
+  staff_salary_deductions {
+    integer id PK
+    integer staff_user_id FK
+    integer rule_id FK
+    numeric_14_2 amount
+    more plus_10_more_columns
+  }
+  staff_loan_requests {
+    integer id PK
+    integer staff_user_id FK
+    integer deduction_id FK
+    numeric_14_2 amount
+    more plus_17_more_columns
+  }
+  staff_payroll_entries {
+    integer id PK
+    integer staff_user_id FK
+    numeric_14_2 base_salary
+    numeric_14_2 deductions
+    numeric_14_2 net_pay
+    numeric_14_2 bonuses
+    more plus_7_more_columns
+  }
+  ledger_events {
+    bigint id PK
+    text source_id FK "not enforced"
+    bigint entry_id FK
+    more plus_9_more_columns
+  }
+  ledger_entries {
+    bigint id PK
+    text source_id FK "not enforced"
+    bigint reverses_id FK
+    bigint reversed_by_id FK
+    text policy_version FK
+    bigint replaces_id FK
+    more plus_16_more_columns
+  }
+  ledger_lines {
+    bigint id PK
+    bigint entry_id FK
+    varchar_12 account_code FK
+    uuid unit_id FK
+    integer reservation_id FK
+    integer owner_id FK
+    integer employee_id FK
+    integer vendor_id FK
+    numeric_19_4 debit
+    numeric_19_4 credit
+    more plus_8_more_columns
+  }
+  ledger_accounts {
+    varchar_12 code PK
+    varchar_12 parent_code FK
+    more plus_10_more_columns
+  }
+  ledger_policies {
+    text version PK
+    more plus_11_more_columns
+  }
+  staff_users {
+    integer id PK
+    integer manager_id FK
+    numeric_14_2 base_salary
+    numeric_14_2 pending_base_salary
+    numeric_5_2 weekly_hours
+    more plus_30_more_columns
+  }
+  profiles {
+    uuid id PK
+    more plus_12_more_columns
+  }
+  inquiries {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  offers {
+    integer id PK
+    more see_its_own_diagram
+  }
+  channel_connections {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  hr_payroll_rules {
+    integer id PK
+    more see_its_own_diagram
+  }

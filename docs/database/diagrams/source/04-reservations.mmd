@@ -1,0 +1,138 @@
+---
+title: "Reservations and guest stays (PMS)"
+---
+erDiagram
+  reservations ||--o{ guest_outreach : "reservation_id"
+  reservations ||--o{ guest_reviews : "reservation_id"
+  housekeeping_tasks ||--o{ housekeeping_inspections : "task_id"
+  units ||--o{ housekeeping_service_orders : "unit_id"
+  staff_users ||--o{ housekeeping_tasks : "assigned_to"
+  bookings ||--o{ housekeeping_tasks : "booking_id"
+  reservations ||--o{ housekeeping_tasks : "reservation_id"
+  units ||--o{ housekeeping_tasks : "unit_id"
+  housekeeping_tasks ||--o{ maintenance_tickets : "housekeeping_task_id"
+  units ||--o{ maintenance_tickets : "unit_id"
+  housekeeping_tasks ||--o{ ops_assignment_log : "housekeeping_task_id"
+  reservations ||--o{ ops_assignment_log : "reservation_id"
+  reservations ||--o{ ops_custom_bill_requests : "reservation_id"
+  reservations ||--o{ ops_reservation_comments : "reservation_id"
+  payments ||--o{ reservation_cancel_requests : "payment_id"
+  reservations ||--o{ reservation_cancel_requests : "reservation_id"
+  bookings ||--o{ reservations : "booking_id"
+  channel_connections ||--o{ reservations : "channel_connection_id"
+  staff_users ||--o{ reservations : "sales_person_id"
+  units ||--o{ reservations : "unit_id"
+  inbox_conversations ||..o{ urgent_calls : "inbox_conversation_id"
+  chatbot_sessions ||..o{ urgent_calls : "chatbot_session_id"
+  guest_outreach {
+    integer id PK
+    integer reservation_id FK
+    more plus_6_more_columns
+  }
+  guest_reviews {
+    integer id PK
+    integer reservation_id FK
+    more plus_6_more_columns
+  }
+  housekeeping_inspections {
+    integer id PK
+    integer task_id FK
+    more plus_4_more_columns
+  }
+  housekeeping_service_orders {
+    integer id PK
+    uuid unit_id FK
+    numeric_14_2 amount
+    more plus_10_more_columns
+  }
+  housekeeping_tasks {
+    integer id PK
+    integer reservation_id FK
+    uuid unit_id FK
+    integer assigned_to FK
+    uuid booking_id FK
+    more plus_21_more_columns
+  }
+  maintenance_tickets {
+    integer id PK
+    uuid unit_id FK
+    integer housekeeping_task_id FK
+    numeric_14_2 cost_amount
+    more plus_8_more_columns
+  }
+  ops_assignment_log {
+    integer id PK
+    integer reservation_id FK
+    integer housekeeping_task_id FK
+    more plus_6_more_columns
+  }
+  ops_custom_bill_requests {
+    integer id PK
+    integer reservation_id FK
+    more plus_8_more_columns
+  }
+  ops_reservation_comments {
+    integer id PK
+    integer reservation_id FK
+    more plus_4_more_columns
+  }
+  reservation_cancel_requests {
+    integer id PK
+    integer reservation_id FK
+    integer payment_id FK
+    numeric_14_2 requested_refund
+    numeric_14_2 collected
+    numeric_14_2 refund_amount
+    more plus_14_more_columns
+  }
+  reservations {
+    integer id PK
+    uuid unit_id FK
+    uuid booking_id FK
+    integer sales_person_id FK
+    uuid channel_connection_id FK
+    numeric_14_2 total_amount
+    numeric_14_2 amount_paid
+    numeric_14_2 price_per_night
+    numeric_14_2 housekeeping_fees
+    numeric_14_2 insurance
+    numeric_14_2 utilities_amount
+    numeric_14_2 utilities_cost_override
+    numeric_14_2 broker_amount_per_night
+    numeric_14_2 broker_total
+    more plus_92_more_columns
+  }
+  urgent_calls {
+    integer id PK
+    integer chatbot_session_id FK "not enforced"
+    integer inbox_conversation_id FK "not enforced"
+    more plus_12_more_columns
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  bookings {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  payments {
+    integer id PK
+    more see_its_own_diagram
+  }
+  channel_connections {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  inbox_conversations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  chatbot_sessions {
+    integer id PK
+    more see_its_own_diagram
+  }

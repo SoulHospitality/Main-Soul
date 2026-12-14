@@ -1,0 +1,52 @@
+---
+title: "System, site and audit"
+---
+erDiagram
+  staff_users ||--o{ audit_log : "user_id"
+  staff_users ||--o{ notifications : "user_id"
+  reservations ||..o{ audit_log : "reservation_id"
+  units ||..o{ audit_log : "unit_id"
+  audit_log {
+    integer id PK
+    integer user_id FK
+    integer reservation_id FK "not enforced"
+    uuid unit_id FK "not enforced"
+    more plus_8_more_columns
+  }
+  data_cleaner_config {
+    integer id PK
+    more plus_5_more_columns
+  }
+  data_cleaner_runs {
+    integer id PK
+    more plus_9_more_columns
+  }
+  documents {
+    integer id PK
+    more plus_9_more_columns
+  }
+  notifications {
+    integer id PK
+    integer user_id FK
+    more plus_7_more_columns
+  }
+  site_popup {
+    integer id PK
+    more plus_5_more_columns
+  }
+  site_settings {
+    text key PK
+    more plus_3_more_columns
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }

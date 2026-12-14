@@ -1,0 +1,43 @@
+---
+title: Database areas and the links between them
+---
+flowchart LR
+  ledger["<b>Finance: general ledger (double-entry)</b><br/>10 tables"]
+  finops["<b>Finance: operations and subledgers</b><br/>32 tables"]
+  reservations["<b>Reservations and guest stays (PMS)</b><br/>13 tables"]
+  units["<b>Units, projects and pricing</b><br/>10 tables"]
+  channels["<b>Channel manager (OTAs)</b><br/>5 tables"]
+  guests["<b>Website guests and bookings</b><br/>15 tables"]
+  owners["<b>Owners and unit acquisition</b><br/>6 tables"]
+  inbox["<b>Inbox, leads and chatbot (CRM)</b><br/>26 tables"]
+  hr["<b>Staff, HR and payroll</b><br/>24 tables"]
+  kpi["<b>KPIs and scorecards</b><br/>10 tables"]
+  system["<b>System, site and audit</b><br/>7 tables"]
+  owners -- "4" --> units
+  finops -- "6" --> reservations
+  system -- "2" --> hr
+  guests -- "1" --> hr
+  guests -- "3" --> units
+  channels -- "1" --> reservations
+  channels -- "3" --> units
+  finops -- "7" --> hr
+  finops -- "5" --> units
+  reservations -- "4" --> units
+  reservations -- "2" --> hr
+  reservations -- "2" --> guests
+  inbox -- "8" --> hr
+  inbox -- "1" --> reservations
+  inbox -- "1" --> units
+  kpi -- "5" --> hr
+  ledger -- "2" --> hr
+  ledger -- "1" --> reservations
+  ledger -- "1" --> units
+  ledger -- "1" --> finops
+  owners -- "2" --> hr
+  finops -- "1" --> guests
+  units -- "1" --> owners
+  units -- "1" --> guests
+  units -- "2" --> hr
+  reservations -- "1" --> finops
+  reservations -- "1" --> channels
+  guests -- "1" --> reservations

@@ -1,0 +1,164 @@
+---
+title: "Staff, HR and payroll"
+---
+erDiagram
+  staff_users ||--o{ ops_attendance : "staff_id"
+  employees ||--o{ salary_deductions : "employee_id"
+  staff_users ||--o{ staff_attendance : "staff_user_id"
+  attendance_sites ||--o{ staff_clock_events : "site_id"
+  staff_users ||--o{ staff_clock_events : "staff_user_id"
+  staff_users ||--o{ staff_excuse_grants : "staff_user_id"
+  staff_users ||--o{ staff_leave_requests : "staff_user_id"
+  staff_salary_deductions ||--o{ staff_loan_requests : "deduction_id"
+  staff_users ||--o{ staff_loan_requests : "staff_user_id"
+  staff_users ||--o{ staff_payroll_entries : "staff_user_id"
+  staff_users ||--o{ staff_push_tokens : "staff_user_id"
+  hr_payroll_rules ||--o{ staff_salary_bonuses : "rule_id"
+  staff_users ||--o{ staff_salary_bonuses : "staff_user_id"
+  hr_payroll_rules ||--o{ staff_salary_deductions : "rule_id"
+  staff_users ||--o{ staff_salary_deductions : "staff_user_id"
+  staff_tasks ||--o{ staff_task_comments : "task_id"
+  staff_users ||--o{ staff_tasks : "assignee_id"
+  staff_users ||--o{ staff_user_managers : "manager_id, staff_user_id"
+  staff_users ||--o{ staff_users : "manager_id"
+  staff_users ||--o{ staff_webauthn_credentials : "staff_user_id"
+  staff_salary_deductions ||--o{ staff_wfh_requests : "deduction_id"
+  staff_users ||--o{ staff_wfh_requests : "staff_user_id"
+  staff_users ||--o{ tasks : "assigned_to"
+  attendance_sites {
+    integer id PK
+    more plus_6_more_columns
+  }
+  employees {
+    integer id PK
+    numeric_14_2 base_salary
+    more plus_6_more_columns
+  }
+  hiring_schedule {
+    integer id PK
+    numeric_12_2 salary
+    more plus_15_more_columns
+  }
+  hr_deduction_rules {
+    integer id PK
+    numeric factor
+    more plus_9_more_columns
+  }
+  hr_payroll_rules {
+    integer id PK
+    numeric amount
+    numeric cap_amount
+    more plus_16_more_columns
+  }
+  ops_attendance {
+    integer id PK
+    integer staff_id FK
+    more plus_5_more_columns
+  }
+  salary_deductions {
+    integer id PK
+    integer employee_id FK
+    numeric_14_2 amount
+    more plus_5_more_columns
+  }
+  staff_attendance {
+    integer id PK
+    integer staff_user_id FK
+    numeric_14_2 deduction_amount
+    more plus_8_more_columns
+  }
+  staff_clock_events {
+    integer id PK
+    integer staff_user_id FK
+    integer site_id FK
+    more plus_10_more_columns
+  }
+  staff_emergency_holidays {
+    integer id PK
+    more plus_8_more_columns
+  }
+  staff_excuse_grants {
+    integer id PK
+    integer staff_user_id FK
+    more plus_5_more_columns
+  }
+  staff_leave_requests {
+    integer id PK
+    integer staff_user_id FK
+    numeric_6_2 hours
+    more plus_18_more_columns
+  }
+  staff_loan_requests {
+    integer id PK
+    integer staff_user_id FK
+    integer deduction_id FK
+    numeric_14_2 amount
+    more plus_17_more_columns
+  }
+  staff_payroll_entries {
+    integer id PK
+    integer staff_user_id FK
+    numeric_14_2 base_salary
+    numeric_14_2 deductions
+    numeric_14_2 net_pay
+    numeric_14_2 bonuses
+    more plus_7_more_columns
+  }
+  staff_push_tokens {
+    integer id PK
+    integer staff_user_id FK
+    more plus_4_more_columns
+  }
+  staff_salary_bonuses {
+    integer id PK
+    integer staff_user_id FK
+    integer rule_id FK
+    numeric_14_2 amount
+    more plus_5_more_columns
+  }
+  staff_salary_deductions {
+    integer id PK
+    integer staff_user_id FK
+    integer rule_id FK
+    numeric_14_2 amount
+    more plus_10_more_columns
+  }
+  staff_task_comments {
+    integer id PK
+    integer task_id FK
+    more plus_3_more_columns
+  }
+  staff_tasks {
+    integer id PK
+    integer assignee_id FK
+    more plus_9_more_columns
+  }
+  staff_user_managers {
+    integer staff_user_id PK,FK
+    integer manager_id PK,FK
+    more plus_1_more_columns
+  }
+  staff_users {
+    integer id PK
+    integer manager_id FK
+    numeric_14_2 base_salary
+    numeric_14_2 pending_base_salary
+    numeric_5_2 weekly_hours
+    more plus_30_more_columns
+  }
+  staff_webauthn_credentials {
+    integer id PK
+    integer staff_user_id FK
+    more plus_7_more_columns
+  }
+  staff_wfh_requests {
+    integer id PK
+    integer staff_user_id FK
+    integer deduction_id FK
+    more plus_13_more_columns
+  }
+  tasks {
+    integer id PK
+    integer assigned_to FK
+    more plus_8_more_columns
+  }

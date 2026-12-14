@@ -1,0 +1,96 @@
+---
+title: "Units, projects and pricing"
+---
+erDiagram
+  units ||--o{ price_change_log : "unit_id"
+  acquisition_leads ||--o{ pricing_recommendations : "lead_id"
+  units ||--o{ pricing_recommendations : "unit_id"
+  bookings ||--o{ promo_code_redemptions : "booking_id"
+  promo_codes ||--o{ promo_code_redemptions : "promo_code_id"
+  staff_users ||--o{ promo_codes : "sales_person_id"
+  staff_users ||--o{ unit_inspections : "assigned_to"
+  units ||--o{ unit_inspections : "unit_id"
+  units ||..o{ unit_daily_prices : "wp_post_id"
+  units ||..o{ unit_blocked_dates : "wp_post_id"
+  profiles ||..o{ promo_code_redemptions : "guest_id"
+  location_projects {
+    uuid id PK
+    numeric_12_2 beach_access_adult_egp
+    numeric_12_2 beach_access_extra_egp
+    more plus_19_more_columns
+  }
+  offers {
+    integer id PK
+    more plus_16_more_columns
+  }
+  price_change_log {
+    integer id PK
+    uuid unit_id FK
+    numeric_14_2 old_price
+    numeric_14_2 new_price
+    more plus_6_more_columns
+  }
+  pricing_recommendations {
+    integer id PK
+    uuid unit_id FK
+    integer lead_id FK
+    numeric_14_2 base_price
+    numeric_14_2 weekday_price
+    numeric_14_2 weekend_price
+    numeric_14_2 peak_price
+    numeric_14_2 floor_price
+    numeric_14_2 ceiling_price
+    numeric_4_2 confidence
+    more plus_5_more_columns
+  }
+  promo_code_redemptions {
+    uuid id PK
+    uuid promo_code_id FK
+    uuid guest_id FK "not enforced"
+    uuid booking_id FK
+    more plus_5_more_columns
+  }
+  promo_codes {
+    uuid id PK
+    integer sales_person_id FK
+    more plus_14_more_columns
+  }
+  unit_blocked_dates {
+    bigint wp_post_id PK,FK "not enforced"
+    date date PK
+    more plus_2_more_columns
+  }
+  unit_daily_prices {
+    bigint wp_post_id PK,FK "not enforced"
+    date date PK
+    more plus_4_more_columns
+  }
+  unit_inspections {
+    integer id PK
+    uuid unit_id FK
+    integer assigned_to FK
+    more plus_15_more_columns
+  }
+  units {
+    uuid id PK
+    numeric_14_2 utilities_cost
+    numeric_3_2 average_rating
+    numeric_12_2 price_monthly_egp
+    more plus_83_more_columns
+  }
+  acquisition_leads {
+    integer id PK
+    more see_its_own_diagram
+  }
+  bookings {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  profiles {
+    uuid id PK
+    more see_its_own_diagram
+  }
