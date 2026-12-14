@@ -1,4 +1,4 @@
-import { BellRing, Search, X } from 'lucide-react';
+import { BellRing, CheckCheck, Search, X } from 'lucide-react';
 import { Avatar, Chip, SlaChip } from './ui';
 import { CHANNELS, CONVERSATION_TYPES, hideLinks, stageTone, timeAgo } from './utils';
 
@@ -84,6 +84,8 @@ export default function ConversationList({
   stageByKey = () => null,
   showStates = true,
   filters = null,
+  onMarkAllRead = null,
+  markingAllRead = false,
 }) {
   const selecting = selected.size > 0;
   return (
@@ -130,6 +132,21 @@ export default function ConversationList({
         ) : null}
       </div>
 
+      {onMarkAllRead && stateCounts?.unread > 0 ? (
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-1.5">
+          <span className="text-xs text-slate-500">{stateCounts.unread} unread</span>
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            disabled={markingAllRead}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-soul-blue hover:bg-slate-100 disabled:opacity-50"
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            {markingAllRead ? 'Marking…' : 'Mark all read'}
+          </button>
+        </div>
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {loading ? (
           <p className="p-8 text-center text-xs text-slate-400">Loading chats…</p>
@@ -154,7 +171,7 @@ export default function ConversationList({
                 onClick={() => (selecting ? onToggleSelect(conv.id) : onSelect(conv.id))}
                 onKeyDown={(e) => (e.key === 'Enter' ? onSelect(conv.id) : null)}
                 className={`group relative flex cursor-pointer gap-3 border-b border-l-4 border-slate-100 px-3 py-3 transition-colors ${
-                  active ? 'border-l-soul-blue bg-blue-50/70' : isSelected ? 'border-l-soul-blue/40 bg-blue-50/40' : overdue ? 'border-l-rose-500 hover:bg-slate-50' : conv.unread_count > 0 ? 'border-l-amber-400 hover:bg-slate-50' : 'border-l-transparent hover:bg-slate-50'
+                  active ? 'border-l-soul-blue bg-blue-50/70' : isSelected ? 'border-l-soul-blue/40 bg-blue-50/40' : overdue ? 'border-l-rose-500 bg-rose-50 hover:bg-rose-100/70' : conv.unread_count > 0 ? 'border-l-amber-400 hover:bg-slate-50' : 'border-l-transparent hover:bg-slate-50'
                 }`}
               >
                 <div className="relative shrink-0">

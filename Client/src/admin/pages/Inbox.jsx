@@ -209,6 +209,20 @@ export default function InboxPage() {
     });
 
   // ── actions ──
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const markAllRead = async () => {
+    setMarkingAllRead(true);
+    try {
+      const res = await inboxApi.post('/conversations/read-all');
+      toast.success(res?.count ? `${res.count} chat${res.count === 1 ? '' : 's'} marked read` : 'Nothing to mark read');
+      list.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
   const act = async (fn, ok) => {
     try {
       await fn();
@@ -590,6 +604,8 @@ export default function InboxPage() {
             now={now}
             stageByKey={stageByKey}
             filters={phoneFilters}
+            onMarkAllRead={markAllRead}
+            markingAllRead={markingAllRead}
           />
           {selected.size ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 bg-slate-900 px-3 py-2 text-white">

@@ -68,7 +68,7 @@ export function SlaChip({ conversation, now }) {
   const { me } = useInbox();
   const info = slaInfo(conversation, me?.rules, now);
   if (!info) return null;
-  return <Chip className={`border ${info.cls}`}>{info.level === 'over' ? '⛔' : info.level === 'warn' ? '⚠️' : info.level === 'night' ? '🌙' : '⏱'} {info.text}</Chip>;
+  return <Chip className={`border ${info.cls}`}>{info.level === 'over' ? info.text : `${info.level === 'warn' ? '⚠️' : info.level === 'night' ? '🌙' : '⏱'} ${info.text}`}</Chip>;
 }
 
 export function SectionTitle({ children, right }) {

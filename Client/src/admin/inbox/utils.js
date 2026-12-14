@@ -13,6 +13,9 @@ export const CONVERSATION_TYPES = {
   broker: 'Broker',
   complaint: 'Complaint',
   supplier: 'Supplier',
+  influencer: 'Influencer',
+  collaboration: 'Collaboration',
+  hr: 'HR',
   spam: 'Spam',
   other: 'Other',
 };
@@ -128,7 +131,7 @@ export function slaInfo(c, rules, now = Date.now()) {
   }
   const warnMs = ((rules?.sla_target_min || 15) - (rules?.sla_warning_min || 10)) * 60000;
   const remaining = Number(c.sla_due_at) - now;
-  if (remaining <= 0) return { level: 'over', text: `${fmtClock(remaining)} over SLA`, cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+  if (remaining <= 0) return { level: 'over', text: 'Overdue', cls: 'bg-rose-600 text-white border-rose-600 font-semibold' };
   if (remaining <= warnMs) return { level: 'warn', text: `${fmtClock(remaining)} left`, cls: 'bg-amber-50 text-amber-800 border-amber-200' };
   return { level: 'ok', text: `${fmtClock(remaining)} left`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 }
