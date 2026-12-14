@@ -154,10 +154,12 @@ test('chat types include influencer, collaboration and HR, and the migration all
   assert.deepEqual([...allowed].sort(), [...CHAT_TYPES].sort());
 });
 
-test('mark all read clears every chat only for supervisors and up', () => {
-  const { markAllReadScope } = require('../../routes/pms/inbox/common');
-  for (const role of ['admin', 'manager', 'supervisor']) assert.deepEqual(markAllReadScope({ id: 7, role }), { sql: '1 = 1', params: [] }, role);
-  const agent = markAllReadScope({ id: 7, role: 'agent', pms_role: 'reservations' });
-  assert.notEqual(agent.sql, '1 = 1');
-  assert.deepEqual(agent.params, [7, 7]);
+test('mark all read clears exactly the chats the user\'s list shows', () => {
+  const { markAllReadScope, visibilitySql } = require('../../routes/pms/inbox/common');
+  for (const role of ['admin', 'manager', 'supervisor']) assert.equal(markAllReadScope({ id: 7, role }).sql, '1 = 1', role);
+  // Reservation agents see every chat, so they clear every chat (this was the bug: they cleared none).
+  assert.equal(markAllReadScope({ id: 7, role: 'agent', pms_role: 'reservations' }).sql, '1 = 1');
+  const agent = { id: 7, role: 'agent', pms_role: 'sales' };
+  assert.deepEqual(markAllReadScope(agent), visibilitySql(agent));
+  assert.notEqual(markAllReadScope(agent).sql, '1 = 1');
 });

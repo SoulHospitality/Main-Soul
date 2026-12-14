@@ -197,6 +197,31 @@ router.get('/conversations', wrap(async (req, res) => {
   res.json({ items: rows, counts, viewers: viewersSnapshot(), now });
 }));
 
+// A chat opens with its latest THREAD_PAGE messages; older ones load page by page (GET /conversations/:id/messages).
+const THREAD_PAGE = 120;
+const OLDER_PAGE_MAX = 500;
+const THREAD_FILTER = "NOT (m.direction = 'out' AND m.sender_type = 'auto')";
+
+// Older messages, before a given message (created_at, id), newest first.
+router.get('/conversations/:id/messages', wrap(async (req, res) => {
+  const conv = await loadConversation(int(req.params.id), req.inbox);
+  const beforeAt = Number(req.query.before_at);
+  const beforeId = Number(req.query.before_id);
+  if (!Number.isFinite(beforeAt) || !Number.isInteger(beforeId)) throw badRequest('before_at and before_id are required');
+  const limit = Math.min(OLDER_PAGE_MAX, Math.max(1, Number(req.query.limit) || 200));
+  const rows = await q.all(
+    `SELECT m.id, m.direction, m.sender_type, m.user_id, m.body, m.attachments_json, m.delivery_status, m.error, m.created_at,
+            u.name AS user_name
+     FROM inbox_messages m LEFT JOIN inbox_users u ON u.id = m.user_id
+     WHERE m.conversation_id = ? AND ${THREAD_FILTER}
+       AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))
+     ORDER BY m.created_at DESC, m.id DESC LIMIT ${limit + 1}`,
+    conv.id, beforeAt, beforeAt, beforeId,
+  );
+  const hasOlder = rows.length > limit;
+  res.json({ messages: rows.slice(0, limit).reverse().map(publicMessage), has_older: hasOlder });
+}));
+
 router.get('/conversations/:id', wrap(async (req, res) => {
   const conv = await loadConversation(int(req.params.id), req.inbox);
   const [customer, messageRows, notes, leads, followUps, assignees, channel] = await Promise.all([
@@ -208,7 +233,7 @@ router.get('/conversations/:id', wrap(async (req, res) => {
        WHERE m.conversation_id = ?
          -- Old after-hours scripts stay hidden; chatbot replies ('ai') are shown so agents see the whole chat.
          AND NOT (m.direction = 'out' AND m.sender_type = 'auto')
-       ORDER BY m.created_at DESC, m.id DESC LIMIT 120`,
+       ORDER BY m.created_at DESC, m.id DESC LIMIT ${THREAD_PAGE + 1}`,
       conv.id,
     ),
     q.all(
@@ -267,7 +292,8 @@ router.get('/conversations/:id', wrap(async (req, res) => {
     },
     channel,
     customer,
-    messages: messageRows.reverse().map((m) => ({ ...m, attachments: parseJson(m.attachments_json, []), attachments_json: undefined })),
+    messages: messageRows.slice(0, THREAD_PAGE).reverse().map((m) => ({ ...m, attachments: parseJson(m.attachments_json, []), attachments_json: undefined })),
+    has_older_messages: messageRows.length > THREAD_PAGE,
     notes,
     leads,
     followUps,
