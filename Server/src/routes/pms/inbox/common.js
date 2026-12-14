@@ -65,4 +65,10 @@ async function loadConversation(id, user) {
 /** Opening the chat is enough. Sending a reply adds the sender to its assignees. */
 async function ensureCanAct() {}
 
-module.exports = { loadInboxUser, inboxAuth, requirePerm, visibilitySql, loadConversation, ensureCanAct, onChatSql };
+// Which chats "Mark all read" may clear: every chat for supervisors, managers and the CEO; otherwise only the chats the user is on.
+function markAllReadScope(user) {
+  if (can(user, 'conv.view_all')) return { sql: '1 = 1', params: [] };
+  return { sql: onChatSql(), params: [user.id, user.id] };
+}
+
+module.exports = { loadInboxUser, inboxAuth, requirePerm, visibilitySql, loadConversation, ensureCanAct, onChatSql, markAllReadScope };

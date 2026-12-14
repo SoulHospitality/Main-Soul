@@ -12,7 +12,7 @@ const { applyClassification, markExistingGuest } = require('../../../lib/inbox/i
 const { downloadWhatsAppMedia, fetchProfile } = require('../../../lib/inbox/meta');
 const { guestHistory, availabilityFacts } = require('../../../lib/inbox/pmsLink');
 const { fillPlaceholders } = require('../../../lib/inbox/templates');
-const { loadConversation, ensureCanAct, visibilitySql, onChatSql } = require('./common');
+const { loadConversation, ensureCanAct, visibilitySql, onChatSql, markAllReadScope } = require('./common');
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ function shouldTryProfile(identityKey) {
   return true;
 }
 
-const TYPES = ['unknown', 'sales_lead', 'existing_guest', 'owner', 'broker', 'complaint', 'supplier', 'spam', 'other'];
+const { CHAT_TYPES: TYPES } = require('../../../lib/inbox/types');
 
 function publicMessage(row) {
   if (!row) return row;
@@ -530,6 +530,20 @@ router.post('/conversations/:id/type', wrap(async (req, res) => {
   await audit({ conversationId: conv.id, userId: req.inbox.id, type: 'classified', data: { type, priority } });
   broadcast('conversation', { id: conv.id });
   res.json({ ok: true });
+}));
+
+// Clears unread on every chat the user may clear: all chats for those who see every chat, otherwise the chats they are on.
+router.post('/conversations/read-all', wrap(async (req, res) => {
+  const scope = markAllReadScope(req.inbox);
+  const rows = await q.all(
+    `UPDATE inbox_conversations c SET unread_count = 0 WHERE c.unread_count > 0 AND ${scope.sql} RETURNING c.id`,
+    ...scope.params,
+  );
+  if (rows.length) {
+    await audit({ userId: req.inbox.id, type: 'marked_all_read', data: { count: rows.length } });
+    broadcast('conversation', {});
+  }
+  res.json({ ok: true, count: rows.length });
 }));
 
 router.post('/conversations/:id/read', wrap(async (req, res) => {

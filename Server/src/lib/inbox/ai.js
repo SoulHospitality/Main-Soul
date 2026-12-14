@@ -1,6 +1,7 @@
 const { config } = require('./config');
 const { q, audit, parseJson } = require('./db');
 const { getSettings, getProjects } = require('./settings');
+const { AI_CHAT_TYPES } = require('./types');
 
 // Assistive AI. Nothing generated here reaches a customer without a human.
 
@@ -90,7 +91,7 @@ const CLASSIFY_SCHEMA = {
   properties: {
     conversation_type: {
       type: 'string',
-      enum: ['sales_lead', 'existing_guest', 'owner', 'broker', 'complaint', 'supplier', 'spam', 'other'],
+      enum: AI_CHAT_TYPES,
     },
     intent: {
       type: 'string',

@@ -142,3 +142,22 @@ test('AI scrubbing and the night-reply price guard', () => {
   assert.equal(PRICE_OR_PROMISE.test('Your booking is confirmed'), true);
   assert.equal(PRICE_OR_PROMISE.test('أهلاً بيك! الفريق هيرد عليك من الساعة 10'), false);
 });
+
+test('chat types include influencer, collaboration and HR, and the migration allows them', () => {
+  const fsx = require('fs');
+  const path = require('path');
+  const { CHAT_TYPES, AI_CHAT_TYPES } = require('./types');
+  for (const t of ['influencer', 'collaboration', 'hr']) assert.ok(CHAT_TYPES.includes(t) && AI_CHAT_TYPES.includes(t), t);
+  assert.ok(!AI_CHAT_TYPES.includes('unknown'));
+  const sql = fsx.readFileSync(path.join(__dirname, '../../../supabase/migrations/195_inbox_chat_types.sql'), 'utf8');
+  const allowed = sql.match(/CHECK \(type IN \(([^)]*)\)/)[1].match(/'([a-z_]+)'/g).map((v) => v.slice(1, -1));
+  assert.deepEqual([...allowed].sort(), [...CHAT_TYPES].sort());
+});
+
+test('mark all read clears every chat only for supervisors and up', () => {
+  const { markAllReadScope } = require('../../routes/pms/inbox/common');
+  for (const role of ['admin', 'manager', 'supervisor']) assert.deepEqual(markAllReadScope({ id: 7, role }), { sql: '1 = 1', params: [] }, role);
+  const agent = markAllReadScope({ id: 7, role: 'agent', pms_role: 'reservations' });
+  assert.notEqual(agent.sql, '1 = 1');
+  assert.deepEqual(agent.params, [7, 7]);
+});
