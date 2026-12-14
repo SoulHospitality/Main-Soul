@@ -1,0 +1,2880 @@
+// Soul Hospitality database schema. Paste into https://dbdiagram.io to explore.
+// Dashed/notes = links not enforced by the database.
+
+TableGroup "Finance: general ledger (double-entry)" {
+  ledger_accounts
+  ledger_approvals
+  ledger_control_log
+  ledger_entries
+  ledger_events
+  ledger_identity_keys
+  ledger_lines
+  ledger_periods
+  ledger_policies
+  ledger_reconciliation_runs
+}
+
+TableGroup "Finance: operations and subledgers" {
+  ar_bad_debt_provisions
+  ar_collection_actions
+  ar_write_offs
+  cash_forecast_entries
+  cash_ledger
+  close_checklist_items
+  close_checklist_templates
+  commissions
+  expenses
+  finance_calendar_payments
+  financial_bank_snapshots
+  financial_custom_accounts
+  financial_developers
+  financial_manual_entries
+  financial_owner_holdbacks
+  financial_period_closes
+  financial_posted_entries
+  financial_reconciled_entries
+  financial_recurring_charges
+  financial_settings
+  owner_payout_details
+  owner_payout_requests
+  owner_settlements
+  payment_run_items
+  payment_runs
+  payments
+  petty_cash
+  petty_cash_accounts
+  petty_cash_settings
+  reservation_commission_corrections
+  vendor_invoices
+  vendors
+}
+
+TableGroup "Reservations and guest stays (PMS)" {
+  guest_outreach
+  guest_reviews
+  housekeeping_inspections
+  housekeeping_service_orders
+  housekeeping_tasks
+  maintenance_tickets
+  ops_assignment_log
+  ops_custom_bill_requests
+  ops_reservation_comments
+  reservation_cancel_requests
+  reservations
+  urgent_calls
+}
+
+TableGroup "Units, projects and pricing" {
+  location_projects
+  offers
+  price_change_log
+  pricing_recommendations
+  promo_code_redemptions
+  promo_codes
+  unit_blocked_dates
+  unit_daily_prices
+  unit_inspections
+  units
+}
+
+TableGroup "Channel manager (OTAs)" {
+  channel_connections
+  channel_message_threads
+  channel_messages
+  channel_sync_logs
+  channel_unit_mappings
+}
+
+TableGroup "Website guests and bookings" {
+  bookings
+  card_checkout_sessions
+  guest_blocklist
+  guest_notifications
+  guest_push_tokens
+  inquiries
+  job_applications
+  jobs
+  partner_webhook_deliveries
+  profiles
+  reviews
+  site_guest_errors
+  site_guest_events
+  soul_points_ledger
+  wishlist_items
+}
+
+TableGroup "Owners and unit acquisition" {
+  acquisition_contracts
+  acquisition_leads
+  acquisition_negotiation_events
+  owner_comment_messages
+  owner_comment_threads
+  owner_units
+}
+
+TableGroup "Inbox, leads and chatbot (CRM)" {
+  chatbot_messages
+  chatbot_sessions
+  inbox_agents
+  inbox_assignments
+  inbox_channels
+  inbox_comments
+  inbox_conversation_assignees
+  inbox_conversations
+  inbox_customer_identities
+  inbox_customers
+  inbox_events
+  inbox_follow_ups
+  inbox_lead_stage_history
+  inbox_lead_stages
+  inbox_leads
+  inbox_lost_reasons
+  inbox_messages
+  inbox_notes
+  inbox_responses
+  inbox_settings
+  inbox_sla_events
+  inbox_templates
+  inbox_webhook_log
+  sales_notifications
+  whatsapp_outbound_log
+}
+
+TableGroup "Staff, HR and payroll" {
+  attendance_sites
+  employees
+  hiring_schedule
+  hr_deduction_rules
+  hr_payroll_rules
+  ops_attendance
+  salary_deductions
+  staff_attendance
+  staff_clock_events
+  staff_emergency_holidays
+  staff_excuse_grants
+  staff_leave_requests
+  staff_loan_requests
+  staff_payroll_entries
+  staff_push_tokens
+  staff_salary_bonuses
+  staff_salary_deductions
+  staff_task_comments
+  staff_tasks
+  staff_user_managers
+  staff_users
+  staff_webauthn_credentials
+  staff_wfh_requests
+  tasks
+}
+
+TableGroup "KPIs and scorecards" {
+  kpi_checklist_assignees
+  kpi_checklist_items
+  kpi_checklist_ticks
+  kpi_checklists
+  kpi_scorecard_entries
+  kpi_scorecard_items
+  kpi_scorecard_members
+  kpi_scorecards
+  kpi_target_assignees
+  kpi_targets
+}
+
+TableGroup "System, site and audit" {
+  audit_log
+  data_cleaner_config
+  data_cleaner_runs
+  documents
+  notifications
+  site_popup
+  site_settings
+}
+
+Table acquisition_contracts [note: 'Signed management contracts for acquired units.'] {
+  id integer [pk, not null]
+  lead_id integer [not null]
+  unit_id uuid
+  title text [not null]
+  file_url text
+  storage_ref text
+  terms jsonb [not null]
+  signed_at timestamptz
+  status "varchar(20)" [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table acquisition_leads [note: 'Pipeline of properties the company wants to sign (owner contact, property, expected price, stage).'] {
+  id integer [pk, not null]
+  title text [not null]
+  owner_name text
+  owner_phone text
+  owner_email text
+  destination text
+  project text
+  property_type text
+  beds integer
+  baths integer
+  expected_price "numeric(14,2)"
+  stage "varchar(40)" [not null]
+  unit_id uuid
+  notes text
+  sla_due_at timestamptz
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  furnishing_status text
+  preferred_contact_time text
+  source text [not null]
+}
+
+Table acquisition_negotiation_events [note: 'Negotiation history for an acquisition lead.'] {
+  id integer [pk, not null]
+  lead_id integer [not null]
+  note text [not null]
+  proposed_price "numeric(14,2)"
+  counter_price real
+  outcome "varchar(40)"
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table ar_bad_debt_provisions [note: 'Monthly bad-debt provision by ageing bucket.'] {
+  id integer [pk, not null]
+  period_month text [not null]
+  bucket_0_30_pct "numeric(5,2)"
+  bucket_31_60_pct "numeric(5,2)"
+  bucket_61_90_pct "numeric(5,2)"
+  bucket_90_plus_pct "numeric(5,2)"
+  total_ar "numeric(12,2)"
+  total_provision "numeric(12,2)"
+  notes text
+  created_by integer
+  created_at timestamptz
+}
+
+Table ar_collection_actions [note: 'Receivables follow-up actions on a reservation (calls, disputes, next action date).'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  action_type text [not null]
+  notes text
+  next_action_date date
+  amount_disputed "numeric(12,2)"
+  created_by integer
+  created_at timestamptz
+}
+
+Table ar_write_offs [note: 'Approved write-offs of unpaid reservation balances.'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  amount "numeric(12,2)" [not null]
+  reason text
+  approved_by integer
+  approved_at timestamptz
+  status text
+  created_by integer
+  created_at timestamptz
+}
+
+Table attendance_sites [note: 'Places staff may clock in from (location and radius).'] {
+  id integer [pk, not null]
+  name text [not null]
+  lat float8 [not null]
+  lng float8 [not null]
+  radius_m integer [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+}
+
+Table audit_log [note: 'Audit trail of staff actions (entity, action, before/after).'] {
+  id integer [pk, not null]
+  user_id integer
+  action "varchar(100)" [not null]
+  entity_type "varchar(100)"
+  entity_id text
+  details jsonb
+  created_at timestamptz
+  reservation_id integer [note: 'link to reservations.id (not enforced)']
+  unit_id uuid [note: 'link to units.id (not enforced)']
+  unit_code text
+  actor_name text
+  actor_role text
+}
+
+Table bookings [note: 'Website bookings (guest-facing): listing, dates, total, status, payment status, assigned sales person, offer and points used. A PMS reservation can point to its booking.'] {
+  id uuid [pk, not null]
+  created_at timestamptz [not null]
+  inquiry_id uuid
+  listing_slug text [not null]
+  listing_wp_id bigint [not null, note: 'link to units.wp_post_id (not enforced)']
+  listing_title text [not null]
+  checkin date [not null]
+  checkout date [not null]
+  guests integer [not null]
+  total_egp integer
+  guest_name text [not null]
+  guest_email text
+  guest_phone text [not null]
+  status text [not null]
+  notes text
+  cancellation_reason text
+  guest_blocked boolean [not null]
+  guest_blocked_reason text
+  currency text [not null]
+  hold_expires_at timestamptz
+  payment_status text
+  payment_method text
+  unit_id uuid
+  assigned_sales_id integer
+  commission_snapshot jsonb
+  id_photo_urls "text[]" [not null]
+  adults integer
+  children integer
+  nanny_count integer
+  offer_id integer
+  offer_discount_egp numeric
+  deleted_at timestamptz
+  deleted_by integer
+  delete_reason text
+  assigned_at timestamptz
+  auto_assigned boolean [not null]
+  reminder_count integer [not null]
+  last_reminder_at timestamptz
+  escalated_at timestamptz
+  dates_released_at timestamptz
+  points_used integer [not null]
+  points_discount_egp "numeric(12,2)" [not null]
+}
+
+Table card_checkout_sessions [note: 'Card payment sessions with the payment gateway (Paymob) for a booking.'] {
+  id uuid [pk, not null]
+  merchant_order_id text [not null]
+  paymob_order_id text
+  paymob_payment_key text
+  status text [not null]
+  amount_cents integer [not null]
+  currency text [not null]
+  payload jsonb [not null]
+  payment_url text
+  booking_id uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table cash_forecast_entries [note: 'Weekly cash forecast (and actuals) by category.'] {
+  id integer [pk, not null]
+  week_start date [not null]
+  category text [not null]
+  amount "numeric(12,2)" [not null]
+  is_actual boolean
+  notes text
+  created_by integer
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table cash_ledger [note: 'Company cash book (in/out). Still written when petty cash is moved to expenses and paid by the company, and read by the cash-flow screen.'] {
+  id integer [pk, not null]
+  entry_type "varchar(20)" [not null]
+  category "varchar(100)"
+  description text [not null]
+  amount "numeric(14,2)" [not null]
+  entry_date date [not null]
+  reference text
+  created_by integer
+  created_at timestamptz
+}
+
+Table channel_connections [note: 'A connection to a booking channel (e.g. Airbnb/Booking via a channel manager).'] {
+  id uuid [pk, not null]
+  provider_key text [not null]
+  connection_type text [not null]
+  display_name text
+  credentials jsonb [not null]
+  config jsonb [not null]
+  enabled boolean [not null]
+  sync_enabled boolean [not null]
+  sync_status text [not null]
+  last_sync_at timestamptz
+  last_sync_error text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table channel_message_threads [note: 'Guest message threads coming from a channel.'] {
+  id uuid [pk, not null]
+  connection_id uuid [not null]
+  external_thread_id text [not null]
+  unit_id uuid
+  reservation_id integer
+  guest_name text
+  guest_email text
+  subject text
+  status text [not null]
+  last_message_at timestamptz
+  unread_count integer [not null]
+  metadata jsonb [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table channel_messages [note: 'Messages within a channel thread.'] {
+  id uuid [pk, not null]
+  thread_id uuid [not null]
+  external_message_id text
+  direction text [not null]
+  body text [not null]
+  sender_name text
+  sent_at timestamptz [not null]
+  delivered_at timestamptz
+  metadata jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table channel_sync_logs [note: 'Log of availability/price syncs with channels.'] {
+  id uuid [pk, not null]
+  connection_id uuid
+  unit_id uuid
+  provider_key text [not null]
+  direction text [not null]
+  operation text [not null]
+  status text [not null]
+  message text
+  details jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table channel_unit_mappings [note: 'Which unit is which listing/room type/rate plan on a channel.'] {
+  id uuid [pk, not null]
+  connection_id uuid [not null]
+  unit_id uuid [not null]
+  external_listing_id text [not null]
+  external_room_type_id text
+  external_rate_plan_id text
+  metadata jsonb [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table chatbot_messages [note: 'Messages in a chatbot session.'] {
+  id integer [pk, not null]
+  session_id integer [not null]
+  role text [not null]
+  body text [not null]
+  units jsonb
+  inbox_message_id integer
+  created_at timestamptz [not null]
+  attachments jsonb
+}
+
+Table chatbot_sessions [note: 'Website/WhatsApp chatbot sessions and what was collected.'] {
+  id integer [pk, not null]
+  token text [not null]
+  channel_kind text [not null]
+  customer_name text [not null]
+  status text [not null]
+  handoff_reason text
+  inbox_conversation_id integer [note: 'link to inbox_conversations.id (not enforced)']
+  shown_unit_ids "text[]" [not null]
+  ai_provider text
+  history jsonb [not null]
+  input_tokens integer [not null]
+  output_tokens integer [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  lead_id integer [note: 'link to inbox_leads.id (not enforced)']
+  mode text [not null]
+  live_conversation_id integer
+  paused_until timestamptz
+  last_seen_message_id integer [not null]
+  handed_off_at timestamptz
+  phone text
+  profile_id uuid [note: 'link to profiles.id (not enforced)']
+}
+
+Table close_checklist_items [note: 'Month-end close tasks for a given month, with who completed them and evidence.'] {
+  id integer [pk, not null]
+  period_month text [not null]
+  template_id integer
+  title text [not null]
+  description text
+  owner_role text
+  status text
+  completed_by integer
+  completed_at timestamptz
+  evidence_notes text
+  created_at timestamptz
+}
+
+Table close_checklist_templates [note: 'Template of month-end close tasks.'] {
+  id integer [pk, not null]
+  task_order integer [not null]
+  title text [not null]
+  description text
+  owner_role text
+  required_before_close boolean
+  created_at timestamptz
+}
+
+Table commissions [note: 'Per-reservation commission rows from before commission snapshots (user, type, % and amount); moved with a reservation when it is transferred. Current splits are in reservations.commission_snapshot.'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  user_id integer [not null]
+  commission_type "varchar(100)" [not null]
+  percentage real [not null]
+  amount "numeric(14,2)" [not null]
+  created_at timestamptz
+}
+
+Table data_cleaner_config [note: 'Settings for the data-retention cleanup job.'] {
+  id integer [pk, not null]
+  enabled boolean [not null]
+  size_limit_mb integer [not null]
+  rules jsonb [not null]
+  updated_by integer
+  updated_at timestamptz [not null]
+}
+
+Table data_cleaner_runs [note: 'History of data-retention cleanup runs.'] {
+  id integer [pk, not null]
+  trigger text [not null]
+  dry_run boolean [not null]
+  started_at timestamptz [not null]
+  finished_at timestamptz
+  size_before bigint
+  size_after bigint
+  results jsonb [not null]
+  error text
+  started_by integer
+}
+
+Table documents [note: 'Uploaded documents attached to any record (entity_type + entity_id).'] {
+  id integer [pk, not null]
+  entity_type "varchar(100)" [not null]
+  entity_id text [not null]
+  filename text [not null]
+  original_name "varchar(255)" [not null]
+  file_size integer
+  mime_type "varchar(100)"
+  cloudinary_url text
+  created_by integer [not null]
+  created_at timestamptz
+}
+
+Table employees [note: 'Separate employee list with salary system (HR employees endpoint), from before staff_users carried salaries. Still editable.'] {
+  id integer [pk, not null]
+  name "varchar(255)" [not null]
+  phone "varchar(100)"
+  salary_system "varchar(50)" [not null]
+  base_salary "numeric(14,2)" [not null]
+  performance_pct real
+  is_active integer
+  created_at timestamptz
+}
+
+Table expenses [note: 'Company and unit expenses (category, amount, who paid, account paid from, tax mode), optionally charged to a unit or owner.'] {
+  id integer [pk, not null]
+  unit_id uuid
+  description text [not null]
+  amount "numeric(14,2)" [not null]
+  paid_by "varchar(50)" [not null]
+  expense_date date [not null]
+  notes text
+  created_by integer [not null]
+  created_at timestamptz
+  category "varchar(40)" [not null]
+  owner_id integer
+  paid_from_account text
+  tax_mode text [not null]
+}
+
+Table finance_calendar_payments [note: 'Scheduled payments and receipts (cheques, instalments, recurring bills) with due dates and status.'] {
+  id integer [pk, not null]
+  title "varchar(255)" [not null]
+  amount "numeric(14,2)" [not null]
+  currency "varchar(8)" [not null]
+  due_date date [not null]
+  direction "varchar(8)" [not null]
+  category "varchar(64)"
+  status "varchar(24)" [not null]
+  paid_at timestamptz
+  notes text
+  account_code "varchar(16)"
+  related_ref text
+  created_by integer
+  updated_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  treasury_account_code "varchar(16)"
+  series_id "varchar(40)"
+  series_index integer
+  series_count integer
+  paid_date date
+  journal_entry_id integer
+  payment_mode "varchar(12)" [not null]
+  cheque_number "varchar(64)"
+  cheque_photo_url text
+}
+
+Table financial_bank_snapshots [note: 'Bank statement balances by account and date, for reconciliation.'] {
+  id integer [pk, not null]
+  account_code "varchar(16)" [not null]
+  statement_date date [not null]
+  statement_balance "numeric(14,2)" [not null]
+  notes text
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table financial_custom_accounts [note: 'Extra accounts added to the older chart of accounts.'] {
+  code "varchar(12)" [pk, not null]
+  name text [not null]
+  account_group "varchar(20)" [not null]
+  parent_code "varchar(12)"
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table financial_developers [note: 'Real-estate developers that manual entries can be booked against.'] {
+  id integer [pk, not null]
+  name text [not null]
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table financial_manual_entries [note: 'Manual journal entries made in the Financial System (debit account, credit account, amount), e.g. developer payments. In active use; the finance engine includes them.'] {
+  id integer [pk, not null]
+  entry_type "varchar(20)" [not null]
+  misc_flow "varchar(10)"
+  description text [not null]
+  amount "numeric(14,2)" [not null]
+  entry_date date [not null]
+  notes text
+  unit_id uuid
+  created_by integer
+  created_at timestamptz [not null]
+  debit_account_code text
+  credit_account_code text
+  developer_id integer
+}
+
+Table financial_owner_holdbacks [note: 'Amounts held back from an owner\'s payout (and whether released).'] {
+  id integer [pk, not null]
+  owner_id integer [not null]
+  unit_id uuid
+  amount "numeric(14,2)" [not null]
+  reason text
+  is_released integer [not null]
+  created_at timestamptz [not null]
+  created_by integer
+}
+
+Table financial_period_closes [note: 'Months closed under the older engine, with the P&L at close.'] {
+  year_month "varchar(7)" [pk, not null]
+  pnl_amount "numeric(14,2)" [not null]
+  closed_at timestamptz [not null]
+  closed_by integer
+  notes text
+}
+
+Table financial_posted_entries [note: 'Frozen copies of journal entries for closed months under the older engine (kept as opening history).'] {
+  id integer [pk, not null]
+  year_month text [not null]
+  kind text [not null]
+  entry_id text [not null]
+  entry_date date [not null]
+  entry jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table financial_reconciled_entries [note: 'Which journal entries were ticked as reconciled against a bank account.'] {
+  entry_id text [pk, not null]
+  account_code "varchar(16)" [not null]
+  reconciled_at timestamptz [not null]
+  reconciled_by integer
+}
+
+Table financial_recurring_charges [note: 'Recurring monthly charges (label, account, amount, day of month).'] {
+  kind "varchar(40)" [pk, not null]
+  label "varchar(120)" [not null]
+  account_code "varchar(16)" [not null]
+  amount_egp "numeric(14,2)" [not null]
+  day_of_month integer [not null]
+  is_active integer [not null]
+  updated_at timestamptz [not null]
+  updated_by integer
+}
+
+Table financial_settings [note: 'Finance key/value settings (including ledger_reports: whether reports read the engine or the stored ledger).'] {
+  key "varchar(40)" [pk, not null]
+  value_num real
+  value_text text
+  updated_at timestamptz [not null]
+}
+
+Table guest_blocklist [note: 'Blocked guest phone numbers (and why).'] {
+  id integer [pk, not null]
+  phone text
+  inbox_customer_id integer [note: 'link to inbox_customers.id (not enforced)']
+  reason text [not null]
+  source text [not null]
+  active boolean [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  removed_by integer
+  removed_at timestamptz
+}
+
+Table guest_notifications [note: 'Notifications shown to a guest in the app/site.'] {
+  id integer [pk, not null]
+  profile_id uuid [not null]
+  type text [not null]
+  title text [not null]
+  body text [not null]
+  booking_id uuid [note: 'link to bookings.id (not enforced)']
+  dedupe_key text
+  read_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table guest_outreach [note: 'Messages sent to guests about a reservation (channel, recipient, status).'] {
+  id integer [pk, not null]
+  kind text [not null]
+  reservation_id integer [not null]
+  channel text [not null]
+  recipient text
+  status text [not null]
+  error text
+  created_at timestamptz [not null]
+}
+
+Table guest_push_tokens [note: 'Push notification tokens for guest devices.'] {
+  id integer [pk, not null]
+  profile_id uuid [not null]
+  token text [not null]
+  platform text
+  created_at timestamptz [not null]
+  last_seen_at timestamptz [not null]
+}
+
+Table guest_reviews [note: 'Reviews collected from guests after a stay (per reservation).'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  token text [not null]
+  rating smallint
+  comment text
+  requested_at timestamptz [not null]
+  rated_at timestamptz
+  google_offered boolean [not null]
+}
+
+Table hiring_schedule [note: 'Interview schedule and hiring feedback.'] {
+  id integer [pk, not null]
+  calling_date date
+  interview_date date
+  interview_time "time without time zone"
+  second_interview text
+  hr_name text
+  full_name text [not null]
+  title text
+  phone text
+  source text
+  feedback text
+  comment text
+  salary "numeric(12,2)"
+  hiring_date date
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz
+}
+
+Table housekeeping_inspections [note: 'Inspection results for a housekeeping task.'] {
+  id integer [pk, not null]
+  task_id integer [not null]
+  result "varchar(20)" [not null]
+  notes text
+  inspector_id integer
+  created_at timestamptz [not null]
+}
+
+Table housekeeping_service_orders [note: 'Paid housekeeping services sold to clients (amount, period).'] {
+  id integer [pk, not null]
+  client_name "varchar(255)" [not null]
+  client_phone "varchar(100)"
+  unit_number text [not null]
+  amount "numeric(14,2)" [not null]
+  period_start date [not null]
+  period_end date [not null]
+  status "varchar(40)" [not null]
+  notes text
+  unit_id uuid
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table housekeeping_tasks [note: 'Cleaning/check-in/check-out tasks per unit, linked to a reservation or booking.'] {
+  id integer [pk, not null]
+  reservation_id integer
+  unit_id uuid [not null]
+  assigned_to integer
+  status "varchar(40)" [not null]
+  checklist jsonb [not null]
+  before_photo_urls "text[]" [not null]
+  after_photo_urls "text[]" [not null]
+  notes text
+  arrive_lat numeric
+  arrive_lng numeric
+  due_at timestamptz
+  accepted_at timestamptz
+  started_at timestamptz
+  submitted_at timestamptz
+  ready_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  source text [not null]
+  requested_time text
+  booking_id uuid
+  assigned_at timestamptz
+  assigned_by integer
+  clean_date date
+  created_by integer
+  guest_notified_stage text
+}
+
+Table hr_deduction_rules [note: 'Lateness/absence deduction rules (time windows and factors).'] {
+  id integer [pk, not null]
+  rule_key text [not null]
+  kind text [not null]
+  label text [not null]
+  factor numeric [not null]
+  end_minutes integer
+  active boolean [not null]
+  sort_order integer [not null]
+  created_at timestamptz [not null]
+  start_minutes integer
+  penalty_type text [not null]
+}
+
+Table hr_payroll_rules [note: 'Payroll rules that generate deductions/bonuses.'] {
+  id integer [pk, not null]
+  name text [not null]
+  effect text [not null]
+  trigger text [not null]
+  params jsonb [not null]
+  amount_type text [not null]
+  amount numeric [not null]
+  roles "text[]" [not null]
+  staff_ids "int4[]" [not null]
+  free_count integer [not null]
+  cap_amount numeric
+  effective_from date
+  effective_to date
+  active boolean [not null]
+  notes text
+  sort_order integer [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table inbox_agents [note: 'Inbox settings per staff member (availability, capacity).'] {
+  staff_user_id integer [pk, not null]
+  inbox_role text
+  in_rotation smallint
+  max_open integer [not null]
+  presence text [not null]
+  last_seen_at bigint
+  last_assigned_at bigint
+}
+
+Table inbox_assignments [note: 'History of conversation assignment changes.'] {
+  id integer [pk, not null]
+  conversation_id integer [not null]
+  from_user_id integer
+  to_user_id integer
+  by_user_id integer
+  reason text [not null]
+  at bigint [not null]
+}
+
+Table inbox_channels [note: 'Connected messaging channels (WhatsApp number, Instagram/Facebook page, website chat).'] {
+  id integer [pk, not null]
+  kind text [not null]
+  name text [not null]
+  external_id text [not null]
+  page_id text
+  waba_id text
+  access_token_enc text
+  active smallint [not null]
+  created_at bigint [not null]
+}
+
+Table inbox_comments [note: 'Public social media comments (posts/ads) captured into the inbox.'] {
+  id integer [pk, not null]
+  channel_id integer [not null]
+  platform text [not null]
+  external_id text [not null]
+  post_id text
+  post_link text
+  parent_external_id text
+  author_external_id text
+  author_name text
+  body text
+  created_at bigint [not null]
+  status text [not null]
+  assigned_user_id integer
+  public_reply text
+  public_reply_at bigint
+  public_reply_by integer
+  private_reply_at bigint
+  private_reply_by integer
+  customer_id integer
+  lead_id integer
+  handled_at bigint
+  handled_by integer
+}
+
+Table inbox_conversation_assignees [note: 'Staff members assigned to a conversation.'] {
+  conversation_id integer [not null]
+  user_id integer [not null]
+  assigned_at bigint [not null]
+  indexes {
+    (conversation_id, user_id) [pk]
+  }
+}
+
+Table inbox_conversations [note: 'A chat thread with a customer on a channel: status, assignment, classification (type), lead link, SLA timers.'] {
+  id integer [pk, not null]
+  customer_id integer [not null]
+  identity_id integer [not null]
+  channel_id integer [not null]
+  channel_kind text [not null]
+  status text [not null]
+  type text [not null]
+  priority text [not null]
+  assigned_user_id integer
+  assigned_at bigint
+  awaiting_since bigint
+  sla_start_at bigint
+  sla_due_at bigint
+  sla_warned smallint [not null]
+  sla_breached smallint [not null]
+  escalation_level smallint [not null]
+  reassign_count smallint [not null]
+  last_message_at bigint
+  last_inbound_at bigint
+  last_message_preview text
+  unread_count integer [not null]
+  snooze_until bigint
+  current_lead_id integer [note: 'link to inbox_leads.id (not enforced)']
+  source text
+  ad_id text
+  ad_ref_json text
+  ai_json text
+  ai_summary text
+  night_ai_replies integer [not null]
+  created_at bigint [not null]
+  closed_at bigint
+  snooze_alarm_at bigint
+  snooze_alarm_by integer
+  snooze_alarm_seen smallint [not null]
+  rotate_pending smallint [not null]
+}
+
+Table inbox_customer_identities [note: 'A customer\'s identity on one channel (phone, IG id, …).'] {
+  id integer [pk, not null]
+  customer_id integer [not null]
+  channel_id integer [not null]
+  channel_kind text [not null]
+  external_id text [not null]
+  display_name text
+  username text
+  created_at bigint [not null]
+}
+
+Table inbox_customers [note: 'A person talking to the company (merged across channels).'] {
+  id integer [pk, not null]
+  name text
+  phone text
+  email text
+  avatar_url text
+  notes text
+  is_simulated smallint [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+}
+
+Table inbox_events [note: 'Append-only event log of inbox activity.'] {
+  id bigint [pk, not null]
+  conversation_id integer
+  lead_id integer
+  user_id integer
+  type text [not null]
+  data_json text
+  at bigint [not null]
+}
+
+Table inbox_follow_ups [note: 'Scheduled follow-ups on a conversation/lead.'] {
+  id integer [pk, not null]
+  lead_id integer
+  conversation_id integer
+  assigned_user_id integer
+  due_at bigint [not null]
+  note text
+  status text [not null]
+  notified smallint [not null]
+  escalated smallint [not null]
+  created_by integer
+  created_at bigint [not null]
+  done_at bigint
+  done_by integer
+}
+
+Table inbox_lead_stage_history [note: 'History of a lead\'s stage changes.'] {
+  id integer [pk, not null]
+  lead_id integer [not null]
+  from_stage text
+  to_stage text [not null]
+  user_id integer
+  at bigint [not null]
+}
+
+Table inbox_lead_stages [note: 'Lookup of lead stages (key, label, order).'] {
+  key text [pk, not null]
+  name_en text [not null]
+  name_ar text [not null]
+  position integer [not null]
+  kind text [not null]
+  requires_phone smallint [not null]
+  requires_follow_up smallint [not null]
+  is_qualified smallint [not null]
+  active smallint [not null]
+}
+
+Table inbox_leads [note: 'Sales leads from conversations: stage, unit, dates, value, outcome, and the reservation they became.'] {
+  id integer [pk, not null]
+  customer_id integer [not null]
+  conversation_id integer
+  stage_key text [not null]
+  owner_user_id integer
+  source text
+  campaign text
+  project text
+  unit_type text
+  unit_id uuid
+  check_in text
+  check_out text
+  guests integer
+  budget text
+  temperature text
+  lost_reason_key text
+  lost_note text
+  booking_ref text
+  booking_value "numeric(14,2)"
+  reservation_id integer
+  created_by integer
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  qualified_at bigint
+  won_at bigint
+  closed_at bigint
+}
+
+Table inbox_lost_reasons [note: 'Lookup of reasons a lead was lost.'] {
+  key text [pk, not null]
+  name_en text [not null]
+  name_ar text [not null]
+  position integer [not null]
+  active smallint [not null]
+}
+
+Table inbox_messages [note: 'Messages in a conversation.'] {
+  id integer [pk, not null]
+  conversation_id integer [not null]
+  direction text [not null]
+  sender_type text [not null]
+  user_id integer
+  channel_kind text [not null]
+  external_id text
+  body text
+  attachments_json text
+  delivery_status text [not null]
+  error text
+  created_at bigint [not null]
+}
+
+Table inbox_notes [note: 'Internal staff notes on a conversation.'] {
+  id integer [pk, not null]
+  conversation_id integer [not null]
+  user_id integer
+  body text [not null]
+  created_at bigint [not null]
+}
+
+Table inbox_responses [note: 'Response-time measurements per reply (raw and SLA seconds).'] {
+  id integer [pk, not null]
+  conversation_id integer [not null]
+  user_id integer
+  assigned_user_id integer
+  channel_kind text [not null]
+  awaiting_since bigint [not null]
+  sla_start_at bigint [not null]
+  responded_at bigint [not null]
+  seconds_raw integer [not null]
+  seconds_sla integer [not null]
+  within_sla smallint [not null]
+  is_first smallint [not null]
+}
+
+Table inbox_settings [note: 'Inbox key/value settings.'] {
+  key text [pk, not null]
+  value jsonb [not null]
+}
+
+Table inbox_sla_events [note: 'SLA breaches/events on a conversation.'] {
+  id integer [pk, not null]
+  conversation_id integer [not null]
+  user_id integer
+  kind text [not null]
+  at bigint [not null]
+}
+
+Table inbox_templates [note: 'Saved reply templates.'] {
+  id integer [pk, not null]
+  title text [not null]
+  body text [not null]
+  shortcut text
+  active smallint [not null]
+  created_by integer
+  created_at bigint [not null]
+  updated_at bigint
+}
+
+Table inbox_webhook_log [note: 'Raw log of incoming channel webhooks.'] {
+  id bigint [pk, not null]
+  object text
+  received_at bigint [not null]
+  payload text
+  error text
+}
+
+Table inquiries [note: 'Website booking enquiries (listing, dates, guests, quoted price), possibly turned into a booking.'] {
+  id uuid [pk, not null]
+  created_at timestamptz [not null]
+  listing_slug text [not null]
+  listing_wp_id bigint [note: 'link to units.wp_post_id (not enforced)']
+  listing_title text [not null]
+  area text
+  checkin date [not null]
+  checkout date [not null]
+  nights integer [not null]
+  guests integer [not null]
+  price_per_night integer
+  total_egp integer
+  guest_name text [not null]
+  guest_email text
+  guest_phone text [not null]
+  message text
+  status text [not null]
+  confirmed_at timestamptz
+  booking_id uuid
+  currency text [not null]
+  user_id uuid [note: 'link to profiles.id (not enforced)']
+  is_broker_request boolean [not null]
+  end_guest_name text
+  end_guest_phone text
+  locale text
+  source text
+  admin_notes text
+}
+
+Table job_applications [note: 'Applications to job openings.'] {
+  id uuid [pk, not null]
+  job_id uuid
+  full_name text [not null]
+  email text
+  phone text
+  resume_url text
+  cover_letter text
+  status text [not null]
+  created_at timestamptz [not null]
+  current_title text
+  department text
+  company text
+  current_salary "numeric(12,2)"
+  expected_salary "numeric(12,2)"
+  hr_status text [not null]
+  feedback text
+  sheet_date date
+  source text [not null]
+  created_by integer
+  updated_at timestamptz
+  hr_name text
+  source_channel text
+}
+
+Table jobs [note: 'Job openings on the careers page.'] {
+  id uuid [pk, not null]
+  title text [not null]
+  department text
+  location text
+  description text
+  requirements text
+  is_open boolean [not null]
+  created_at timestamptz [not null]
+}
+
+Table kpi_checklist_assignees [note: 'Who must complete a checklist.'] {
+  checklist_id integer [not null]
+  staff_user_id integer [not null]
+  indexes {
+    (checklist_id, staff_user_id) [pk]
+  }
+}
+
+Table kpi_checklist_items [note: 'Items on a checklist.'] {
+  id integer [pk, not null]
+  checklist_id integer [not null]
+  label text [not null]
+  sort_order integer [not null]
+  active_from date
+  active_until date
+}
+
+Table kpi_checklist_ticks [note: 'Checklist items ticked per person per day.'] {
+  item_id integer [not null]
+  staff_user_id integer [not null]
+  work_date date [not null]
+  checked_by integer
+  checked_at timestamptz [not null]
+  indexes {
+    (item_id, staff_user_id, work_date) [pk]
+  }
+}
+
+Table kpi_checklists [note: 'Daily checklists tied to a target.'] {
+  id integer [pk, not null]
+  target_id integer [not null]
+  title text [not null]
+  weight_percent numeric [not null]
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table kpi_scorecard_entries [note: 'Weekly values per scorecard measure.'] {
+  item_id integer [not null]
+  week integer [not null]
+  value numeric [not null]
+  source text [not null]
+  auto_value numeric
+  note text
+  entered_by integer
+  entered_at timestamptz [not null]
+  checked_by integer
+  checked_at timestamptz
+  check_ok boolean
+  check_note text
+  indexes {
+    (item_id, week) [pk]
+  }
+}
+
+Table kpi_scorecard_items [note: 'Measures on a scorecard (goal, basis, owner).'] {
+  id integer [pk, not null]
+  scorecard_id integer [not null]
+  item_no integer [not null]
+  section text [not null]
+  label text [not null]
+  definition text
+  data_source text
+  direction text [not null]
+  target numeric
+  from_week integer [not null]
+  to_week integer [not null]
+  weight integer [not null]
+  basis text
+  basis_note text
+  frequency text [not null]
+  auto_source text
+  archived boolean [not null]
+}
+
+Table kpi_scorecard_members [note: 'Staff on a scorecard.'] {
+  scorecard_id integer [not null]
+  staff_user_id integer [not null]
+  added_by integer
+  added_at timestamptz [not null]
+  indexes {
+    (scorecard_id, staff_user_id) [pk]
+  }
+}
+
+Table kpi_scorecards [note: 'Department scorecards.'] {
+  id integer [pk, not null]
+  title text [not null]
+  owner_note text
+  starts_on date [not null]
+  weeks integer [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table kpi_target_assignees [note: 'Who a target applies to, and the bonus applied.'] {
+  id integer [pk, not null]
+  target_id integer [not null]
+  staff_user_id integer [not null]
+  applied_bonus_id integer
+  applied_at timestamptz
+  applied_by integer
+}
+
+Table kpi_targets [note: 'KPI targets (metric, period, goal, bonus).'] {
+  id integer [pk, not null]
+  metric text [not null]
+  target_value numeric [not null]
+  reward_amount "numeric(14,2)"
+  min_percent real [not null]
+  starts_on date [not null]
+  deadline date [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  measure text [not null]
+  weight integer [not null]
+  title text
+  notes text
+}
+
+Table ledger_accounts [note: 'Chart of accounts. One row per account code; parent_code builds the tree; normal_balance is debit or credit.'] {
+  code "varchar(12)" [pk, not null]
+  name text [not null]
+  account_type text [not null]
+  subtype text
+  parent_code "varchar(12)"
+  normal_balance text [not null]
+  currency "char(3)"
+  is_system boolean [not null]
+  active boolean [not null]
+  description text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table ledger_approvals [note: 'Recorded approvals for controlled ledger actions (who approved what, in which transaction).'] {
+  id bigint [pk, not null]
+  purpose text [not null]
+  subject text [not null]
+  approver_id integer [not null]
+  approved_at timestamptz [not null]
+  approved_txid bigint [not null]
+}
+
+Table ledger_control_log [note: 'Audit log of changes to ledger controls/settings (old value, new value, who, why).'] {
+  id bigint [pk, not null]
+  control text [not null]
+  old_value text
+  new_value text
+  actor_id integer
+  reason text
+  changed_at timestamptz [not null]
+}
+
+Table ledger_entries [note: 'Journal entry headers. Immutable once posted; corrections are reversals (reverses_id / reversed_by_id) or replacements (replaces_id). source_module/source_type/source_id say which business record produced the entry.'] {
+  id bigint [pk, not null]
+  number text [not null]
+  transaction_date date [not null]
+  posting_date date [not null]
+  period "char(7)" [not null]
+  description text [not null]
+  source_module text [not null]
+  source_type text [not null]
+  source_id text [not null, note: 'link to (payments, expenses, reservations, … by source_type) (not enforced)']
+  source_version integer [not null]
+  origin text [not null]
+  status text [not null]
+  reverses_id bigint
+  reversed_by_id bigint
+  idempotency_key text [not null]
+  policy_version text
+  replaces_id bigint
+  payload_hash text
+  created_by integer
+  approved_by integer
+  created_txid bigint [not null]
+  created_at timestamptz [not null]
+}
+
+Table ledger_events [note: 'Posting outbox. Every business event that must reach the ledger is recorded here with an idempotency key, then turned into an entry (entry_id).'] {
+  id bigint [pk, not null]
+  event_type text [not null]
+  source_type text [not null]
+  source_id text [not null, note: 'link to (payments, expenses, reservations, … by source_type) (not enforced)']
+  source_version integer [not null]
+  payload jsonb [not null]
+  idempotency_key text [not null]
+  status text [not null]
+  error text
+  entry_id bigint
+  created_at timestamptz [not null]
+  processed_at timestamptz
+}
+
+Table ledger_identity_keys [note: 'Keys used to attest which staff user performed a ledger write (actor verification). Secrets; never export values.'] {
+  key_id text [pk, not null]
+  secret bytea [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+}
+
+Table ledger_lines [note: 'Journal lines (debit/credit per account) in transaction currency and in base currency (EGP), with analysis dimensions: unit, project, reservation, owner, employee, vendor, tax code.'] {
+  id bigint [pk, not null]
+  entry_id bigint [not null]
+  line_no integer [not null]
+  account_code "varchar(12)" [not null]
+  debit "numeric(19,4)" [not null]
+  credit "numeric(19,4)" [not null]
+  currency "char(3)" [not null]
+  fx_rate "numeric(18,8)" [not null]
+  base_debit "numeric(19,4)" [not null]
+  base_credit "numeric(19,4)" [not null]
+  memo text
+  unit_id uuid
+  project text
+  reservation_id integer
+  owner_id integer
+  employee_id integer
+  vendor_id integer
+  tax_code text
+}
+
+Table ledger_periods [note: 'Accounting periods (YYYY-MM) and whether they are open or closed, with who closed/reopened them and why.'] {
+  period "char(7)" [pk, not null]
+  status text [not null]
+  closed_by integer
+  closed_at timestamptz
+  reopened_by integer
+  reopened_at timestamptz
+  reopen_reason text
+}
+
+Table ledger_policies [note: 'Versioned accounting policy settings (revenue presentation, VAT base), with their approvals. Entries record the policy_version used.'] {
+  version text [pk, not null]
+  effective_from date [not null]
+  settings jsonb [not null]
+  status text [not null]
+  approved_by integer
+  approved_at timestamptz
+  approval_ref text
+  vat_approved_by integer
+  vat_approved_at timestamptz
+  vat_approval_ref text
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table ledger_reconciliation_runs [note: 'Results of reconciliation runs between the ledger and the operational records, per period.'] {
+  id bigint [pk, not null]
+  ran_at timestamptz [not null]
+  trigger text [not null]
+  run_by integer
+  period_from date [not null]
+  period_to date [not null]
+  clean boolean [not null]
+  buckets jsonb [not null]
+  account_differences jsonb [not null]
+  sample jsonb [not null]
+}
+
+Table location_projects [note: 'Projects/compounds per destination, with facilities, minimum nights, beach-access fee rules, house rules and address.'] {
+  id uuid [pk, not null]
+  destination text [not null]
+  name text [not null]
+  normalized_destination text [not null]
+  normalized_name text [not null]
+  image_url text
+  sort_order integer [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  facilities "text[]" [not null]
+  min_nights integer [not null]
+  beach_access_enabled boolean [not null]
+  beach_access_mode text [not null]
+  beach_access_adult_egp "numeric(12,2)"
+  beach_access_extra_egp "numeric(12,2)"
+  beach_access_days integer
+  beach_access_flat_egp "numeric(12,2)"
+  beach_access_flat_studio_egp "numeric(12,2)"
+  rules text
+  rules_ar text
+  location_url text
+  address text
+}
+
+Table maintenance_tickets [note: 'Maintenance issues per unit.'] {
+  id integer [pk, not null]
+  unit_id uuid [not null]
+  title text [not null]
+  description text
+  severity "varchar(20)" [not null]
+  status "varchar(20)" [not null]
+  vendor_name text
+  cost_amount "numeric(14,2)"
+  housekeeping_task_id integer
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table notifications [note: 'In-app notifications to staff.'] {
+  id integer [pk, not null]
+  user_id integer
+  type "varchar(100)" [not null]
+  title "varchar(255)" [not null]
+  message text [not null]
+  is_read integer
+  entity_type "varchar(100)"
+  entity_id integer
+  created_at timestamptz
+}
+
+Table offers [note: 'Discount offers (percentage, which units/projects/destinations, dates).'] {
+  id integer [pk, not null]
+  name text [not null]
+  name_ar text
+  description text
+  description_ar text
+  discount_percent numeric [not null]
+  unit_ids "uuid[]" [not null]
+  projects "text[]" [not null]
+  destinations "text[]" [not null]
+  starts_on date
+  ends_on date
+  show_popup boolean [not null]
+  image_url text
+  active boolean [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table ops_assignment_log [note: 'History of operations staff being assigned to reservations or housekeeping tasks.'] {
+  id integer [pk, not null]
+  reservation_id integer
+  housekeeping_task_id integer
+  kind "varchar(20)" [not null]
+  from_staff_id integer
+  to_staff_id integer
+  reason text
+  changed_by integer
+  created_at timestamptz [not null]
+}
+
+Table ops_attendance [note: 'Operations staff attendance photos with location.'] {
+  id integer [pk, not null]
+  staff_id integer [not null]
+  kind "varchar(10)" [not null]
+  photo_url text [not null]
+  lat numeric
+  lng numeric
+  created_at timestamptz [not null]
+}
+
+Table ops_custom_bill_requests [note: 'Requests by operations to add a custom bill to a reservation, with review.'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  requested_by integer [not null]
+  bill jsonb [not null]
+  comment text [not null]
+  status text [not null]
+  reviewed_by integer
+  reviewed_at timestamptz
+  review_note text
+  created_at timestamptz [not null]
+}
+
+Table ops_reservation_comments [note: 'Operations comments on a reservation.'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  kind "varchar(20)" [not null]
+  comment text [not null]
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table owner_comment_messages [note: 'Messages in an owner comment thread.'] {
+  id integer [pk, not null]
+  thread_id integer [not null]
+  author_id integer [not null]
+  from_owner boolean [not null]
+  body text [not null]
+  created_at timestamptz [not null]
+}
+
+Table owner_comment_threads [note: 'Comment threads between owners and the company, optionally about a unit.'] {
+  id integer [pk, not null]
+  owner_id integer [not null]
+  unit_id uuid
+  subject "varchar(200)" [not null]
+  status "varchar(16)" [not null]
+  last_message_at timestamptz [not null]
+  last_message_from "varchar(16)" [not null]
+  owner_last_read_at timestamptz
+  staff_last_read_at timestamptz
+  resolved_by integer
+  resolved_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table owner_payout_details [note: 'Each owner\'s saved payout details (bank/wallet).'] {
+  owner_id integer [pk, not null]
+  method text [not null]
+  bank_name text
+  account_name text
+  account_number text
+  iban text
+  instapay text
+  phone text
+  updated_at timestamptz [not null]
+}
+
+Table owner_payout_requests [note: 'Owner requests to be paid out, with 2FA, review, payout method and payment reference.'] {
+  id integer [pk, not null]
+  owner_id integer [not null]
+  settlement_id integer
+  amount "numeric(14,2)" [not null]
+  status "varchar(20)" [not null]
+  two_fa_verified integer [not null]
+  rejection_reason text
+  reviewed_by integer
+  reviewed_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  paid_from_account text
+  payout_method text
+  payout_details jsonb
+  owner_note text
+  payment_reference text
+  paid_at timestamptz
+  paid_by integer
+}
+
+Table owner_settlements [note: 'Owner statements per period: gross, company commission and net due to the owner.'] {
+  id integer [pk, not null]
+  owner_id integer [not null]
+  period_start date [not null]
+  period_end date [not null]
+  gross_amount "numeric(14,2)" [not null]
+  commission_amount "numeric(14,2)" [not null]
+  net_amount "numeric(14,2)" [not null]
+  status "varchar(20)" [not null]
+  notes text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table owner_units [note: 'Which owner (staff_users, role owner) owns which unit.'] {
+  id integer [pk, not null]
+  owner_id integer [not null]
+  unit_id uuid [not null]
+  created_at timestamptz
+}
+
+Table partner_webhook_deliveries [note: 'Outgoing webhooks sent to partners (e.g. unit availability), with delivery status.'] {
+  id uuid [pk, not null]
+  event text [not null]
+  unit_id uuid [note: 'link to units.id (not enforced)']
+  status text [not null]
+  http_status integer
+  error text
+  payload jsonb
+  created_at timestamptz [not null]
+}
+
+Table payment_run_items [note: 'Which vendor invoices are in which payment run.'] {
+  id integer [pk, not null]
+  run_id integer [not null]
+  invoice_id integer [not null]
+  amount "numeric(12,2)" [not null]
+  wht_amount "numeric(12,2)"
+  net_payable "numeric(12,2)" [not null]
+}
+
+Table payment_runs [note: 'Batches of supplier bills paid together.'] {
+  id integer [pk, not null]
+  run_date date [not null]
+  total_amount "numeric(12,2)" [not null]
+  total_wht "numeric(12,2)" [not null]
+  total_net "numeric(12,2)" [not null]
+  invoice_count integer
+  status text [not null]
+  notes text
+  created_by integer
+  created_at timestamptz
+}
+
+Table payments [note: 'Money received from guests (or refunded): amount, date, method, bank/treasury account, approval and finance review. Linked to a PMS reservation and/or a website booking.'] {
+  id integer [pk, not null]
+  reservation_id integer
+  booking_id uuid
+  amount "numeric(14,2)" [not null]
+  payment_date date [not null]
+  payment_method "varchar(50)" [not null]
+  reference_number "varchar(255)"
+  notes text
+  document_path text
+  document_name "varchar(255)"
+  is_approved integer
+  approved_by integer
+  approved_at timestamptz
+  status "varchar(50)"
+  transaction_reference text
+  paid_at timestamptz
+  created_by integer
+  created_at timestamptz
+  bank_account "varchar(10)"
+  kind "varchar(20)" [not null]
+  idempotency_key text
+  finance_review_status "varchar(12)"
+  finance_reviewed_by integer
+  finance_reviewed_at timestamptz
+  finance_review_note text
+  finance_review_original jsonb
+  treasury_account_code "varchar(16)"
+  is_down_payment boolean [not null]
+}
+
+Table petty_cash [note: 'Petty cash movements per location/account (cash in, cash out, transfers, advances), optionally linked to an expense, reservation, unit or owner.'] {
+  id integer [pk, not null]
+  location "varchar(100)" [not null]
+  description text [not null]
+  amount "numeric(14,2)" [not null]
+  entry_type "varchar(20)" [not null]
+  entry_date date [not null]
+  linked_expense_id integer
+  linked_reservation_id integer
+  created_by integer [not null]
+  created_at timestamptz
+  unit_id uuid
+  paid_by text
+  notes text
+  status text
+  is_advance integer
+  res_from_date date
+  res_to_date date
+  moved_to text
+  owner_id integer
+  transfer_proof_path text
+  transfer_proof_name text
+  source text
+  source_ref text
+  entry_kind text [not null]
+}
+
+Table petty_cash_accounts [note: 'Petty cash boxes (per location), their treasury/ledger account and opening amount.'] {
+  id integer [pk, not null]
+  location_key text [not null]
+  name text [not null]
+  destination text
+  treasury_account_code text
+  opening_amount numeric [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  account_code "varchar(12)"
+}
+
+Table petty_cash_settings [note: 'Settings for petty cash.'] {
+  id integer [pk, not null]
+  location "varchar(100)" [not null]
+  opening_balance "numeric(14,2)" [not null]
+  updated_at timestamptz
+}
+
+Table price_change_log [note: 'History of unit price changes.'] {
+  id integer [pk, not null]
+  unit_id uuid [not null]
+  price_date date [not null]
+  old_price "numeric(14,2)"
+  new_price "numeric(14,2)"
+  currency text [not null]
+  source text
+  reason text
+  actor_id integer
+  created_at timestamptz [not null]
+}
+
+Table pricing_recommendations [note: 'Suggested prices for a unit or acquisition lead.'] {
+  id integer [pk, not null]
+  unit_id uuid
+  lead_id integer
+  base_price "numeric(14,2)"
+  weekday_price "numeric(14,2)"
+  weekend_price "numeric(14,2)"
+  peak_price "numeric(14,2)"
+  floor_price "numeric(14,2)"
+  ceiling_price "numeric(14,2)"
+  confidence "numeric(4,2)"
+  reasoning jsonb [not null]
+  status "varchar(20)" [not null]
+  created_by integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table profiles [note: 'Website guest accounts (email, name, phone, password hash, Soul points balance).'] {
+  id uuid [pk, not null]
+  email text [not null]
+  full_name text
+  phone text
+  default_adults integer
+  default_children integer
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  password_hash text
+  password_reset_token_hash text
+  password_reset_expires_at timestamptz
+  soul_points integer [not null]
+  deleted_at timestamptz
+}
+
+Table promo_code_redemptions [note: 'Each use of a promo code on a booking.'] {
+  id uuid [pk, not null]
+  promo_code_id uuid [not null]
+  guest_key text [not null]
+  guest_email text
+  guest_phone text
+  guest_id uuid [note: 'link to profiles.id (not enforced)']
+  booking_id uuid
+  discount_amount integer
+  created_at timestamptz [not null]
+}
+
+Table promo_codes [note: 'Promo codes (discount type/amount, limits, dates).'] {
+  id uuid [pk, not null]
+  code text [not null]
+  discount_percent numeric
+  discount_amount integer
+  active boolean [not null]
+  expires_at timestamptz
+  max_uses integer
+  used_count integer [not null]
+  created_at timestamptz [not null]
+  description text
+  once_per_guest boolean [not null]
+  updated_at timestamptz [not null]
+  sales_person_id integer
+  unit_ids "uuid[]" [not null]
+  projects "text[]" [not null]
+  destinations "text[]" [not null]
+}
+
+Table reservation_cancel_requests [note: 'Requests to cancel a reservation, with refund amount/method and the approval chain.'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  status "varchar(12)" [not null]
+  reason text
+  requested_choice "varchar(20)"
+  requested_refund "numeric(14,2)" [not null]
+  collected "numeric(14,2)" [not null]
+  requested_by integer
+  requested_at timestamptz [not null]
+  refund_amount "numeric(14,2)"
+  treasury_account_code "varchar(16)"
+  refund_date date
+  payment_id integer
+  decided_by integer
+  decided_at timestamptz
+  decision_note text
+  manager_approved_by integer
+  manager_approved_at timestamptz
+  admin_approved_by integer
+  admin_approved_at timestamptz
+}
+
+Table reservation_commission_corrections [note: 'Approved corrections to a reservation\'s commission snapshot (before/after, reason, approver).'] {
+  id integer [pk, not null]
+  reservation_id integer [not null]
+  previous jsonb
+  corrected jsonb [not null]
+  reason text [not null]
+  corrected_by integer [not null]
+  approved_by integer
+  created_at timestamptz [not null]
+}
+
+Table reservations [note: 'The core PMS reservation: unit, guest, dates, prices and fees, amounts paid, sales person, broker, channel, insurance deposit and refund, operations hand-over, cancellation, and the commission snapshot.'] {
+  id integer [pk, not null]
+  unit_id uuid [not null]
+  booking_id uuid
+  guest_name "varchar(255)" [not null]
+  guest_email "varchar(255)"
+  guest_phone "varchar(100)"
+  guest_nationality "varchar(100)"
+  check_in date [not null]
+  check_out date [not null]
+  nights integer [not null]
+  total_amount "numeric(14,2)" [not null]
+  amount_paid "numeric(14,2)"
+  payment_status "varchar(50)"
+  booking_source "varchar(255)"
+  sales_person_id integer
+  is_owner_reservation integer
+  transfer_proof_path text
+  transfer_proof_name text
+  status "varchar(50)"
+  notes text
+  hold_expires_at timestamptz
+  created_by integer [not null]
+  created_at timestamptz
+  updated_at timestamptz
+  id_photo_urls "text[]" [not null]
+  price_per_night "numeric(14,2)"
+  housekeeping_fees "numeric(14,2)"
+  insurance "numeric(14,2)"
+  down_payment real
+  utilities_amount "numeric(14,2)"
+  utilities_cost_override "numeric(14,2)"
+  broker_name text
+  broker_amount_per_night "numeric(14,2)"
+  broker_total "numeric(14,2)"
+  owner_collected_type "varchar(20)"
+  owner_collected_amount "numeric(14,2)"
+  payment_method "varchar(50)"
+  adults integer [not null]
+  children integer [not null]
+  nanny_count integer [not null]
+  sales_label text
+  ops_money_collected integer [not null]
+  ops_money_collected_at timestamptz
+  ops_money_collected_by integer
+  ops_money_collected_amount "numeric(14,2)"
+  ops_handed_over integer [not null]
+  ops_handed_over_at timestamptz
+  ops_handed_over_by integer
+  ops_assigned_to integer
+  ops_assigned_at timestamptz
+  ops_assigned_by integer
+  beach_access_fees "numeric(12,2)"
+  ops_handover_comment text
+  ops_handover_comment_at timestamptz
+  ops_handover_comment_by integer
+  ops_comment_reviewed integer [not null]
+  ops_comment_reviewed_at timestamptz
+  ops_comment_reviewed_by integer
+  insurance_refund_status "varchar(20)"
+  insurance_refunded_amount "numeric(14,2)"
+  insurance_damage_amount "numeric(14,2)"
+  insurance_refunded_at timestamptz
+  insurance_refund_method "varchar(40)"
+  insurance_refund_notes text
+  insurance_refunded_by integer
+  or_notified_owner boolean [not null]
+  or_ids_collected boolean [not null]
+  or_permissions_done boolean [not null]
+  channel_commission_amount "numeric(12,2)"
+  channel_commission_pct "numeric(8,4)"
+  external_reservation_id text
+  channel_connection_id uuid
+  broker_phone "varchar(50)"
+  payment_method_note text
+  ops_checkout_assigned_to integer
+  ops_checkout_assigned_at timestamptz
+  ops_checkout_assigned_by integer
+  ops_cancelled_at timestamptz
+  ops_cancelled_by integer
+  ops_cancel_comment text
+  ops_cancel_refund_amount "numeric(12,2)"
+  ops_cancel_refund_method "varchar(30)"
+  ops_adjust_amount "numeric(12,2)"
+  ops_adjust_comment text
+  ops_adjust_at timestamptz
+  ops_adjust_by integer
+  insurance_damage_photo_urls "text[]" [not null]
+  insurance_damage_share_status "varchar(20)"
+  insurance_damage_share_reviewed_by integer
+  insurance_damage_share_reviewed_at timestamptz
+  utilities_custom boolean [not null]
+  currency "varchar(3)" [not null]
+  exchange_rate "numeric(12,4)"
+  bank_account "varchar(10)"
+  insurance_refund_bank_account "varchar(10)"
+  insurance_adjust_photo_urls "text[]" [not null]
+  insurance_refund_treasury_code "varchar(16)"
+  service_fees "numeric(12,2)" [not null]
+  service_fee_percent "numeric(5,2)"
+  written_off_amount "numeric(12,2)" [not null]
+  checked_out_at timestamptz
+  checked_out_by integer
+  commission_snapshot jsonb
+  commission_snapshot_at timestamptz
+  commission_snapshot_status text
+  commission_review_reason text
+}
+
+Table reviews [note: 'Guest reviews of a unit.'] {
+  id uuid [pk, not null]
+  unit_id uuid
+  listing_wp_id bigint [note: 'link to units.wp_post_id (not enforced)']
+  guest_name text [not null]
+  rating integer [not null]
+  comment text
+  published boolean [not null]
+  created_at timestamptz [not null]
+  guest_user_id uuid
+}
+
+Table salary_deductions [note: 'Salary deductions for the employees table.'] {
+  id integer [pk, not null]
+  employee_id integer [not null]
+  amount "numeric(14,2)" [not null]
+  reason "varchar(255)" [not null]
+  deduction_date date [not null]
+  system_type "varchar(50)" [not null]
+  created_by integer
+  created_at timestamptz
+}
+
+Table sales_notifications [note: 'Notifications to sales staff.'] {
+  id integer [pk, not null]
+  user_id integer [not null]
+  title "varchar(255)" [not null]
+  message text [not null]
+  is_read integer
+  meta jsonb
+  created_at timestamptz
+}
+
+Table site_guest_errors [note: 'Website errors reported by guest browsers.'] {
+  id bigint [pk, not null]
+  fingerprint text [not null]
+  error_type text [not null]
+  message text [not null]
+  path text
+  status_code integer
+  session_id text
+  user_agent text
+  meta jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table site_guest_events [note: 'Anonymous website analytics events by session.'] {
+  id bigint [pk, not null]
+  event text [not null]
+  path text
+  duration_ms integer
+  session_id text
+  unit_slug text
+  meta jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table site_popup [note: 'The website popup (image, link, on/off).'] {
+  id integer [pk, not null]
+  image_url text [not null]
+  link_url text
+  active boolean [not null]
+  updated_at timestamptz [not null]
+  updated_by integer
+}
+
+Table site_settings [note: 'Website/app key/value settings.'] {
+  key text [pk, not null]
+  value jsonb [not null]
+  updated_at timestamptz [not null]
+  updated_by integer
+}
+
+Table soul_points_ledger [note: 'Loyalty points earned/spent per guest, per booking or reservation.'] {
+  id integer [pk, not null]
+  profile_id uuid [not null]
+  booking_id uuid
+  points integer [not null]
+  reason text [not null]
+  created_at timestamptz [not null]
+  reservation_id integer
+}
+
+Table staff_attendance [note: 'Daily attendance per staff member (status, check-in/out, deduction).'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  work_date date [not null]
+  status "varchar(20)" [not null]
+  check_in "varchar(8)"
+  check_out "varchar(8)"
+  deduction_amount "numeric(14,2)" [not null]
+  notified boolean
+  notes text
+  created_by integer
+  updated_at timestamptz [not null]
+}
+
+Table staff_clock_events [note: 'Individual clock-in/out events with site and passkey.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  work_date date [not null]
+  kind text [not null]
+  source text [not null]
+  at timestamptz [not null]
+  lat float8
+  lng float8
+  accuracy_m float8
+  distance_m float8
+  site_id integer
+  user_agent text
+  credential_id text
+}
+
+Table staff_emergency_holidays [note: 'Company-wide emergency holidays.'] {
+  id integer [pk, not null]
+  start_date date [not null]
+  end_date date [not null]
+  reason text [not null]
+  applies_to text [not null]
+  roles "text[]" [not null]
+  staff_ids "int4[]" [not null]
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table staff_excuse_grants [note: 'Extra excuses granted to a staff member for a pay cycle.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  cycle_key text [not null]
+  extra integer [not null]
+  reason text
+  created_by integer
+  created_at timestamptz [not null]
+}
+
+Table staff_leave_requests [note: 'Holiday, excuse and mission requests with their approval steps.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  leave_type "varchar(50)" [not null]
+  start_date date [not null]
+  end_date date [not null]
+  days integer [not null]
+  reason text
+  status "varchar(20)" [not null]
+  reviewed_by integer
+  reviewed_at timestamptz
+  review_note text
+  created_at timestamptz
+  needs_manager_approval boolean [not null]
+  needs_hr_approval boolean [not null]
+  manager_reviewed_by integer
+  manager_reviewed_at timestamptz
+  hr_reviewed_by integer
+  hr_reviewed_at timestamptz
+  start_time "time without time zone"
+  end_time "time without time zone"
+  hours "numeric(6,2)"
+}
+
+Table staff_loan_requests [note: 'Salary loan requests with approval steps; the approved loan becomes a salary deduction.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  amount "numeric(14,2)" [not null]
+  reason text
+  status "varchar(20)" [not null]
+  deduct_year integer
+  deduct_month integer
+  deduction_id integer
+  reviewed_by integer
+  reviewed_at timestamptz
+  review_note text
+  created_at timestamptz
+  needs_manager_approval boolean [not null]
+  needs_hr_approval boolean [not null]
+  manager_reviewed_by integer
+  manager_reviewed_at timestamptz
+  hr_reviewed_by integer
+  hr_reviewed_at timestamptz
+  needs_finance_approval boolean [not null]
+  finance_reviewed_by integer
+  finance_reviewed_at timestamptz
+}
+
+Table staff_payroll_entries [note: 'Monthly payroll per staff member: base, deductions, bonuses, net, paid.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  period_year integer [not null]
+  period_month integer [not null]
+  base_salary "numeric(14,2)" [not null]
+  deductions "numeric(14,2)" [not null]
+  net_pay "numeric(14,2)" [not null]
+  status "varchar(20)" [not null]
+  paid_at timestamptz
+  paid_by integer
+  notes text
+  created_at timestamptz
+  bonuses "numeric(14,2)" [not null]
+}
+
+Table staff_push_tokens [note: 'Push notification tokens for staff devices.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  token text [not null]
+  platform text
+  created_at timestamptz [not null]
+  last_seen_at timestamptz [not null]
+}
+
+Table staff_salary_bonuses [note: 'Salary bonuses (including from KPI targets).'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  amount "numeric(14,2)" [not null]
+  reason "varchar(255)" [not null]
+  bonus_date date [not null]
+  created_by integer
+  created_at timestamptz
+  rule_id integer
+  rule_period text
+}
+
+Table staff_salary_deductions [note: 'Salary deductions and penalties (lateness, absence, loans, …).'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  amount "numeric(14,2)" [not null]
+  reason "varchar(255)" [not null]
+  deduction_date date [not null]
+  category "varchar(50)" [not null]
+  created_by integer
+  created_at timestamptz
+  arrival_time "time without time zone"
+  notified boolean
+  daily_rate real
+  days_factor real
+  rule_id integer
+  rule_period text
+}
+
+Table staff_task_comments [note: 'Comments on staff tasks.'] {
+  id integer [pk, not null]
+  task_id integer [not null]
+  author_id integer [not null]
+  body text [not null]
+  created_at timestamptz [not null]
+}
+
+Table staff_tasks [note: 'Tasks assigned to staff members, with completion proof.'] {
+  id integer [pk, not null]
+  assignee_id integer [not null]
+  created_by integer [not null]
+  title "varchar(255)" [not null]
+  description text
+  deadline date [not null]
+  created_at timestamptz
+  completed_at timestamptz
+  completed_by integer
+  completion_comment text
+  completion_photo_url text
+}
+
+Table staff_user_managers [note: 'Extra managers for staff with more than one manager.'] {
+  staff_user_id integer [not null]
+  manager_id integer [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (staff_user_id, manager_id) [pk]
+  }
+}
+
+Table staff_users [note: 'Every staff login (and owners, role owner): role, department, manager, salary, leave balances, commission %. Referenced by most tables (who created, approved or owns what).'] {
+  id integer [pk, not null]
+  username "varchar(255)" [not null]
+  password_hash "varchar(255)" [not null]
+  email "varchar(255)"
+  full_name "varchar(255)" [not null]
+  role "varchar(50)" [not null]
+  sales_commission_pct real
+  operation_specialist_pct real
+  operation_manager_pct real
+  reservation_manager_pct real
+  petty_cash_location "varchar(100)"
+  is_active integer
+  created_at timestamptz
+  updated_at timestamptz
+  staff_code "varchar(20)"
+  base_salary "numeric(14,2)"
+  pending_base_salary "numeric(14,2)"
+  salary_change_status "varchar(20)"
+  is_first_login integer [not null]
+  leave_casual_days integer [not null]
+  leave_annual_days integer [not null]
+  holiday_access "varchar(20)" [not null]
+  manager_id integer
+  leave_unpaid_days integer [not null]
+  office_attendance_exempt boolean [not null]
+  auth_token_version integer [not null]
+  days_off "text[]" [not null]
+  page_access jsonb
+  legacy_staff_code "varchar(40)"
+  shift_start "time without time zone" [not null]
+  shift_end "time without time zone" [not null]
+  pay_basis text [not null]
+  weekly_hours "numeric(5,2)"
+  weekly_hours_since date
+  hire_date date
+}
+
+Table staff_webauthn_credentials [note: 'Passkeys for staff sign-in / clock-in.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  credential_id text [not null]
+  public_key text [not null]
+  counter bigint [not null]
+  transports "text[]" [not null]
+  device_label text
+  created_at timestamptz [not null]
+  last_used_at timestamptz
+}
+
+Table staff_wfh_requests [note: 'Work-from-home requests with approval steps.'] {
+  id integer [pk, not null]
+  staff_user_id integer [not null]
+  work_date date [not null]
+  reason text
+  status "varchar(20)" [not null]
+  deduction_id integer
+  reviewed_by integer
+  reviewed_at timestamptz
+  review_note text
+  created_at timestamptz
+  needs_manager_approval boolean [not null]
+  needs_hr_approval boolean [not null]
+  manager_reviewed_by integer
+  manager_reviewed_at timestamptz
+  hr_reviewed_by integer
+  hr_reviewed_at timestamptz
+}
+
+Table tasks [note: 'General task list.'] {
+  id integer [pk, not null]
+  title "varchar(255)" [not null]
+  description text
+  priority "varchar(50)" [not null]
+  status "varchar(50)" [not null]
+  assigned_to integer
+  created_by integer [not null]
+  due_date date
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table unit_blocked_dates [note: 'Dates a unit is blocked. Keyed by wp_post_id, not units.id.'] {
+  wp_post_id bigint [not null, note: 'link to units.wp_post_id (not enforced)']
+  date date [not null]
+  source text [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (wp_post_id, date) [pk]
+  }
+}
+
+Table unit_daily_prices [note: 'Nightly price per unit and date. Keyed by wp_post_id (the old WordPress id), not units.id.'] {
+  wp_post_id bigint [not null, note: 'link to units.wp_post_id (not enforced)']
+  date date [not null]
+  price integer [not null]
+  currency text [not null]
+  source text [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (wp_post_id, date) [pk]
+  }
+}
+
+Table unit_inspections [note: 'Unit inspection assignments with checklist, video and approval.'] {
+  id integer [pk, not null]
+  unit_id uuid [not null]
+  status "varchar(32)" [not null]
+  assigned_to integer
+  assigned_by integer
+  assigned_at timestamptz
+  checklist jsonb [not null]
+  checklist_submitted_at timestamptz
+  checklist_approved_by integer
+  checklist_approved_at timestamptz
+  manager_note text
+  video_url text
+  video_public_id text
+  agent_notes text
+  completed_by integer
+  completed_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table units [note: 'The apartments/villas: identity (uuid id, plus wp_post_id from the old WordPress site), location/project, capacity, descriptions, seasonal price fields, fees, and listing settings.'] {
+  id uuid [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  slug text [not null]
+  title text [not null]
+  status text [not null]
+  source text [not null]
+  source_code text
+  source_unit text
+  source_url text
+  compound text [not null]
+  area text [not null]
+  city text
+  lat numeric
+  lng numeric
+  view text
+  floor text
+  property_type text
+  beds integer [not null]
+  baths integer [not null]
+  guests integer [not null]
+  size_m2 integer
+  cover_url text
+  photo_urls "text[]" [not null]
+  short_description text
+  the_property text
+  guest_access text
+  neighborhood text
+  getting_around text
+  other_details text
+  amenities "text[]" [not null]
+  price_eid_adha integer
+  price_june integer
+  price_june_first_half integer
+  price_june_second_half integer
+  price_july integer
+  price_july_first_half integer
+  price_july_second_half integer
+  price_july_august integer
+  price_august integer
+  price_september integer
+  price_september_first_half integer
+  price_september_second_half integer
+  price_fallback integer
+  cleaning_fee_egp integer
+  access_card_count_included integer
+  access_fee_per_adult_egp integer
+  access_fee_per_teen_egp integer
+  service_fee_percent numeric
+  security_deposit_egp integer
+  wp_post_id integer
+  notes text
+  price_currency text [not null]
+  last_scrape_at timestamptz
+  last_scrape_status text
+  consecutive_scrape_failures integer [not null]
+  last_failure_reason text
+  last_failure_at timestamptz
+  consecutive_missing_from_discovery integer [not null]
+  featured boolean [not null]
+  pricing_model text [not null]
+  min_nights integer
+  internal_code text
+  boutique_featured boolean
+  operator_unit_code text
+  owner_name text
+  owner_email text
+  owner_phone text
+  company_commission_pct real
+  company_commission_owner_pct real
+  commission_mode "varchar(10)"
+  commission_tenant_pct real
+  utilities_cost "numeric(14,2)"
+  ops_status "varchar(50)"
+  unit_number text
+  project text
+  created_by_staff integer
+  location_link text
+  facilities "text[]" [not null]
+  average_rating "numeric(3,2)" [not null]
+  review_count integer [not null]
+  is_comparable boolean [not null]
+  listing_type "varchar(16)" [not null]
+  has_nanny_room boolean [not null]
+  disable_automatic_reservations boolean [not null]
+  price_monthly_egp "numeric(12,2)"
+  display_order integer
+}
+
+Table urgent_calls [note: 'Urgent call-back requests from guests or leads (from the chatbot or inbox).'] {
+  id integer [pk, not null]
+  name text [not null]
+  phone text [not null]
+  notes text
+  source text [not null]
+  channel_kind text
+  chatbot_session_id integer [note: 'link to chatbot_sessions.id (not enforced)']
+  inbox_conversation_id integer [note: 'link to inbox_conversations.id (not enforced)']
+  status text [not null]
+  outcome text
+  created_by integer
+  handled_by integer
+  handled_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table vendor_invoices [note: 'Supplier bills: amount, withholding tax, net payable, approval and payment.'] {
+  id integer [pk, not null]
+  vendor_id integer [not null]
+  invoice_number text
+  invoice_date date [not null]
+  due_date date [not null]
+  amount "numeric(12,2)" [not null]
+  wht_amount "numeric(12,2)"
+  net_payable "numeric(12,2)" [not null]
+  description text
+  category text
+  status text [not null]
+  approved_by integer
+  approved_at timestamptz
+  paid_at timestamptz
+  paid_by integer
+  payment_method text
+  payment_reference text
+  expense_id integer
+  unit_id uuid
+  notes text
+  created_by integer
+  created_at timestamptz
+  updated_at timestamptz
+  paid_from_account text
+  expense_account text
+}
+
+Table vendors [note: 'Suppliers, with tax id and payment details.'] {
+  id integer [pk, not null]
+  name text [not null]
+  tax_id text
+  category text
+  payment_terms_days integer
+  contact_name text
+  contact_phone text
+  contact_email text
+  bank_name text
+  bank_account text
+  notes text
+  is_active boolean
+  wht_rate_pct "numeric(4,2)"
+  created_by integer
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table whatsapp_outbound_log [note: 'Log of outgoing WhatsApp messages.'] {
+  id integer [pk, not null]
+  kind "varchar(40)" [not null]
+  entity_type "varchar(40)" [not null]
+  entity_id text [not null]
+  phone text
+  status "varchar(20)" [not null]
+  error_message text
+  provider_message_id text
+  created_at timestamptz [not null]
+}
+
+Table wishlist_items [note: 'Guest wishlist (listing by WordPress id).'] {
+  user_id uuid [not null, note: 'link to profiles.id (not enforced)']
+  listing_wp_id bigint [not null, note: 'link to units.wp_post_id (not enforced)']
+  listing_slug text
+  added_at timestamptz [not null]
+  indexes {
+    (user_id, listing_wp_id) [pk]
+  }
+}
+
+Ref: acquisition_contracts.created_by > staff_users.id [delete: set null]
+Ref: acquisition_contracts.lead_id > acquisition_leads.id [delete: cascade]
+Ref: acquisition_contracts.unit_id > units.id [delete: set null]
+Ref: acquisition_leads.created_by > staff_users.id [delete: set null]
+Ref: acquisition_leads.unit_id > units.id [delete: set null]
+Ref: acquisition_negotiation_events.created_by > staff_users.id [delete: set null]
+Ref: acquisition_negotiation_events.lead_id > acquisition_leads.id [delete: cascade]
+Ref: ar_bad_debt_provisions.created_by > staff_users.id [delete: no action]
+Ref: ar_collection_actions.created_by > staff_users.id [delete: no action]
+Ref: ar_collection_actions.reservation_id > reservations.id [delete: cascade]
+Ref: ar_write_offs.approved_by > staff_users.id [delete: no action]
+Ref: ar_write_offs.created_by > staff_users.id [delete: no action]
+Ref: ar_write_offs.reservation_id > reservations.id [delete: no action]
+Ref: audit_log.user_id > staff_users.id [delete: set null]
+Ref: bookings.assigned_sales_id > staff_users.id [delete: set null]
+Ref: bookings.deleted_by > staff_users.id [delete: set null]
+Ref: bookings.inquiry_id > inquiries.id [delete: no action]
+Ref: bookings.offer_id > offers.id [delete: set null]
+Ref: bookings.unit_id > units.id [delete: no action]
+Ref: card_checkout_sessions.booking_id > bookings.id [delete: no action]
+Ref: cash_forecast_entries.created_by > staff_users.id [delete: no action]
+Ref: cash_ledger.created_by > staff_users.id [delete: set null]
+Ref: channel_message_threads.connection_id > channel_connections.id [delete: cascade]
+Ref: channel_message_threads.reservation_id > reservations.id [delete: set null]
+Ref: channel_message_threads.unit_id > units.id [delete: set null]
+Ref: channel_messages.thread_id > channel_message_threads.id [delete: cascade]
+Ref: channel_sync_logs.connection_id > channel_connections.id [delete: set null]
+Ref: channel_sync_logs.unit_id > units.id [delete: set null]
+Ref: channel_unit_mappings.connection_id > channel_connections.id [delete: cascade]
+Ref: channel_unit_mappings.unit_id > units.id [delete: cascade]
+Ref: chatbot_messages.session_id > chatbot_sessions.id [delete: cascade]
+Ref: chatbot_sessions.created_by > staff_users.id [delete: no action]
+Ref: close_checklist_items.completed_by > staff_users.id [delete: no action]
+Ref: close_checklist_items.template_id > close_checklist_templates.id [delete: no action]
+Ref: commissions.reservation_id > reservations.id [delete: no action]
+Ref: commissions.user_id > staff_users.id [delete: no action]
+Ref: documents.created_by > staff_users.id [delete: no action]
+Ref: expenses.created_by > staff_users.id [delete: no action]
+Ref: expenses.owner_id > staff_users.id [delete: set null]
+Ref: expenses.unit_id > units.id [delete: no action]
+Ref: finance_calendar_payments.created_by > staff_users.id [delete: set null]
+Ref: finance_calendar_payments.journal_entry_id > financial_manual_entries.id [delete: set null]
+Ref: finance_calendar_payments.updated_by > staff_users.id [delete: set null]
+Ref: financial_bank_snapshots.created_by > staff_users.id [delete: set null]
+Ref: financial_custom_accounts.created_by > staff_users.id [delete: set null]
+Ref: financial_developers.created_by > staff_users.id [delete: set null]
+Ref: financial_manual_entries.created_by > staff_users.id [delete: set null]
+Ref: financial_manual_entries.developer_id > financial_developers.id [delete: restrict]
+Ref: financial_manual_entries.unit_id > units.id [delete: set null]
+Ref: financial_owner_holdbacks.created_by > staff_users.id [delete: set null]
+Ref: financial_owner_holdbacks.owner_id > staff_users.id [delete: no action]
+Ref: financial_owner_holdbacks.unit_id > units.id [delete: set null]
+Ref: financial_period_closes.closed_by > staff_users.id [delete: set null]
+Ref: financial_reconciled_entries.reconciled_by > staff_users.id [delete: set null]
+Ref: financial_recurring_charges.updated_by > staff_users.id [delete: set null]
+Ref: guest_notifications.profile_id > profiles.id [delete: cascade]
+Ref: guest_outreach.reservation_id > reservations.id [delete: cascade]
+Ref: guest_push_tokens.profile_id > profiles.id [delete: cascade]
+Ref: guest_reviews.reservation_id > reservations.id [delete: cascade]
+Ref: hiring_schedule.created_by > staff_users.id [delete: set null]
+Ref: housekeeping_inspections.inspector_id > staff_users.id [delete: set null]
+Ref: housekeeping_inspections.task_id > housekeeping_tasks.id [delete: cascade]
+Ref: housekeeping_service_orders.created_by > staff_users.id [delete: set null]
+Ref: housekeeping_service_orders.unit_id > units.id [delete: set null]
+Ref: housekeeping_tasks.assigned_by > staff_users.id [delete: set null]
+Ref: housekeeping_tasks.assigned_to > staff_users.id [delete: set null]
+Ref: housekeeping_tasks.booking_id > bookings.id [delete: set null]
+Ref: housekeeping_tasks.created_by > staff_users.id [delete: set null]
+Ref: housekeeping_tasks.reservation_id > reservations.id [delete: set null]
+Ref: housekeeping_tasks.unit_id > units.id [delete: cascade]
+Ref: hr_payroll_rules.created_by > staff_users.id [delete: set null]
+Ref: inbox_agents.staff_user_id > staff_users.id [delete: cascade]
+Ref: inbox_assignments.by_user_id > staff_users.id [delete: set null]
+Ref: inbox_assignments.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_assignments.from_user_id > staff_users.id [delete: set null]
+Ref: inbox_assignments.to_user_id > staff_users.id [delete: set null]
+Ref: inbox_comments.assigned_user_id > staff_users.id [delete: set null]
+Ref: inbox_comments.channel_id > inbox_channels.id [delete: no action]
+Ref: inbox_comments.customer_id > inbox_customers.id [delete: no action]
+Ref: inbox_comments.handled_by > staff_users.id [delete: set null]
+Ref: inbox_comments.lead_id > inbox_leads.id [delete: no action]
+Ref: inbox_comments.private_reply_by > staff_users.id [delete: set null]
+Ref: inbox_comments.public_reply_by > staff_users.id [delete: set null]
+Ref: inbox_conversation_assignees.conversation_id > inbox_conversations.id [delete: cascade]
+Ref: inbox_conversation_assignees.user_id > staff_users.id [delete: cascade]
+Ref: inbox_conversations.assigned_user_id > staff_users.id [delete: set null]
+Ref: inbox_conversations.channel_id > inbox_channels.id [delete: no action]
+Ref: inbox_conversations.customer_id > inbox_customers.id [delete: no action]
+Ref: inbox_conversations.identity_id > inbox_customer_identities.id [delete: no action]
+Ref: inbox_customer_identities.channel_id > inbox_channels.id [delete: no action]
+Ref: inbox_customer_identities.customer_id > inbox_customers.id [delete: no action]
+Ref: inbox_follow_ups.assigned_user_id > staff_users.id [delete: set null]
+Ref: inbox_follow_ups.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_follow_ups.created_by > staff_users.id [delete: set null]
+Ref: inbox_follow_ups.done_by > staff_users.id [delete: set null]
+Ref: inbox_follow_ups.lead_id > inbox_leads.id [delete: no action]
+Ref: inbox_lead_stage_history.lead_id > inbox_leads.id [delete: no action]
+Ref: inbox_lead_stage_history.user_id > staff_users.id [delete: set null]
+Ref: inbox_leads.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_leads.created_by > staff_users.id [delete: set null]
+Ref: inbox_leads.customer_id > inbox_customers.id [delete: no action]
+Ref: inbox_leads.lost_reason_key > inbox_lost_reasons.key [delete: no action]
+Ref: inbox_leads.owner_user_id > staff_users.id [delete: set null]
+Ref: inbox_leads.reservation_id > reservations.id [delete: set null]
+Ref: inbox_leads.stage_key > inbox_lead_stages.key [delete: no action]
+Ref: inbox_leads.unit_id > units.id [delete: set null]
+Ref: inbox_messages.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_messages.user_id > staff_users.id [delete: set null]
+Ref: inbox_notes.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_notes.user_id > staff_users.id [delete: set null]
+Ref: inbox_responses.assigned_user_id > staff_users.id [delete: set null]
+Ref: inbox_responses.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_responses.user_id > staff_users.id [delete: set null]
+Ref: inbox_sla_events.conversation_id > inbox_conversations.id [delete: no action]
+Ref: inbox_sla_events.user_id > staff_users.id [delete: set null]
+Ref: inbox_templates.created_by > staff_users.id [delete: set null]
+Ref: inquiries.booking_id > bookings.id [delete: no action]
+Ref: job_applications.created_by > staff_users.id [delete: set null]
+Ref: job_applications.job_id > jobs.id [delete: set null]
+Ref: kpi_checklist_assignees.checklist_id > kpi_checklists.id [delete: cascade]
+Ref: kpi_checklist_assignees.staff_user_id > staff_users.id [delete: cascade]
+Ref: kpi_checklist_items.checklist_id > kpi_checklists.id [delete: cascade]
+Ref: kpi_checklist_ticks.checked_by > staff_users.id [delete: set null]
+Ref: kpi_checklist_ticks.item_id > kpi_checklist_items.id [delete: cascade]
+Ref: kpi_checklist_ticks.staff_user_id > staff_users.id [delete: cascade]
+Ref: kpi_checklists.created_by > staff_users.id [delete: set null]
+Ref: kpi_checklists.target_id > kpi_targets.id [delete: cascade]
+Ref: kpi_scorecard_entries.checked_by > staff_users.id [delete: set null]
+Ref: kpi_scorecard_entries.entered_by > staff_users.id [delete: set null]
+Ref: kpi_scorecard_entries.item_id > kpi_scorecard_items.id [delete: cascade]
+Ref: kpi_scorecard_items.scorecard_id > kpi_scorecards.id [delete: cascade]
+Ref: kpi_scorecard_members.added_by > staff_users.id [delete: set null]
+Ref: kpi_scorecard_members.scorecard_id > kpi_scorecards.id [delete: cascade]
+Ref: kpi_scorecard_members.staff_user_id > staff_users.id [delete: cascade]
+Ref: kpi_scorecards.created_by > staff_users.id [delete: set null]
+Ref: kpi_target_assignees.applied_bonus_id > staff_salary_bonuses.id [delete: set null]
+Ref: kpi_target_assignees.applied_by > staff_users.id [delete: set null]
+Ref: kpi_target_assignees.staff_user_id > staff_users.id [delete: cascade]
+Ref: kpi_target_assignees.target_id > kpi_targets.id [delete: cascade]
+Ref: kpi_targets.created_by > staff_users.id [delete: set null]
+Ref: ledger_accounts.parent_code > ledger_accounts.code [delete: no action]
+Ref: ledger_entries.policy_version > ledger_policies.version [delete: no action]
+Ref: ledger_entries.replaces_id > ledger_entries.id [delete: no action]
+Ref: ledger_entries.reversed_by_id > ledger_entries.id [delete: no action]
+Ref: ledger_entries.reverses_id > ledger_entries.id [delete: no action]
+Ref: ledger_events.entry_id > ledger_entries.id [delete: no action]
+Ref: ledger_lines.account_code > ledger_accounts.code [delete: no action]
+Ref: ledger_lines.employee_id > staff_users.id [delete: no action]
+Ref: ledger_lines.entry_id > ledger_entries.id [delete: no action]
+Ref: ledger_lines.owner_id > staff_users.id [delete: no action]
+Ref: ledger_lines.reservation_id > reservations.id [delete: no action]
+Ref: ledger_lines.unit_id > units.id [delete: no action]
+Ref: ledger_lines.vendor_id > vendors.id [delete: no action]
+Ref: maintenance_tickets.created_by > staff_users.id [delete: set null]
+Ref: maintenance_tickets.housekeeping_task_id > housekeeping_tasks.id [delete: set null]
+Ref: maintenance_tickets.unit_id > units.id [delete: cascade]
+Ref: notifications.user_id > staff_users.id [delete: set null]
+Ref: offers.created_by > staff_users.id [delete: set null]
+Ref: ops_assignment_log.changed_by > staff_users.id [delete: set null]
+Ref: ops_assignment_log.from_staff_id > staff_users.id [delete: set null]
+Ref: ops_assignment_log.housekeeping_task_id > housekeeping_tasks.id [delete: cascade]
+Ref: ops_assignment_log.reservation_id > reservations.id [delete: cascade]
+Ref: ops_assignment_log.to_staff_id > staff_users.id [delete: set null]
+Ref: ops_attendance.staff_id > staff_users.id [delete: cascade]
+Ref: ops_custom_bill_requests.requested_by > staff_users.id [delete: no action]
+Ref: ops_custom_bill_requests.reservation_id > reservations.id [delete: cascade]
+Ref: ops_custom_bill_requests.reviewed_by > staff_users.id [delete: no action]
+Ref: ops_reservation_comments.created_by > staff_users.id [delete: set null]
+Ref: ops_reservation_comments.reservation_id > reservations.id [delete: cascade]
+Ref: owner_comment_messages.author_id > staff_users.id [delete: no action]
+Ref: owner_comment_messages.thread_id > owner_comment_threads.id [delete: cascade]
+Ref: owner_comment_threads.owner_id > staff_users.id [delete: cascade]
+Ref: owner_comment_threads.resolved_by > staff_users.id [delete: no action]
+Ref: owner_comment_threads.unit_id > units.id [delete: set null]
+Ref: owner_payout_details.owner_id > staff_users.id [delete: cascade]
+Ref: owner_payout_requests.owner_id > staff_users.id [delete: no action]
+Ref: owner_payout_requests.paid_by > staff_users.id [delete: no action]
+Ref: owner_payout_requests.reviewed_by > staff_users.id [delete: set null]
+Ref: owner_payout_requests.settlement_id > owner_settlements.id [delete: set null]
+Ref: owner_settlements.owner_id > staff_users.id [delete: no action]
+Ref: owner_units.owner_id > staff_users.id [delete: no action]
+Ref: owner_units.unit_id > units.id [delete: no action]
+Ref: payment_run_items.invoice_id > vendor_invoices.id [delete: no action]
+Ref: payment_run_items.run_id > payment_runs.id [delete: no action]
+Ref: payment_runs.created_by > staff_users.id [delete: no action]
+Ref: payments.approved_by > staff_users.id [delete: set null]
+Ref: payments.booking_id > bookings.id [delete: no action]
+Ref: payments.created_by > staff_users.id [delete: set null]
+Ref: payments.finance_reviewed_by > staff_users.id [delete: set null]
+Ref: payments.reservation_id > reservations.id [delete: no action]
+Ref: petty_cash.created_by > staff_users.id [delete: no action]
+Ref: petty_cash.linked_expense_id > expenses.id [delete: no action]
+Ref: petty_cash.linked_reservation_id > reservations.id [delete: no action]
+Ref: petty_cash.owner_id > staff_users.id [delete: set null]
+Ref: petty_cash.unit_id > units.id [delete: set null]
+Ref: petty_cash_accounts.created_by > staff_users.id [delete: no action]
+Ref: price_change_log.actor_id > staff_users.id [delete: set null]
+Ref: price_change_log.unit_id > units.id [delete: cascade]
+Ref: pricing_recommendations.created_by > staff_users.id [delete: set null]
+Ref: pricing_recommendations.lead_id > acquisition_leads.id [delete: cascade]
+Ref: pricing_recommendations.unit_id > units.id [delete: cascade]
+Ref: promo_code_redemptions.booking_id > bookings.id [delete: set null]
+Ref: promo_code_redemptions.promo_code_id > promo_codes.id [delete: cascade]
+Ref: promo_codes.sales_person_id > staff_users.id [delete: set null]
+Ref: reservation_cancel_requests.admin_approved_by > staff_users.id [delete: set null]
+Ref: reservation_cancel_requests.decided_by > staff_users.id [delete: set null]
+Ref: reservation_cancel_requests.manager_approved_by > staff_users.id [delete: set null]
+Ref: reservation_cancel_requests.payment_id > payments.id [delete: set null]
+Ref: reservation_cancel_requests.requested_by > staff_users.id [delete: set null]
+Ref: reservation_cancel_requests.reservation_id > reservations.id [delete: cascade]
+Ref: reservation_commission_corrections.reservation_id > reservations.id [delete: no action]
+Ref: reservations.booking_id > bookings.id [delete: no action]
+Ref: reservations.channel_connection_id > channel_connections.id [delete: set null]
+Ref: reservations.checked_out_by > staff_users.id [delete: set null]
+Ref: reservations.created_by > staff_users.id [delete: no action]
+Ref: reservations.insurance_damage_share_reviewed_by > staff_users.id [delete: set null]
+Ref: reservations.insurance_refunded_by > staff_users.id [delete: set null]
+Ref: reservations.ops_adjust_by > staff_users.id [delete: set null]
+Ref: reservations.ops_assigned_by > staff_users.id [delete: set null]
+Ref: reservations.ops_assigned_to > staff_users.id [delete: set null]
+Ref: reservations.ops_cancelled_by > staff_users.id [delete: set null]
+Ref: reservations.ops_checkout_assigned_by > staff_users.id [delete: set null]
+Ref: reservations.ops_checkout_assigned_to > staff_users.id [delete: set null]
+Ref: reservations.ops_comment_reviewed_by > staff_users.id [delete: set null]
+Ref: reservations.ops_handed_over_by > staff_users.id [delete: set null]
+Ref: reservations.ops_handover_comment_by > staff_users.id [delete: set null]
+Ref: reservations.ops_money_collected_by > staff_users.id [delete: set null]
+Ref: reservations.sales_person_id > staff_users.id [delete: set null]
+Ref: reservations.unit_id > units.id [delete: no action]
+Ref: reviews.guest_user_id > profiles.id [delete: set null]
+Ref: reviews.unit_id > units.id [delete: cascade]
+Ref: salary_deductions.created_by > staff_users.id [delete: set null]
+Ref: salary_deductions.employee_id > employees.id [delete: no action]
+Ref: sales_notifications.user_id > staff_users.id [delete: no action]
+Ref: site_popup.updated_by > staff_users.id [delete: set null]
+Ref: site_settings.updated_by > staff_users.id [delete: set null]
+Ref: soul_points_ledger.booking_id > bookings.id [delete: set null]
+Ref: soul_points_ledger.profile_id > profiles.id [delete: cascade]
+Ref: soul_points_ledger.reservation_id > reservations.id [delete: set null]
+Ref: staff_attendance.created_by > staff_users.id [delete: set null]
+Ref: staff_attendance.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_clock_events.site_id > attendance_sites.id [delete: no action]
+Ref: staff_clock_events.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_emergency_holidays.created_by > staff_users.id [delete: no action]
+Ref: staff_excuse_grants.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_leave_requests.hr_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_leave_requests.manager_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_leave_requests.reviewed_by > staff_users.id [delete: set null]
+Ref: staff_leave_requests.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_loan_requests.deduction_id > staff_salary_deductions.id [delete: set null]
+Ref: staff_loan_requests.finance_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_loan_requests.hr_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_loan_requests.manager_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_loan_requests.reviewed_by > staff_users.id [delete: set null]
+Ref: staff_loan_requests.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_payroll_entries.paid_by > staff_users.id [delete: set null]
+Ref: staff_payroll_entries.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_push_tokens.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_salary_bonuses.created_by > staff_users.id [delete: set null]
+Ref: staff_salary_bonuses.rule_id > hr_payroll_rules.id [delete: set null]
+Ref: staff_salary_bonuses.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_salary_deductions.created_by > staff_users.id [delete: set null]
+Ref: staff_salary_deductions.rule_id > hr_payroll_rules.id [delete: set null]
+Ref: staff_salary_deductions.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_task_comments.author_id > staff_users.id [delete: cascade]
+Ref: staff_task_comments.task_id > staff_tasks.id [delete: cascade]
+Ref: staff_tasks.assignee_id > staff_users.id [delete: no action]
+Ref: staff_tasks.completed_by > staff_users.id [delete: set null]
+Ref: staff_tasks.created_by > staff_users.id [delete: no action]
+Ref: staff_user_managers.manager_id > staff_users.id [delete: cascade]
+Ref: staff_user_managers.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_users.manager_id > staff_users.id [delete: set null]
+Ref: staff_webauthn_credentials.staff_user_id > staff_users.id [delete: cascade]
+Ref: staff_wfh_requests.deduction_id > staff_salary_deductions.id [delete: set null]
+Ref: staff_wfh_requests.hr_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_wfh_requests.manager_reviewed_by > staff_users.id [delete: set null]
+Ref: staff_wfh_requests.reviewed_by > staff_users.id [delete: set null]
+Ref: staff_wfh_requests.staff_user_id > staff_users.id [delete: cascade]
+Ref: tasks.assigned_to > staff_users.id [delete: set null]
+Ref: tasks.created_by > staff_users.id [delete: no action]
+Ref: unit_inspections.assigned_by > staff_users.id [delete: no action]
+Ref: unit_inspections.assigned_to > staff_users.id [delete: no action]
+Ref: unit_inspections.checklist_approved_by > staff_users.id [delete: no action]
+Ref: unit_inspections.completed_by > staff_users.id [delete: no action]
+Ref: unit_inspections.unit_id > units.id [delete: cascade]
+Ref: units.created_by_staff > staff_users.id [delete: set null]
+Ref: urgent_calls.created_by > staff_users.id [delete: set null]
+Ref: urgent_calls.handled_by > staff_users.id [delete: set null]
+Ref: vendor_invoices.approved_by > staff_users.id [delete: no action]
+Ref: vendor_invoices.created_by > staff_users.id [delete: no action]
+Ref: vendor_invoices.expense_id > expenses.id [delete: set null]
+Ref: vendor_invoices.paid_by > staff_users.id [delete: no action]
+Ref: vendor_invoices.unit_id > units.id [delete: no action]
+Ref: vendor_invoices.vendor_id > vendors.id [delete: no action]
+Ref: vendors.created_by > staff_users.id [delete: no action]

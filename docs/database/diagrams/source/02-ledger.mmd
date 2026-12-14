@@ -1,0 +1,89 @@
+---
+title: "Finance: general ledger (double-entry)"
+---
+erDiagram
+  ledger_accounts ||--o{ ledger_accounts : "parent_code"
+  ledger_policies ||--o{ ledger_entries : "policy_version"
+  ledger_entries ||--o{ ledger_entries : "replaces_id, reversed_by_id, reverses_id"
+  ledger_entries ||--o{ ledger_events : "entry_id"
+  ledger_accounts ||--o{ ledger_lines : "account_code"
+  staff_users ||--o{ ledger_lines : "employee_id, owner_id"
+  ledger_entries ||--o{ ledger_lines : "entry_id"
+  reservations ||--o{ ledger_lines : "reservation_id"
+  units ||--o{ ledger_lines : "unit_id"
+  vendors ||--o{ ledger_lines : "vendor_id"
+  ledger_accounts {
+    varchar_12 code PK
+    varchar_12 parent_code FK
+    more plus_10_more_columns
+  }
+  ledger_approvals {
+    bigint id PK
+    more plus_5_more_columns
+  }
+  ledger_control_log {
+    bigint id PK
+    more plus_6_more_columns
+  }
+  ledger_entries {
+    bigint id PK
+    text source_id FK "not enforced"
+    bigint reverses_id FK
+    bigint reversed_by_id FK
+    text policy_version FK
+    bigint replaces_id FK
+    more plus_16_more_columns
+  }
+  ledger_events {
+    bigint id PK
+    text source_id FK "not enforced"
+    bigint entry_id FK
+    more plus_9_more_columns
+  }
+  ledger_identity_keys {
+    text key_id PK
+    more plus_3_more_columns
+  }
+  ledger_lines {
+    bigint id PK
+    bigint entry_id FK
+    varchar_12 account_code FK
+    uuid unit_id FK
+    integer reservation_id FK
+    integer owner_id FK
+    integer employee_id FK
+    integer vendor_id FK
+    numeric_19_4 debit
+    numeric_19_4 credit
+    numeric_19_4 base_debit
+    numeric_19_4 base_credit
+    more plus_6_more_columns
+  }
+  ledger_periods {
+    char_7 period PK
+    more plus_6_more_columns
+  }
+  ledger_policies {
+    text version PK
+    more plus_11_more_columns
+  }
+  ledger_reconciliation_runs {
+    bigint id PK
+    more plus_9_more_columns
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  vendors {
+    integer id PK
+    more see_its_own_diagram
+  }

@@ -1,0 +1,133 @@
+---
+title: "Website guests and bookings"
+---
+erDiagram
+  staff_users ||--o{ bookings : "assigned_sales_id"
+  inquiries ||--o{ bookings : "inquiry_id"
+  offers ||--o{ bookings : "offer_id"
+  units ||--o{ bookings : "unit_id"
+  bookings ||--o{ card_checkout_sessions : "booking_id"
+  profiles ||--o{ guest_notifications : "profile_id"
+  profiles ||--o{ guest_push_tokens : "profile_id"
+  bookings ||--o{ inquiries : "booking_id"
+  jobs ||--o{ job_applications : "job_id"
+  profiles ||--o{ reviews : "guest_user_id"
+  units ||--o{ reviews : "unit_id"
+  bookings ||--o{ soul_points_ledger : "booking_id"
+  profiles ||--o{ soul_points_ledger : "profile_id"
+  reservations ||--o{ soul_points_ledger : "reservation_id"
+  units ||..o{ bookings : "listing_wp_id"
+  units ||..o{ inquiries : "listing_wp_id"
+  units ||..o{ reviews : "listing_wp_id"
+  units ||..o{ wishlist_items : "listing_wp_id"
+  profiles ||..o{ wishlist_items : "user_id"
+  profiles ||..o{ inquiries : "user_id"
+  bookings ||..o{ guest_notifications : "booking_id"
+  inbox_customers ||..o{ guest_blocklist : "inbox_customer_id"
+  units ||..o{ partner_webhook_deliveries : "unit_id"
+  bookings {
+    uuid id PK
+    uuid inquiry_id FK
+    bigint listing_wp_id FK "not enforced"
+    uuid unit_id FK
+    integer assigned_sales_id FK
+    integer offer_id FK
+    numeric offer_discount_egp
+    numeric_12_2 points_discount_egp
+    more plus_34_more_columns
+  }
+  card_checkout_sessions {
+    uuid id PK
+    uuid booking_id FK
+    more plus_10_more_columns
+  }
+  guest_blocklist {
+    integer id PK
+    integer inbox_customer_id FK "not enforced"
+    more plus_8_more_columns
+  }
+  guest_notifications {
+    integer id PK
+    uuid profile_id FK
+    uuid booking_id FK "not enforced"
+    more plus_6_more_columns
+  }
+  guest_push_tokens {
+    integer id PK
+    uuid profile_id FK
+    more plus_4_more_columns
+  }
+  inquiries {
+    uuid id PK
+    bigint listing_wp_id FK "not enforced"
+    uuid booking_id FK
+    uuid user_id FK "not enforced"
+    more plus_23_more_columns
+  }
+  job_applications {
+    uuid id PK
+    uuid job_id FK
+    numeric_12_2 current_salary
+    numeric_12_2 expected_salary
+    more plus_18_more_columns
+  }
+  jobs {
+    uuid id PK
+    more plus_7_more_columns
+  }
+  partner_webhook_deliveries {
+    uuid id PK
+    uuid unit_id FK "not enforced"
+    more plus_6_more_columns
+  }
+  profiles {
+    uuid id PK
+    more plus_12_more_columns
+  }
+  reviews {
+    uuid id PK
+    uuid unit_id FK
+    bigint listing_wp_id FK "not enforced"
+    uuid guest_user_id FK
+    more plus_5_more_columns
+  }
+  site_guest_errors {
+    bigint id PK
+    more plus_9_more_columns
+  }
+  site_guest_events {
+    bigint id PK
+    more plus_7_more_columns
+  }
+  soul_points_ledger {
+    integer id PK
+    uuid profile_id FK
+    uuid booking_id FK
+    integer reservation_id FK
+    more plus_3_more_columns
+  }
+  wishlist_items {
+    uuid user_id PK,FK "not enforced"
+    bigint listing_wp_id PK,FK "not enforced"
+    more plus_2_more_columns
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  offers {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  inbox_customers {
+    integer id PK
+    more see_its_own_diagram
+  }

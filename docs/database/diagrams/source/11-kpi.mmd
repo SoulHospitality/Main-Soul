@@ -1,0 +1,80 @@
+---
+title: "KPIs and scorecards"
+---
+erDiagram
+  kpi_checklists ||--o{ kpi_checklist_assignees : "checklist_id"
+  staff_users ||--o{ kpi_checklist_assignees : "staff_user_id"
+  kpi_checklists ||--o{ kpi_checklist_items : "checklist_id"
+  kpi_checklist_items ||--o{ kpi_checklist_ticks : "item_id"
+  staff_users ||--o{ kpi_checklist_ticks : "staff_user_id"
+  kpi_targets ||--o{ kpi_checklists : "target_id"
+  kpi_scorecard_items ||--o{ kpi_scorecard_entries : "item_id"
+  kpi_scorecards ||--o{ kpi_scorecard_items : "scorecard_id"
+  kpi_scorecards ||--o{ kpi_scorecard_members : "scorecard_id"
+  staff_users ||--o{ kpi_scorecard_members : "staff_user_id"
+  staff_salary_bonuses ||--o{ kpi_target_assignees : "applied_bonus_id"
+  staff_users ||--o{ kpi_target_assignees : "staff_user_id"
+  kpi_targets ||--o{ kpi_target_assignees : "target_id"
+  kpi_checklist_assignees {
+    integer checklist_id PK,FK
+    integer staff_user_id PK,FK
+  }
+  kpi_checklist_items {
+    integer id PK
+    integer checklist_id FK
+    more plus_4_more_columns
+  }
+  kpi_checklist_ticks {
+    integer item_id PK,FK
+    integer staff_user_id PK,FK
+    date work_date PK
+    more plus_2_more_columns
+  }
+  kpi_checklists {
+    integer id PK
+    integer target_id FK
+    more plus_4_more_columns
+  }
+  kpi_scorecard_entries {
+    integer item_id PK,FK
+    integer week PK
+    numeric value
+    numeric auto_value
+    more plus_8_more_columns
+  }
+  kpi_scorecard_items {
+    integer id PK
+    integer scorecard_id FK
+    numeric target
+    more plus_14_more_columns
+  }
+  kpi_scorecard_members {
+    integer scorecard_id PK,FK
+    integer staff_user_id PK,FK
+    more plus_2_more_columns
+  }
+  kpi_scorecards {
+    integer id PK
+    more plus_7_more_columns
+  }
+  kpi_target_assignees {
+    integer id PK
+    integer target_id FK
+    integer staff_user_id FK
+    integer applied_bonus_id FK
+    more plus_2_more_columns
+  }
+  kpi_targets {
+    integer id PK
+    numeric target_value
+    numeric_14_2 reward_amount
+    more plus_10_more_columns
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  staff_salary_bonuses {
+    integer id PK
+    more see_its_own_diagram
+  }

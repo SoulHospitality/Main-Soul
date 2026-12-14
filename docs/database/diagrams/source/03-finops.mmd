@@ -1,0 +1,233 @@
+---
+title: "Finance: operations and subledgers"
+---
+erDiagram
+  reservations ||--o{ ar_collection_actions : "reservation_id"
+  reservations ||--o{ ar_write_offs : "reservation_id"
+  close_checklist_templates ||--o{ close_checklist_items : "template_id"
+  reservations ||--o{ commissions : "reservation_id"
+  staff_users ||--o{ commissions : "user_id"
+  staff_users ||--o{ expenses : "owner_id"
+  units ||--o{ expenses : "unit_id"
+  financial_manual_entries ||--o{ finance_calendar_payments : "journal_entry_id"
+  financial_developers ||--o{ financial_manual_entries : "developer_id"
+  units ||--o{ financial_manual_entries : "unit_id"
+  staff_users ||--o{ financial_owner_holdbacks : "owner_id"
+  units ||--o{ financial_owner_holdbacks : "unit_id"
+  staff_users ||--o{ owner_payout_details : "owner_id"
+  staff_users ||--o{ owner_payout_requests : "owner_id"
+  owner_settlements ||--o{ owner_payout_requests : "settlement_id"
+  staff_users ||--o{ owner_settlements : "owner_id"
+  vendor_invoices ||--o{ payment_run_items : "invoice_id"
+  payment_runs ||--o{ payment_run_items : "run_id"
+  bookings ||--o{ payments : "booking_id"
+  reservations ||--o{ payments : "reservation_id"
+  expenses ||--o{ petty_cash : "linked_expense_id"
+  reservations ||--o{ petty_cash : "linked_reservation_id"
+  staff_users ||--o{ petty_cash : "owner_id"
+  units ||--o{ petty_cash : "unit_id"
+  reservations ||--o{ reservation_commission_corrections : "reservation_id"
+  expenses ||--o{ vendor_invoices : "expense_id"
+  units ||--o{ vendor_invoices : "unit_id"
+  vendors ||--o{ vendor_invoices : "vendor_id"
+  ar_bad_debt_provisions {
+    integer id PK
+    numeric_12_2 total_ar
+    numeric_12_2 total_provision
+    more plus_8_more_columns
+  }
+  ar_collection_actions {
+    integer id PK
+    integer reservation_id FK
+    numeric_12_2 amount_disputed
+    more plus_5_more_columns
+  }
+  ar_write_offs {
+    integer id PK
+    integer reservation_id FK
+    numeric_12_2 amount
+    more plus_6_more_columns
+  }
+  cash_forecast_entries {
+    integer id PK
+    numeric_12_2 amount
+    more plus_7_more_columns
+  }
+  cash_ledger {
+    integer id PK
+    numeric_14_2 amount
+    more plus_7_more_columns
+  }
+  close_checklist_items {
+    integer id PK
+    integer template_id FK
+    more plus_9_more_columns
+  }
+  close_checklist_templates {
+    integer id PK
+    more plus_6_more_columns
+  }
+  commissions {
+    integer id PK
+    integer reservation_id FK
+    integer user_id FK
+    numeric_14_2 amount
+    more plus_3_more_columns
+  }
+  expenses {
+    integer id PK
+    uuid unit_id FK
+    integer owner_id FK
+    numeric_14_2 amount
+    more plus_9_more_columns
+  }
+  finance_calendar_payments {
+    integer id PK
+    integer journal_entry_id FK
+    numeric_14_2 amount
+    more plus_22_more_columns
+  }
+  financial_bank_snapshots {
+    integer id PK
+    numeric_14_2 statement_balance
+    more plus_5_more_columns
+  }
+  financial_custom_accounts {
+    varchar_12 code PK
+    more plus_5_more_columns
+  }
+  financial_developers {
+    integer id PK
+    more plus_3_more_columns
+  }
+  financial_manual_entries {
+    integer id PK
+    uuid unit_id FK
+    integer developer_id FK
+    numeric_14_2 amount
+    more plus_9_more_columns
+  }
+  financial_owner_holdbacks {
+    integer id PK
+    integer owner_id FK
+    uuid unit_id FK
+    numeric_14_2 amount
+    more plus_4_more_columns
+  }
+  financial_period_closes {
+    varchar_7 year_month PK
+    numeric_14_2 pnl_amount
+    more plus_3_more_columns
+  }
+  financial_posted_entries {
+    integer id PK
+    more plus_6_more_columns
+  }
+  financial_reconciled_entries {
+    text entry_id PK
+    more plus_3_more_columns
+  }
+  financial_recurring_charges {
+    varchar_40 kind PK
+    numeric_14_2 amount_egp
+    more plus_6_more_columns
+  }
+  financial_settings {
+    varchar_40 key PK
+    more plus_3_more_columns
+  }
+  owner_payout_details {
+    integer owner_id PK,FK
+    more plus_8_more_columns
+  }
+  owner_payout_requests {
+    integer id PK
+    integer owner_id FK
+    integer settlement_id FK
+    numeric_14_2 amount
+    more plus_14_more_columns
+  }
+  owner_settlements {
+    integer id PK
+    integer owner_id FK
+    numeric_14_2 gross_amount
+    numeric_14_2 commission_amount
+    numeric_14_2 net_amount
+    more plus_6_more_columns
+  }
+  payment_run_items {
+    integer id PK
+    integer run_id FK
+    integer invoice_id FK
+    numeric_12_2 amount
+    numeric_12_2 wht_amount
+    numeric_12_2 net_payable
+  }
+  payment_runs {
+    integer id PK
+    numeric_12_2 total_amount
+    numeric_12_2 total_wht
+    numeric_12_2 total_net
+    more plus_6_more_columns
+  }
+  payments {
+    integer id PK
+    integer reservation_id FK
+    uuid booking_id FK
+    numeric_14_2 amount
+    more plus_24_more_columns
+  }
+  petty_cash {
+    integer id PK
+    integer linked_expense_id FK
+    integer linked_reservation_id FK
+    uuid unit_id FK
+    integer owner_id FK
+    numeric_14_2 amount
+    more plus_18_more_columns
+  }
+  petty_cash_accounts {
+    integer id PK
+    numeric opening_amount
+    more plus_7_more_columns
+  }
+  petty_cash_settings {
+    integer id PK
+    numeric_14_2 opening_balance
+    more plus_2_more_columns
+  }
+  reservation_commission_corrections {
+    integer id PK
+    integer reservation_id FK
+    more plus_6_more_columns
+  }
+  vendor_invoices {
+    integer id PK
+    integer vendor_id FK
+    integer expense_id FK
+    uuid unit_id FK
+    numeric_12_2 amount
+    numeric_12_2 wht_amount
+    numeric_12_2 net_payable
+    more plus_18_more_columns
+  }
+  vendors {
+    integer id PK
+    more plus_15_more_columns
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  staff_users {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
+  bookings {
+    uuid id PK
+    more see_its_own_diagram
+  }

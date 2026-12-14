@@ -1,0 +1,48 @@
+---
+title: "Channel manager (OTAs)"
+---
+erDiagram
+  channel_connections ||--o{ channel_message_threads : "connection_id"
+  reservations ||--o{ channel_message_threads : "reservation_id"
+  units ||--o{ channel_message_threads : "unit_id"
+  channel_message_threads ||--o{ channel_messages : "thread_id"
+  channel_connections ||--o{ channel_sync_logs : "connection_id"
+  units ||--o{ channel_sync_logs : "unit_id"
+  channel_connections ||--o{ channel_unit_mappings : "connection_id"
+  units ||--o{ channel_unit_mappings : "unit_id"
+  channel_connections {
+    uuid id PK
+    more plus_12_more_columns
+  }
+  channel_message_threads {
+    uuid id PK
+    uuid connection_id FK
+    uuid unit_id FK
+    integer reservation_id FK
+    more plus_10_more_columns
+  }
+  channel_messages {
+    uuid id PK
+    uuid thread_id FK
+    more plus_8_more_columns
+  }
+  channel_sync_logs {
+    uuid id PK
+    uuid connection_id FK
+    uuid unit_id FK
+    more plus_7_more_columns
+  }
+  channel_unit_mappings {
+    uuid id PK
+    uuid connection_id FK
+    uuid unit_id FK
+    more plus_6_more_columns
+  }
+  reservations {
+    integer id PK
+    more see_its_own_diagram
+  }
+  units {
+    uuid id PK
+    more see_its_own_diagram
+  }
