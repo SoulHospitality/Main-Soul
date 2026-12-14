@@ -44,14 +44,14 @@ const VIEW_OPTIONS = [
 
 const AMENITY_SUGGESTIONS = [
   'Wi-Fi',
-  'Bed Lines',
+  'Bed linens',
   'Beach Access',
   'Cooking Basics',
   'Free Parking',
   'Heating',
   'Stove',
   'Microwave',
-  'Hot Watter Kettls',
+  'Hot water kettle',
   'Refrigerator',
   'Air conditioning',
   'Smart TV',

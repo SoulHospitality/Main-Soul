@@ -49,19 +49,19 @@ export default function PartnersSection({ eyebrow, title, className = '', varian
   if (variant === 'strip') {
     return (
       <section className={`g-guides border-b border-soul-line bg-soul-paper ${className}`.trim()}>
-        <div className="g-shell grid items-center gap-6 py-8 lg:grid-cols-[minmax(0,240px)_1fr] lg:gap-12 lg:py-10">
-          <p className="g-index flex items-center gap-3 text-soul-muted">
+        <div className="g-shell grid items-center gap-6 py-8 lg:py-10 xl:grid-cols-[minmax(0,220px)_minmax(0,1fr)] xl:gap-12">
+          <p className="g-index flex min-w-0 items-center gap-3 text-soul-muted">
             <span className="g-dot shrink-0" />
             {t('home.partnersStrip')}
           </p>
-          <div className="hidden items-center justify-between gap-10 lg:flex">
+          <div className="hidden min-w-0 items-center justify-between gap-8 xl:flex">
             {PARTNERS.map((partner) => (
-              <div key={partner.src} className="flex h-14 w-[150px] items-center justify-center">
+              <div key={partner.src} className="flex h-14 w-[150px] min-w-0 shrink items-center justify-center">
                 <PartnerLogo partner={partner} />
               </div>
             ))}
           </div>
-          <Marquee duration={26} gap="3.5rem" className="g-fade-x lg:hidden">
+          <Marquee duration={26} gap="3.5rem" className="g-fade-x xl:hidden">
             {PARTNERS.map((partner) => (
               <div key={partner.src} className="flex h-12 w-[120px] shrink-0 items-center justify-center">
                 <PartnerLogo partner={partner} />

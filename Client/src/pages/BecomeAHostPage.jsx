@@ -7,6 +7,8 @@ import { AREAS } from '../data/compounds';
 import { UNIT_TYPES } from '../admin/utils/formatters';
 import { useLocale } from '../context/LocaleContext';
 import { ArrowDot, PageHero, Reveal } from '../components/ui/Editorial';
+import useSeo from '../seo/useSeo';
+import { PAGE_SEO } from '../seo/seo';
 
 const FURNISHING_OPTIONS = [
   { value: 'Fully Furnished', key: 'fullyFurnished' },
@@ -74,6 +76,7 @@ const STEPS = [
 ];
 
 export default function BecomeAHostPage() {
+  useSeo(PAGE_SEO.owners);
   const { t } = useLocale();
   const { destinations, projectsByDestination } = useProjectCatalog();
   const destinationOptions = destinations?.length ? destinations : AREAS;

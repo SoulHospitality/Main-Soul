@@ -214,7 +214,22 @@
     "typePenthouse": "بنتهاوس",
     "typeDuplex": "دوبلكس",
     "priceRangeBoth": "{{min}} – {{max}} ج.م",
-    "closeFilters": "إغلاق الفلاتر"
+    "closeFilters": "إغلاق الفلاتر",
+    "features": "الإطلالة والمرافق",
+    "feature": {
+      "sea": "إطلالة على البحر",
+      "pool": "حمام سباحة",
+      "privatePool": "حمام سباحة خاص",
+      "lagoon": "لاجون",
+      "beach": "دخول الشاطئ",
+      "family": "مناسب للعائلات",
+      "outdoor": "تراس أو حديقة",
+      "wifi": "واي فاي",
+      "kitchen": "مطبخ كامل",
+      "laundry": "غسالة أو مجفف"
+    },
+    "loadError": "تعذّر تحميل الوحدات الآن.",
+    "tryAgain": "حاول مرة أخرى"
   },
   "listing": {
     "notFound": "الوحدة غير موجودة",

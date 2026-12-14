@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BedDouble, Building2, MapPin, Search, Users, Wallet, X } from 'lucide-react';
+import { BedDouble, Building2, MapPin, Search, Sparkles, Users, Wallet, X } from 'lucide-react';
+import { HOME_FEATURES } from '../../utils/homeFeatures';
 import { resolveLocationFilter, useProjectCatalog } from '../../hooks/useProjectCatalog';
 import DateRangePicker, { DateRangeFieldLabel } from '../ui/DateRangePicker';
 import { useLocale } from '../../context/LocaleContext';
@@ -47,6 +48,7 @@ export default function PropertyFiltersSidebar({
   const [rentalTypes, setRentalTypes] = useState([]);
   const [priceMin, setPriceMin] = useState(0);
   const [priceMax, setPriceMax] = useState(0);
+  const [features, setFeatures] = useState([]);
   const priceTimer = useRef(null);
   const skipLive = useRef(true);
 
@@ -62,6 +64,7 @@ export default function PropertyFiltersSidebar({
     setRentalTypes(Array.isArray(values.types) ? values.types : []);
     setPriceMin(values.priceMin ? Number(values.priceMin) : 0);
     setPriceMax(values.priceMax ? Number(values.priceMax) : 0);
+    setFeatures(Array.isArray(values.features) ? values.features : []);
     const timer = window.setTimeout(() => {
       skipLive.current = false;
     }, 0);
@@ -77,6 +80,7 @@ export default function PropertyFiltersSidebar({
     Array.isArray(values.types) ? values.types.join(',') : '',
     values.priceMin,
     values.priceMax,
+    Array.isArray(values.features) ? values.features.join(',') : '',
     destinations,
     projectsByDestination,
   ]);
@@ -95,6 +99,7 @@ export default function PropertyFiltersSidebar({
     const types = next.types !== undefined ? next.types : rentalTypes;
     const min = next.priceMin !== undefined ? next.priceMin : priceMin;
     const max = next.priceMax !== undefined ? next.priceMax : priceMax;
+    const feats = next.features !== undefined ? next.features : features;
     const where = p || d;
     const resolved = resolveLocationFilter(where, { destinations, projectsByDestination });
     const base = {
@@ -105,6 +110,7 @@ export default function PropertyFiltersSidebar({
       types: types.length ? types : [],
       priceMin: min || undefined,
       priceMax: max || undefined,
+      features: feats,
     };
     return {
       ...base,
@@ -149,6 +155,12 @@ export default function PropertyFiltersSidebar({
     liveApply({ types: next });
   }
 
+  function toggleFeature(key) {
+    const next = features.includes(key) ? features.filter((k) => k !== key) : [...features, key];
+    setFeatures(next);
+    liveApply({ features: next });
+  }
+
   function setPriceRangeLive(nextMin, nextMax) {
     setPriceMin(nextMin);
     setPriceMax(nextMax);
@@ -168,6 +180,7 @@ export default function PropertyFiltersSidebar({
     setRentalTypes([]);
     setPriceMin(0);
     setPriceMax(0);
+    setFeatures([]);
     onClear?.();
     onClose?.();
   }
@@ -258,6 +271,22 @@ export default function PropertyFiltersSidebar({
               </label>
             );
           })}
+        </div>
+      </Field>
+
+      <Field label={t('search.features')} icon={Sparkles}>
+        <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-soul-line bg-white px-4 py-3.5">
+          {HOME_FEATURES.map((f) => (
+            <label key={f.key} className="flex cursor-pointer items-center gap-3 text-sm font-medium text-soul-blue">
+              <input
+                type="checkbox"
+                checked={features.includes(f.key)}
+                onChange={() => toggleFeature(f.key)}
+                className="h-4 w-4 rounded border-soul-line text-soul-blue accent-soul-blue focus:ring-soul-blue/30"
+              />
+              <span>{t(f.labelKey)}</span>
+            </label>
+          ))}
         </div>
       </Field>
 

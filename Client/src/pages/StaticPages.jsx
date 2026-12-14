@@ -5,6 +5,8 @@ import { PageHero, Reveal } from '../components/ui/Editorial';
 import { Link } from 'react-router-dom';
 import { useLocale } from '../context/LocaleContext';
 import { brand } from '../theme/brand';
+import useSeo from '../seo/useSeo';
+import { PAGE_SEO } from '../seo/seo';
 
 export default function StaticPage({ title, eyebrow, children, wide = false }) {
   return (
@@ -28,6 +30,7 @@ export default function StaticPage({ title, eyebrow, children, wide = false }) {
 }
 
 export function CompoundsPage() {
+  useSeo(PAGE_SEO.compounds);
   const { t } = useLocale();
   return (
     <div className="bg-soul-paper">
@@ -42,6 +45,7 @@ export function CompoundsPage() {
 }
 
 export function FaqPage() {
+  useSeo(PAGE_SEO.faq);
   const { t } = useLocale();
   return (
     <StaticPage title={t('faq.title')} eyebrow={t('nav.faq')}>

@@ -5,6 +5,8 @@ import Footer from '../components/layout/Footer';
 import PartnersSection from '../components/home/PartnersSection';
 import { ArrowDot, PageHero, Reveal, RevealLines, SectionHead } from '../components/ui/Editorial';
 import { useLocale } from '../context/LocaleContext';
+import useSeo from '../seo/useSeo';
+import { PAGE_SEO } from '../seo/seo';
 
 const VALUE_IMAGES = [
   '/soul-brand/coast-1.jpg',
@@ -18,6 +20,7 @@ const VALUE_IMAGES = [
 const VALUE_KEYS = ['quality', 'teamwork', 'respect', 'integrity', 'responsibility', 'innovative'];
 
 export default function AboutPage() {
+  useSeo(PAGE_SEO.about);
   const { t } = useLocale();
   const [active, setActive] = useState(0);
   const storyParagraphs = [t('about.story1'), t('about.story2')];

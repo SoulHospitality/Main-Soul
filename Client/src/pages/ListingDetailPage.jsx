@@ -14,6 +14,8 @@ import { GUEST_AVAILABILITY_MONTHS } from '../constants/availability';
 import BrandLoader from '../components/ui/BrandLoader';
 import { Reveal, SectionHead } from '../components/ui/Editorial';
 import { LayoutGrid, X } from 'lucide-react';
+import useSeo from '../seo/useSeo';
+import { listingSeo } from '../seo/seo';
 
 const localISO = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -120,6 +122,7 @@ export default function ListingDetailPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewMessageOk, setReviewMessageOk] = useState(false);
+  useSeo(unit ? listingSeo(unit) : null);
 
   useEffect(() => {
     let cancelled = false;

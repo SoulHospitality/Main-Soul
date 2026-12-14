@@ -4,8 +4,11 @@ import Footer from '../components/layout/Footer';
 import { PageHero, Reveal } from '../components/ui/Editorial';
 import { brand, whatsappHref } from '../theme/brand';
 import { useLocale } from '../context/LocaleContext';
+import useSeo from '../seo/useSeo';
+import { PAGE_SEO } from '../seo/seo';
 
 export default function ContactPage() {
+  useSeo(PAGE_SEO.contact);
   const { t } = useLocale();
   const channels = [
     {

@@ -12,10 +12,29 @@ import { resolveLocationFilter, useProjectCatalog } from '../hooks/useProjectCat
 import api from '../api/http';
 import { getDisplayPriceEgp } from '../utils/displayPrice';
 import { useLocale } from '../context/LocaleContext';
-import BrandLoader from '../components/ui/BrandLoader';
 import { Reveal } from '../components/ui/Editorial';
+import { HOME_FEATURES, hasFeatures, parseFeatures } from '../utils/homeFeatures';
+import useSeo from '../seo/useSeo';
+import { destinationSeo } from '../seo/seo';
 
+// Cards revealed per step; every match is fetched at once (the catalogue is small),
+// so "Show more" needs no request and filters and sorting cover every home.
 const PAGE_SIZE = 18;
+const FETCH_ALL = 500;
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** One retry after a short pause on a server or network error (e.g. a deploy in progress). */
+async function getWithRetry(url, config) {
+  try {
+    return await api.get(url, config);
+  } catch (err) {
+    const status = err?.response?.status;
+    if (status && status < 500) throw err;
+    await wait(1500);
+    return api.get(url, config);
+  }
+}
 
 const SORT_KEYS = {
   recommended: 'search.sortRecommended',
@@ -52,11 +71,14 @@ function buildApiParams(sp, { limit, offset }) {
 export default function SearchPage() {
   const { t } = useLocale();
   const [params, setParams] = useSearchParams();
+  useSeo(destinationSeo(params.get('destination') || params.get('area') || ''));
   const { destinations, projectsByDestination } = useProjectCatalog();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
 
@@ -91,6 +113,7 @@ export default function SearchPage() {
         .filter(Boolean),
       priceMin: params.get('priceMin') || '',
       priceMax: params.get('priceMax') || '',
+      features: parseFeatures(params.get('features')),
     }),
     [params]
   );
@@ -117,13 +140,17 @@ export default function SearchPage() {
     };
   }, [sheetOpen]);
 
+  // Only the filters the server applies trigger a reload; features and price filter in the browser.
+  const apiQuery = JSON.stringify(buildApiParams(params, { limit: FETCH_ALL, offset: 0 }));
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api
-      .get('/units', {
-        params: buildApiParams(params, { limit: PAGE_SIZE, offset: 0 }),
-      })
+    setLoadError(false);
+    setVisibleCount(PAGE_SIZE);
+    getWithRetry('/units', {
+      params: JSON.parse(apiQuery),
+    })
       .then((r) => {
         if (cancelled) return;
         setItems(r.data.items || []);
@@ -133,6 +160,7 @@ export default function SearchPage() {
         if (!cancelled) {
           setItems([]);
           setTotal(0);
+          setLoadError(true);
         }
       })
       .finally(() => {
@@ -141,10 +169,12 @@ export default function SearchPage() {
     return () => {
       cancelled = true;
     };
-  }, [params]);
+  }, [apiQuery, reloadKey]);
 
   const displayed = useMemo(() => {
     let list = [...items];
+    const features = parseFeatures(params.get('features'));
+    if (features.length) list = list.filter((u) => hasFeatures(u, features));
     const minPrice = Number(params.get('priceMin') || 0);
     const maxPrice = Number(params.get('priceMax') || 0);
     if (minPrice > 0 || maxPrice > 0) {
@@ -200,11 +230,12 @@ export default function SearchPage() {
     params.get('beds'),
     params.get('types'),
     params.get('priceMin') || params.get('priceMax'),
+    params.get('features'),
   ].filter(Boolean).length;
 
   function applyFilters(next) {
     const sp = new URLSearchParams(params);
-    ['compound', 'area', 'where', 'destination', 'project', 'checkin', 'checkout', 'guests', 'beds', 'types', 'priceMin', 'priceMax', 'q'].forEach(
+    ['compound', 'area', 'where', 'destination', 'project', 'checkin', 'checkout', 'guests', 'beds', 'types', 'priceMin', 'priceMax', 'q', 'features'].forEach(
       (k) => sp.delete(k)
     );
 
@@ -231,7 +262,9 @@ export default function SearchPage() {
     }
     if (min > 0) sp.set('priceMin', String(min));
     if (max > 0) sp.set('priceMax', String(max));
+    if (Array.isArray(next.features) && next.features.length) sp.set('features', next.features.join(','));
     sp.delete('page');
+    setVisibleCount(PAGE_SIZE);
     setParams(sp, { replace: true });
   }
 
@@ -265,23 +298,23 @@ export default function SearchPage() {
     setParams(sp);
   }
 
-  async function showMore() {
-    setLoadingMore(true);
-    try {
-      const r = await api.get('/units', {
-        params: buildApiParams(params, {
-          limit: PAGE_SIZE,
-          offset: items.length,
-        }),
-      });
-      setItems((prev) => [...prev, ...(r.data.items || [])]);
-      setTotal(r.data.total ?? total);
-    } finally {
-      setLoadingMore(false);
-    }
+  function showMore() {
+    setVisibleCount((n) => n + PAGE_SIZE);
   }
 
-  const hasMore = items.length < total;
+  function toggleFeature(key) {
+    const sp = new URLSearchParams(params);
+    const current = parseFeatures(sp.get('features'));
+    const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+    if (next.length) sp.set('features', next.join(','));
+    else sp.delete('features');
+    setVisibleCount(PAGE_SIZE);
+    setParams(sp, { replace: true });
+  }
+
+  const visible = displayed.slice(0, visibleCount);
+  const hasMore = visibleCount < displayed.length;
+  const activeFeatures = filterValues.features;
   const activeCompound = params.get('compound') || '';
 
   const pageTitle = filterValues.where
@@ -301,7 +334,7 @@ export default function SearchPage() {
             <p className="soul-fade-up mt-4 text-sm text-soul-muted" style={{ animationDelay: '0.16s' }}>
               {loading
                 ? t('common.loading')
-                : t('search.available', { count: total, noun: total === 1 ? nounSingular : nounPlural })}
+                : t('search.available', { count: displayed.length, noun: displayed.length === 1 ? nounSingular : nounPlural })}
             </p>
           </div>
 
@@ -374,11 +407,26 @@ export default function SearchPage() {
             </div>
           )}
 
+          <div className="g-noscrollbar mb-8 flex gap-2 overflow-x-auto whitespace-nowrap pb-1" role="group" aria-label={t('search.features')}>
+            {HOME_FEATURES.slice(0, 6).map((f) => (
+              <Chip key={f.key} active={activeFeatures.includes(f.key)} onClick={() => toggleFeature(f.key)}>
+                {t(f.labelKey)}
+              </Chip>
+            ))}
+          </div>
+
           {loading ? (
             <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ListingCardSkeleton key={i} />
               ))}
+            </div>
+          ) : loadError ? (
+            <div className="mx-auto max-w-lg py-20 text-center" role="alert">
+              <p className="mb-8 leading-relaxed text-soul-muted">{t('search.loadError')}</p>
+              <button type="button" className="g-btn g-btn-primary" onClick={() => setReloadKey((k) => k + 1)}>
+                {t('search.tryAgain')}
+              </button>
             </div>
           ) : displayed.length === 0 ? (
             <div className="mx-auto max-w-lg py-20 text-center">
@@ -396,7 +444,7 @@ export default function SearchPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
-                {displayed.map((u, i) => (
+                {visible.map((u, i) => (
                   <Reveal key={u.id} delay={(i % 3) * 80}>
                     <ListingCard listing={u} carryDates={carryDates} />
                   </Reveal>
@@ -408,22 +456,14 @@ export default function SearchPage() {
                   <button
                     type="button"
                     onClick={showMore}
-                    disabled={loadingMore}
-                    className="g-btn g-btn-ghost disabled:cursor-default"
+                    className="g-btn g-btn-ghost"
                   >
-                    {loadingMore ? (
-                      <span className="inline-flex items-center gap-2">
-                        <BrandLoader size="xs" label={t('common.loading')} />
-                        <span>{t('common.loading')}</span>
-                      </span>
-                    ) : (
-                      t('search.showMore')
-                    )}
+                    {t('search.showMore')}
                   </button>
                 )}
                 <span className="g-index text-soul-muted">
                   {hasMore
-                    ? t('search.showingOf', { shown: displayed.length, total, noun: nounPlural })
+                    ? t('search.showingOf', { shown: visible.length, total: displayed.length, noun: nounPlural })
                     : t('search.showingAll', { count: displayed.length, noun: nounPlural })}
                 </span>
               </div>

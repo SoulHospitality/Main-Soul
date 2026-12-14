@@ -27,6 +27,8 @@ import { useLocale } from '../context/LocaleContext';
 import { useProjectCatalog } from '../hooks/useProjectCatalog';
 import { useSiteContent } from '../hooks/useSiteContent';
 import { sharpImageUrl, upscaleFallback } from '../utils/imageUrl';
+import useSeo from '../seo/useSeo';
+import { PAGE_SEO } from '../seo/seo';
 
 const STAT_COLS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
 const INTRO_KEY = 'soul-intro-seen';
@@ -441,6 +443,7 @@ function Interlude() {
 }
 
 export default function HomePage() {
+  useSeo(PAGE_SEO.home);
   const { content, sectionOn } = useSiteContent();
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
