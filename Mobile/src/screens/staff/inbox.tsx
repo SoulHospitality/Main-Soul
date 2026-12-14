@@ -75,10 +75,13 @@ function chatTags(c: ConversationRow, stages: Stage[]): { tone: Tone; label: str
   return tags;
 }
 
+/** A classification's name (HR stays in capitals). */
+const typeLabel = (t: ChatType) => (t === 'unknown' ? 'Unclassified' : t === 'hr' ? 'HR' : label(t));
+
 /** What a chat is, in one word: its lead status for sales chats, otherwise who the person is. */
 function chatStatusLabel(type: ChatType, stageKey: string | null | undefined, stages: Stage[]): string {
   if (type === 'sales_lead' && stageKey) return stages.find((s) => s.key === stageKey)?.name_en ?? label(stageKey);
-  return type === 'unknown' ? 'Unclassified' : label(type);
+  return typeLabel(type);
 }
 
 const stageText = (s: Stage) => (s.kind === 'won' ? `${s.name_en} (booked)` : s.name_en);
@@ -167,7 +170,7 @@ function InboxList() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Classification filter">
             <Chip label="Anyone" selected={!kind} onPress={() => setKind(undefined)} />
             {(['unknown', ...CHAT_TYPES] as ChatType[]).map((t) => (
-              <Chip key={t} label={t === 'unknown' ? 'Unclassified' : label(t)} selected={kind === t} onPress={() => setKind(kind === t ? undefined : t)} />
+              <Chip key={t} label={typeLabel(t)} selected={kind === t} onPress={() => setKind(kind === t ? undefined : t)} />
             ))}
           </ScrollView>
         </View>
@@ -554,7 +557,7 @@ function ChatActions({
           <AppText variant="secondary">Who is this? The type is required to close a chat.</AppText>
           <View style={styles.chipsWrap}>
             {CHAT_TYPES.map((t) => (
-              <Chip key={t} label={label(t)} selected={closeType === t} onPress={() => setCloseType(t)} />
+              <Chip key={t} label={typeLabel(t)} selected={closeType === t} onPress={() => setCloseType(t)} />
             ))}
           </View>
           {askOutcome ? (
@@ -679,7 +682,7 @@ function ClassifySheet({ id, visible, onClose, chatType }: { id: number; visible
         <AppText variant="label">Who is this?</AppText>
         <View style={styles.chipsWrap}>
           {CHAT_TYPES.map((t) => (
-            <Chip key={t} label={label(t)} selected={chatType === t} onPress={() => pick(t)} />
+            <Chip key={t} label={typeLabel(t)} selected={chatType === t} onPress={() => pick(t)} />
           ))}
         </View>
       </ScrollView>

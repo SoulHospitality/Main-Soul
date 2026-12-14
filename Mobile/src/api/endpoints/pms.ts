@@ -68,7 +68,7 @@ export async function inboxBadge(): Promise<number> {
 // ---------- Inbox: /pms/inbox/* ----------
 
 export type ChatStatus = 'needs_reply' | 'waiting_customer' | 'snoozed' | 'closed';
-export const CHAT_TYPES = ['sales_lead', 'existing_guest', 'owner', 'broker', 'complaint', 'supplier', 'spam', 'other'] as const;
+export const CHAT_TYPES = ['sales_lead', 'existing_guest', 'owner', 'broker', 'complaint', 'supplier', 'influencer', 'collaboration', 'hr', 'spam', 'other'] as const;
 export type ChatType = (typeof CHAT_TYPES)[number] | 'unknown';
 
 export interface InboxMe {
