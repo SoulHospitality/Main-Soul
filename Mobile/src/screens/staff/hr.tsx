@@ -325,7 +325,7 @@ function NewRequestForm() {
         </AppText>
       ) : null}
       <PrimaryButton title="Send request" loading={create.isPending} onPress={submit} />
-      <AppText variant="caption">Your manager and HR approve it; balances and limits are checked when you send it.</AppText>
+      <AppText variant="caption">{kind === 'wfh' ? 'Your manager, then HR, approve it' : 'Your manager approves it'}; balances and limits are checked when you send it.</AppText>
     </ScrollView>
   );
 }
