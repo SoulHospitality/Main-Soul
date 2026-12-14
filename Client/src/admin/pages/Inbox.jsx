@@ -52,6 +52,9 @@ function summaryText(s) {
   return [s.summary, s.next_action ? `Next: ${s.next_action}` : ''].filter(Boolean).join('\n');
 }
 
+// Stable empty value so the thread is not rebuilt on every render.
+const NO_OLDER = { convId: null, messages: [], hasOlder: null };
+
 export default function InboxPage() {
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
@@ -190,15 +193,42 @@ export default function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv?.id, conv?.unread_count]);
 
+  // Older messages loaded on request (the chat opens with its latest page).
+  const [older, setOlder] = useState({ convId: null, messages: [], hasOlder: null });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderHere = older.convId === activeId ? older : NO_OLDER;
+  const hasOlder = olderHere.hasOlder ?? Boolean(detail.data?.has_older_messages);
+  const loadOlder = async () => {
+    const first = olderHere.messages[0] || (detail.data?.messages || [])[0];
+    if (!first || loadingOlder) return;
+    const convId = activeId;
+    setLoadingOlder(true);
+    try {
+      const res = await inboxApi.get(`/conversations/${convId}/messages`, { before_at: first.created_at, before_id: first.id, limit: 200 });
+      setOlder((prev) => {
+        const kept = prev.convId === convId ? prev.messages : [];
+        return { convId, messages: [...(res.messages || []), ...kept], hasOlder: Boolean(res.has_older) };
+      });
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not load earlier messages'));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
   const thread = useMemo(() => {
-    const messages = (detail.data?.messages || []).map((m) => ({ ...m, kind: 'message' }));
+    const recent = detail.data?.messages || [];
+    const seen = new Set(recent.map((m) => m.id));
+    const messages = [...olderHere.messages.filter((m) => !seen.has(m.id)), ...recent].map((m) => ({ ...m, kind: 'message' }));
     const notes = (detail.data?.notes || []).map((n) => ({ id: `note-${n.id}`, kind: 'note', user_id: n.user_id, user_name: n.user_name, body: n.body, created_at: n.created_at }));
     return [...messages, ...notes].sort((a, b) => Number(a.created_at) - Number(b.created_at));
-  }, [detail.data]);
+  }, [detail.data, olderHere.messages]);
 
+  // Follow the newest message (loading older ones must not jump to the bottom).
+  const newestKey = thread.length ? `${thread[thread.length - 1].id}` : '';
   useEffect(() => {
-    if (thread.length) endRef.current?.scrollIntoView({ behavior: 'auto' });
-  }, [thread.length, activeId]);
+    if (newestKey) endRef.current?.scrollIntoView({ behavior: 'auto' });
+  }, [newestKey, activeId]);
 
   const select = (id) => setParams({ c: id });
   const back = () =>
@@ -742,7 +772,7 @@ export default function InboxPage() {
               ) : null}
 
               <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5">
-                <Thread key={conv.id} items={thread} customerName={conv.customer_name} userName={userName} endRef={endRef} />
+                <Thread key={conv.id} items={thread} customerName={conv.customer_name} userName={userName} endRef={endRef} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder} />
               </div>
 
               <Composer
