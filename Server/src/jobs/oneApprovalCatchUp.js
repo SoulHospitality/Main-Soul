@@ -10,15 +10,25 @@
  *   - the approver recorded is the line manager who approved; HR and Finance are not stamped,
  *     their steps are switched off (needs_*_approval = false), as for new requests;
  *   - a request the effects refuse (e.g. not enough balance) stays pending, and is listed.
- * WFH requests keep their two steps and are not touched.
+ * Second pass (same day, after WFH moved to one approval too): migration 198 backs up pending
+ * holidays, excuses, loans and WFH that have the line manager's approval and still wait for HR
+ * or Finance; the same steps approve them (WFH approval adds its half-day deduction).
  */
 const { pool } = require('../config/db');
 
 const JOB = 'one_approval_catch_up_2026_12_14';
 
+const JOB_PENDING = 'one_approval_catch_up_pending_2026_12_14';
+
 const KINDS = [
   { kind: 'leave', table: 'staff_leave_requests', backup: 'backup_20261214_one_approval_leave', effects: 'leaveApprovalEffects' },
   { kind: 'loan', table: 'staff_loan_requests', backup: 'backup_20261214_one_approval_loans', effects: 'loanApprovalEffects' },
+];
+
+const KINDS_PENDING = [
+  { kind: 'leave', table: 'staff_leave_requests', backup: 'backup_20261214b_pending_leave', effects: 'leaveApprovalEffects' },
+  { kind: 'loan', table: 'staff_loan_requests', backup: 'backup_20261214b_pending_loans', effects: 'loanApprovalEffects' },
+  { kind: 'wfh', table: 'staff_wfh_requests', backup: 'backup_20261214b_pending_wfh', effects: 'wfhApprovalEffects' },
 ];
 
 async function tableExists(db, name) {
@@ -75,16 +85,17 @@ async function approveOne(db, spec, id, effects) {
  * Runs the catch-up once. `helpers` holds the approval effects from routes/pms/hr.js;
  * `notify` (optional) tells each staff member their request was approved.
  */
-async function runOneApprovalCatchUp({ db = pool, helpers, notify = null, log = console } = {}) {
+async function runOneApprovalCatchUp({ db = pool, helpers, notify = null, log = console, job = JOB, kinds = KINDS } = {}) {
   if (!(await tableExists(db, 'one_time_jobs'))) return { ran: false, reason: 'migration 196 not applied' };
+  if (!(await tableExists(db, kinds[0].backup))) return { ran: false, reason: 'backups not taken yet' };
   const claim = await db.query(
     'INSERT INTO one_time_jobs (name) VALUES ($1) ON CONFLICT (name) DO NOTHING RETURNING name',
-    [JOB]
+    [job]
   );
   if (!claim.rows.length) return { ran: false, reason: 'already ran' };
 
   const result = { approved: [], left_pending: [], skipped: [] };
-  for (const spec of KINDS) {
+  for (const spec of kinds) {
     if (!(await tableExists(db, spec.backup))) continue;
     const { rows } = await db.query(`SELECT id FROM ${spec.backup} ORDER BY id`);
     for (const { id } of rows) {
@@ -96,12 +107,17 @@ async function runOneApprovalCatchUp({ db = pool, helpers, notify = null, log = 
       }
     }
   }
-  await db.query('UPDATE one_time_jobs SET finished_at = now(), result = $2 WHERE name = $1', [JOB, JSON.stringify(result)]);
+  await db.query('UPDATE one_time_jobs SET finished_at = now(), result = $2 WHERE name = $1', [job, JSON.stringify(result)]);
   log.log(
-    `[one-approval] approved ${result.approved.length}, left pending ${result.left_pending.length}, skipped ${result.skipped.length}`
+    `[one-approval] ${job}: approved ${result.approved.length}, left pending ${result.left_pending.length}, skipped ${result.skipped.length}`
   );
   for (const p of result.left_pending) log.log(`[one-approval] left pending ${p.kind} #${p.id}: ${p.reason}`);
   return { ran: true, ...result };
 }
 
-module.exports = { runOneApprovalCatchUp, JOB };
+/** The second pass: pending requests (any kind) with the line manager's approval, from migration 198. */
+function runPendingCatchUp(opts = {}) {
+  return runOneApprovalCatchUp({ ...opts, job: JOB_PENDING, kinds: KINDS_PENDING });
+}
+
+module.exports = { runOneApprovalCatchUp, runPendingCatchUp, JOB, JOB_PENDING };

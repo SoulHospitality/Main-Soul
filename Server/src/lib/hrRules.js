@@ -1067,16 +1067,13 @@ function staffRequestPolicy(role) {
 }
 
 /**
- * WFH uses the same cycle as holidays: manager first, then HR Manager.
- * HR staff are approved by the HR Manager directly. The HR Manager is approved by their own manager.
+ * Work from home: one approval, from the requester's line manager, like holidays (since 2026-12-14).
+ * Requests created before this rule keep the steps stored on them.
  */
 function wfhRequestPolicy(role) {
-  const r = String(role || '');
-  if (r === 'hr') {
-    return { canRequest: true, needsManager: false, needsHr: true, approvalMode: 'all' };
-  }
   const base = staffRequestPolicy(role);
-  return { ...base, approvalMode: 'all' };
+  if (!base.canRequest) return { ...base, approvalMode: 'all' };
+  return { canRequest: true, needsManager: true, needsHr: false, approvalMode: 'all' };
 }
 
 function isWfhRequest(request) {

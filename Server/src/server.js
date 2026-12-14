@@ -73,10 +73,12 @@ async function main() {
     await seedAdmin();
     try {
       // One-time: approve old two-step requests that already have the line manager's approval.
-      const { runOneApprovalCatchUp } = require('./jobs/oneApprovalCatchUp');
+      // Second pass (migration 198): pending holidays, excuses, loans and WFH with that approval.
+      const { runOneApprovalCatchUp, runPendingCatchUp } = require('./jobs/oneApprovalCatchUp');
       const { requestApprovalHelpers } = require('./routes/pms/hr');
       const { notifyRequestReviewed } = require('./lib/requestNotifications');
       await runOneApprovalCatchUp({ helpers: requestApprovalHelpers, notify: notifyRequestReviewed });
+      await runPendingCatchUp({ helpers: requestApprovalHelpers, notify: notifyRequestReviewed });
     } catch (err) {
       console.error('[boot] one-approval catch-up failed:', err.message);
     }

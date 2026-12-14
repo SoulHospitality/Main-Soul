@@ -2653,28 +2653,31 @@ router.post('/hr/wfh/:id/review', async (req, res, next) => {
       id: req.params.id,
       actor: req.user,
       body: req.body,
-      onApprove: async (client, row, staff) => {
-        const computed = computeHalfDayDeduction(staff.base_salary);
-        const inserted = await insertDeduction(client, [
-          row.staff_user_id,
-          computed.amount,
-          computed.label,
-          row.work_date,
-          'wfh',
-          req.user.id,
-          null,
-          null,
-          computed.daily_rate,
-          computed.days_factor,
-        ]);
-        return { deduction_id: inserted?.id ?? null };
-      },
+      onApprove: (client, row, staff) => wfhApprovalEffects(client, row, staff, req.user.id),
     });
     res.json(updated);
   } catch (e) {
     next(e);
   }
 });
+
+/** An approved WFH day is a half-day deduction. Shared with the one-approval catch-up job. */
+async function wfhApprovalEffects(client, row, staff, actorId) {
+  const computed = computeHalfDayDeduction(staff.base_salary);
+  const inserted = await insertDeduction(client, [
+    row.staff_user_id,
+    computed.amount,
+    computed.label,
+    row.work_date,
+    'wfh',
+    actorId,
+    null,
+    null,
+    computed.daily_rate,
+    computed.days_factor,
+  ]);
+  return { deduction_id: inserted?.id ?? null };
+}
 
 function autoHolidayAccessDate(createdAt) {
   const d = createdAt instanceof Date ? new Date(createdAt) : new Date(createdAt);
@@ -3603,6 +3606,6 @@ router.post(
 // Shared with the phone clock-in routes (routes/pms/clock.js).
 router.attendanceHelpers = { upsertAttendanceRecord, loadStaffForHr };
 // Shared with the one-approval catch-up job (jobs/oneApprovalCatchUp.js).
-router.requestApprovalHelpers = { leaveApprovalEffects, loanApprovalEffects };
+router.requestApprovalHelpers = { leaveApprovalEffects, loanApprovalEffects, wfhApprovalEffects };
 
 module.exports = router;

@@ -748,18 +748,18 @@ describe('HR daily-rate deductions and leave rules', () => {
     assert.equal(describeRequestApproval(waitingHr), 'Waiting for HR Manager');
   });
 
-  it('uses the same manager-then-HR cycle for WFH as for annual holidays', () => {
+  it('WFH needs one approval, from the line manager, like holidays', () => {
     const { wfhRequestPolicy } = require('./hrRules');
     assert.deepEqual(wfhRequestPolicy('reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(wfhRequestPolicy('hr'), {
       canRequest: true,
-      needsManager: false,
-      needsHr: true,
+      needsManager: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(wfhRequestPolicy('hr_supervisor'), {
