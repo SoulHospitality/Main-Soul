@@ -343,8 +343,8 @@ export default function Requests() {
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-soul-muted">HR</p>
           <h1 className="page-title mt-1">Requests</h1>
           <p className="page-subtitle">
-            Holidays, excuses, missions and work from home go to your manager, then the HR Manager. Loans go to the HR Manager, then the
-            Financial Manager. You get a notification at every step.
+            Holidays, excuses, missions and loans need one approval, from your manager. Work from home goes to your manager, then the
+            HR Manager. You get a notification at every step.
           </p>
         </div>
         {canAsk ? (
