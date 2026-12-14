@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHAT_TYPES, type ChatStatus, type ChatType, type ConversationQuery, type ConversationRow, type InboxMe, type InboxState, type LeadOutcome } from '@/api/endpoints/pms';
+import { CHAT_TYPES, getOlderMessages, type ChatMessage, type ChatStatus, type ChatType, type ConversationQuery, type ConversationRow, type InboxMe, type InboxState, type LeadOutcome } from '@/api/endpoints/pms';
 import { toApiError } from '@/api/errors';
 import {
   useChatAction,
@@ -229,6 +229,10 @@ function Conversation({ id }: { id: number }) {
   const [sheet, setSheet] = useState<null | 'actions' | 'close' | 'info' | 'status' | 'classify'>(null);
   const take = useChatAction(id);
   const sending = useRef(false);
+  // Older messages, loaded when the guest scrolls to the top of the chat.
+  const [older, setOlder] = useState<{ messages: ChatMessage[]; hasOlder: boolean | null }>({ messages: [], hasOlder: null });
+  const [olderState, setOlderState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const loadingOlder = useRef(false);
   useInboxLive(id);
 
   const unread = Number(chat.data?.conversation.unread_count) || 0;
@@ -244,7 +248,25 @@ function Conversation({ id }: { id: number }) {
   const statusText = c ? chatStatusLabel(c.type, lead?.stage_key, stages) : '';
   const title = c ? c.customer_name || c.phone || `Chat #${c.id}` : 'Chat';
   // Newest at the bottom: the list is inverted, so newest first in the data.
-  const messages = [...(chat.data?.messages ?? [])].reverse();
+  const recent = chat.data?.messages ?? [];
+  const recentIds = new Set(recent.map((m) => m.id));
+  const messages = [...older.messages.filter((m) => !recentIds.has(m.id)), ...recent].reverse();
+  const hasOlder = older.hasOlder ?? Boolean(chat.data?.has_older_messages);
+  const loadOlder = async () => {
+    const first = older.messages[0] ?? recent[0];
+    if (!first || !hasOlder || loadingOlder.current) return;
+    loadingOlder.current = true;
+    setOlderState('loading');
+    try {
+      const res = await getOlderMessages(id, first);
+      setOlder((prev) => ({ messages: [...res.messages, ...prev.messages], hasOlder: res.has_older }));
+      setOlderState('idle');
+    } catch {
+      setOlderState('error');
+    } finally {
+      loadingOlder.current = false;
+    }
+  };
   const canSend = canWrite && !!text.trim() && !send.isPending;
   const myId = me.data?.user?.id;
   const onIt = !!myId && !!c?.assignees?.some((a) => a.id === myId);
@@ -371,6 +393,24 @@ function Conversation({ id }: { id: number }) {
               );
             }}
             ListEmptyComponent={<AppText variant="secondary" style={styles.center}>No messages yet.</AppText>}
+            onEndReached={() => {
+              if (olderState === 'idle') void loadOlder();
+            }}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
+              hasOlder ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void loadOlder()}
+                  disabled={olderState === 'loading'}
+                  style={styles.olderButton}
+                >
+                  <AppText variant="caption" style={styles.center}>
+                    {olderState === 'loading' ? 'Loading earlier messages…' : olderState === 'error' ? 'Could not load earlier messages. Tap to try again' : 'Load earlier messages'}
+                  </AppText>
+                </Pressable>
+              ) : undefined
+            }
           />
           {send.error ? (
             <AppText variant="secondary" style={styles.error} accessibilityRole="alert">
@@ -765,6 +805,7 @@ const styles = StyleSheet.create({
   statusPillWarn: { backgroundColor: colors.warningTint, borderColor: colors.warning },
   statusPillText: { flexShrink: 1, color: colors.text, fontWeight: '600' },
   messages: { padding: screenPadding, gap: spacing.xs, flexGrow: 1 },
+  olderButton: { alignSelf: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md, minHeight: sizes.touchTarget, justifyContent: 'center' },
   bubble: { maxWidth: '84%', gap: spacing.xxs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.lg, borderCurve: 'continuous' },
   out: { alignSelf: 'flex-end', backgroundColor: colors.primary },
   in: { alignSelf: 'flex-start', backgroundColor: colors.surface },

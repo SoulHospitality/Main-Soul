@@ -137,6 +137,8 @@ export interface ConversationDetail {
     current_lead_id?: number | null;
   };
   messages: ChatMessage[];
+  /** More messages exist before the first one returned (load them with getOlderMessages). */
+  has_older_messages?: boolean;
   notes: { id: number; user_name: string | null; body: string; created_at: number }[];
   leads: { id: number; stage_key: string; project: string | null; unit_title: string | null }[];
 }
@@ -158,6 +160,14 @@ export async function listConversations(q: ConversationQuery): Promise<{ items: 
 
 export async function getConversation(id: number): Promise<ConversationDetail> {
   const { data } = await api.get<ConversationDetail>(`/pms/inbox/conversations/${id}`);
+  return data;
+}
+
+/** Older messages of a chat, before the given message (oldest first). */
+export async function getOlderMessages(id: number, before: Pick<ChatMessage, 'id' | 'created_at'>, limit = 200): Promise<{ messages: ChatMessage[]; has_older: boolean }> {
+  const { data } = await api.get<{ messages: ChatMessage[]; has_older: boolean }>(`/pms/inbox/conversations/${id}/messages`, {
+    params: { before_at: before.created_at, before_id: before.id, limit },
+  });
   return data;
 }
 
