@@ -146,41 +146,41 @@ describe('HR daily-rate deductions and leave rules', () => {
     assert.equal(assertMissionWindow('09:00', '17:00').hours, 8);
   });
 
-  it('sets leave approval rules: all types need manager AND HR Manager', () => {
+  it('sets leave approval rules: every type needs the line manager only', () => {
     assert.deepEqual(leaveApprovalPolicy('annual', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(leaveApprovalPolicy('casual', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(leaveApprovalPolicy('unpaid', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(leaveApprovalPolicy('paid_excuse', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(leaveApprovalPolicy('unpaid_excuse', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
     assert.deepEqual(leaveApprovalPolicy('mission', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
 
@@ -443,9 +443,9 @@ describe('HR daily-rate deductions and leave rules', () => {
     assert.equal(canRequestLoan(''), false);
     assert.deepEqual(loanRequestPolicy('admin'), {
       canRequest: true,
-      needsManager: false,
-      needsFinance: true,
-      needsHr: true,
+      needsManager: true,
+      needsFinance: false,
+      needsHr: false,
     });
     assert.equal(canRequestWfh('hr'), true);
     assert.equal(canRequestWfh('hr_supervisor'), true);
@@ -641,26 +641,8 @@ describe('HR daily-rate deductions and leave rules', () => {
     assert.doesNotThrow(() => assertCanEditStaffCompensation(hr, 11));
   });
 
-  it('requires HR Manager then Financial Manager for loans (no line manager)', () => {
+  it('finishes older pending loans under the old HR Manager then Financial Manager steps', () => {
     const { loanRequestPolicy, isLoanRequest, describeRequestApproval } = require('./hrRules');
-    assert.deepEqual(loanRequestPolicy('reservations_web'), {
-      canRequest: true,
-      needsManager: false,
-      needsFinance: true,
-      needsHr: true,
-    });
-    assert.deepEqual(loanRequestPolicy('finance_manager'), {
-      canRequest: true,
-      needsManager: true,
-      needsFinance: false,
-      needsHr: true,
-    });
-    assert.deepEqual(loanRequestPolicy('hr_supervisor'), {
-      canRequest: true,
-      needsManager: true,
-      needsFinance: true,
-      needsHr: false,
-    });
 
     const loanReq = {
       status: 'pending',
@@ -695,6 +677,49 @@ describe('HR daily-rate deductions and leave rules', () => {
     const afterFinance = applyRequestReview(afterHrReq, financeMgr, 'approved', agent);
     assert.equal(afterFinance.status, 'approved');
     assert.equal(afterFinance.finalized, true);
+  });
+
+  it('needs one approval, from the line manager, for new holidays, excuses and loans', () => {
+    const { loanRequestPolicy, describeRequestApproval } = require('./hrRules');
+    for (const role of ['reservations_web', 'hr', 'hr_supervisor', 'finance_manager', 'admin', 'operations']) {
+      assert.deepEqual(loanRequestPolicy(role), { canRequest: true, needsManager: true, needsFinance: false, needsHr: false }, role);
+    }
+    for (const type of ['annual', 'casual', 'paid_excuse', 'unpaid_excuse']) {
+      for (const role of ['reservations_web', 'hr', 'hr_supervisor']) {
+        const p = leaveApprovalPolicy(type, role);
+        assert.equal(p.needsManager, true, type + '/' + role);
+        assert.equal(p.needsHr, false, type + '/' + role);
+      }
+    }
+
+    const agent = { id: 20, role: 'reservations_web', manager_id: 5, manager_ids: [5] };
+    const lineManager = { id: 5, role: 'reservations_manager' };
+    const hrMgr = { id: 8, role: 'hr_supervisor' };
+    const financeMgr = { id: 9, role: 'finance_manager' };
+    const p = leaveApprovalPolicy('annual', agent.role);
+    const holiday = { status: 'pending', leave_type: 'annual', staff_user_id: 20, needs_manager_approval: p.needsManager, needs_hr_approval: p.needsHr };
+    assert.equal(describeRequestApproval(holiday), 'Waiting for manager');
+    assert.deepEqual(eligibleReviewSlots(hrMgr, holiday, agent), []);
+    const approved = applyRequestReview(holiday, lineManager, 'approved', agent);
+    assert.equal(approved.status, 'approved');
+    assert.equal(approved.finalized, true);
+
+    const lp = loanRequestPolicy(agent.role);
+    const loan = { status: 'pending', request_kind: 'loan', amount: 1000, staff_user_id: 20, needs_manager_approval: lp.needsManager, needs_finance_approval: lp.needsFinance, needs_hr_approval: lp.needsHr };
+    assert.deepEqual(eligibleReviewSlots(hrMgr, loan, agent), []);
+    assert.deepEqual(eligibleReviewSlots(financeMgr, loan, agent), []);
+    assert.equal(describeRequestApproval(loan), 'Waiting for manager');
+    const loanDone = applyRequestReview(loan, lineManager, 'approved', agent);
+    assert.equal(loanDone.status, 'approved');
+
+    // Someone whose line manager is the HR Manager: that one approval is enough.
+    const hrReport = { id: 30, role: 'hr', manager_id: 8, manager_ids: [8] };
+    const hp = leaveApprovalPolicy('casual', 'hr');
+    const hrHoliday = { status: 'pending', leave_type: 'casual', staff_user_id: 30, needs_manager_approval: hp.needsManager, needs_hr_approval: hp.needsHr };
+    assert.deepEqual(eligibleReviewSlots(hrMgr, hrHoliday, hrReport), ['manager']);
+    const hrDone = applyRequestReview(hrHoliday, hrMgr, 'approved', hrReport);
+    assert.equal(hrDone.status, 'approved');
+    assert.equal(hrDone.finalized, true);
   });
 
   it('blocks HR from approving holidays until the manager accepts', () => {
@@ -746,7 +771,7 @@ describe('HR daily-rate deductions and leave rules', () => {
     assert.deepEqual(leaveApprovalPolicy('annual', 'reservations_web'), {
       canRequest: true,
       needsManager: true,
-      needsHr: true,
+      needsHr: false,
       approvalMode: 'all',
     });
 

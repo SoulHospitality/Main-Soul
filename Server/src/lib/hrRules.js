@@ -491,40 +491,21 @@ function leaveTypeRequiresApproval(leaveType) {
 
 /** @returns {'all' | 'any'} */
 function leaveTypeApprovalMode(_leaveType) {
-  // All leave types require both direct manager and HR Manager (sequential).
+  // Every leave type needs one approval: the line manager.
   return 'all';
 }
 
 /**
- * Approval requirements for a leave/excuse type, adjusted for the requester's role.
- * Default: direct manager AND HR Manager (sequential).
- * HR Manager requesters: line manager (CEO) only — cannot self-approve the HR slot.
+ * Approval requirements for a holiday or excuse: one approval, from the requester's
+ * line manager (who may be the HR Manager). There is no separate HR Manager step.
+ * Requests created before this rule keep the steps stored on them and finish under those.
  */
-function leaveApprovalPolicy(leaveType, role) {
+function leaveApprovalPolicy(_leaveType, role) {
   const rolePolicy = staffRequestPolicy(role);
   if (!rolePolicy.canRequest) {
     return { canRequest: false, needsManager: false, needsHr: false, approvalMode: 'all' };
   }
-
-  let needsManager = true;
-  let needsHr = true;
-  const approvalMode = 'all';
-
-  const r = String(role || '');
-  if (r === 'hr_supervisor') {
-    // HR Manager cannot self-approve the HR slot — their line manager (CEO) reviews.
-    needsHr = false;
-    needsManager = true;
-  } else if (r === 'hr') {
-    // HR staff: both their assigned manager and HR Manager (may be the same person sequentially).
-    needsManager = true;
-    needsHr = true;
-  } else {
-    needsManager = rolePolicy.needsManager !== false;
-    needsHr = rolePolicy.needsHr !== false;
-  }
-
-  return { canRequest: true, needsManager, needsHr, approvalMode };
+  return { canRequest: true, needsManager: true, needsHr: false, approvalMode: 'all' };
 }
 
 function requestApprovalMode(request) {
@@ -1106,24 +1087,16 @@ function isWfhRequest(request) {
 }
 
 /**
- * Loans: HR Manager → Financial Manager (sequential). No line-manager step.
- * Role exceptions avoid self-approval of finance/HR slots.
+ * Loans: one approval, from the requester's line manager (who may be the HR Manager).
+ * No HR Manager or Financial Manager step. Loans created before this rule keep the
+ * steps stored on them (HR Manager, then Financial Manager) and finish under those.
  */
 function loanRequestPolicy(role) {
   const r = String(role || '');
   if (!canRequestLoan(r)) {
     return { canRequest: false, needsManager: false, needsFinance: false, needsHr: false };
   }
-  if (r === 'finance_manager') {
-    // Cannot self-approve finance — manager (CEO) then HR Manager.
-    return { canRequest: true, needsManager: true, needsFinance: false, needsHr: true };
-  }
-  if (r === 'hr_supervisor') {
-    // Cannot self-approve HR — manager then Financial Manager.
-    return { canRequest: true, needsManager: true, needsFinance: true, needsHr: false };
-  }
-  // Default (including admin): HR Manager → Financial Manager.
-  return { canRequest: true, needsManager: false, needsFinance: true, needsHr: true };
+  return { canRequest: true, needsManager: true, needsFinance: false, needsHr: false };
 }
 
 function isLoanRequest(request) {
@@ -1282,8 +1255,8 @@ function applyRequestReview(request, actor, decision, staff) {
   if (!slots.length) {
     const err = new Error(
       isLoanRequest(request)
-        ? 'Only the HR Manager, Financial Manager, or a CEO can review this loan — and only at their step'
-        : 'Only the staff manager, HR Manager, or a CEO can review this request — and only at their step'
+        ? 'Only the line manager or a CEO can review this loan (older loans: the HR Manager or Financial Manager, at their step)'
+        : 'Only the line manager or a CEO can review this request (older requests: the HR Manager, at their step)'
     );
     err.status = 403;
     throw err;
