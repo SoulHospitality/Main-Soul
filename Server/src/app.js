@@ -179,6 +179,9 @@ function createApp() {
     }
   });
 
+  // The website, when Client/dist has been built (see lib/serveClient.js).
+  require('./lib/serveClient').mountClient(app);
+
   app.use(errorHandler);
   return app;
 }
