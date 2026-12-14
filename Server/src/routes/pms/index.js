@@ -1729,12 +1729,17 @@ router.delete('/units/:id', requireRoles('admin', ...UNIT_ACQUISITION_ROLES), as
       `SELECT
          (SELECT COUNT(*)::int FROM payments p
            WHERE p.reservation_id IN (SELECT id FROM reservations WHERE unit_id = $1)) AS payments,
-         (SELECT COUNT(*)::int FROM expenses e WHERE e.unit_id = $1) AS expenses`,
+         (SELECT COUNT(*)::int FROM expenses e WHERE e.unit_id = $1) AS expenses,
+         (SELECT COUNT(*)::int FROM ledger_lines l
+           WHERE l.unit_id = $1 OR l.reservation_id IN (SELECT id FROM reservations WHERE unit_id = $1)) AS ledger_lines,
+         (SELECT COUNT(*)::int FROM ar_write_offs w
+           WHERE w.reservation_id IN (SELECT id FROM reservations WHERE unit_id = $1)) AS write_offs`,
       [unitId]
     );
-    if (Number(moneyRows[0]?.payments) > 0 || Number(moneyRows[0]?.expenses) > 0) {
+    // The ledger and write-offs reference the unit and its reservations; they are kept, so the unit is too.
+    if (['payments', 'expenses', 'ledger_lines', 'write_offs'].some((k) => Number(moneyRows[0]?.[k]) > 0)) {
       return res.status(409).json({
-        error: 'This unit has payments or expenses. Keep it so the financial history stays on the books.',
+        error: 'This unit has payments, expenses or ledger entries. Keep it so the financial history stays on the books.',
       });
     }
 
