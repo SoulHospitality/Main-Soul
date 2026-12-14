@@ -72,6 +72,15 @@ async function main() {
     }
     await seedAdmin();
     try {
+      // One-time: approve old two-step requests that already have the line manager's approval.
+      const { runOneApprovalCatchUp } = require('./jobs/oneApprovalCatchUp');
+      const { requestApprovalHelpers } = require('./routes/pms/hr');
+      const { notifyRequestReviewed } = require('./lib/requestNotifications');
+      await runOneApprovalCatchUp({ helpers: requestApprovalHelpers, notify: notifyRequestReviewed });
+    } catch (err) {
+      console.error('[boot] one-approval catch-up failed:', err.message);
+    }
+    try {
       await syncAllUnitListingStatusesOnBoot();
     } catch (err) {
       console.error('[boot] Unit listing sync failed:', err.message);

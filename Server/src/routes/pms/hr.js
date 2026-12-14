@@ -2177,6 +2177,114 @@ router.post('/hr/leave-requests', async (req, res, next) => {
   }
 });
 
+/** What approving a holiday or excuse does: checks overlaps and limits, charges balances, adds unpaid deductions. */
+async function leaveApprovalEffects(client, row, staff, actorId) {
+    const fullDay = !(row.start_time && row.end_time) && !leaveDoesNotAffectAttendance(row.leave_type);
+    if (fullDay) {
+      // One leave per day: refuse if another approved holiday already covers any of these days.
+      const { rows: taken } = await client.query(
+        `SELECT start_date::text AS start_date, end_date::text AS end_date, leave_type FROM staff_leave_requests
+         WHERE staff_user_id = $1 AND status = 'approved' AND id <> $2
+           AND start_date <= $4::date AND end_date >= $3::date
+           AND NOT (start_time IS NOT NULL AND end_time IS NOT NULL)
+         LIMIT 1`,
+        [row.staff_user_id, row.id, row.start_date, row.end_date]
+      );
+      if (taken[0]) {
+        const err = new Error(
+          `These dates already have an approved ${taken[0].leave_type} holiday (${taken[0].start_date} to ${taken[0].end_date}). Reject this duplicate instead.`
+        );
+        err.status = 409;
+        throw err;
+      }
+      // Only working days are charged (requests made before this fix stored calendar days).
+      const daysOff = await staffDaysOff(client, row.staff_user_id);
+      const working = workingDatesInRange(daysOff, isoDay(row.start_date), isoDay(row.end_date)).length;
+      if (working >= 1 && working !== Number(row.days)) {
+        await client.query(`UPDATE staff_leave_requests SET days = $2 WHERE id = $1`, [row.id, working]);
+        row.days = working;
+      }
+    }
+    if (row.leave_type === 'casual' || row.leave_type === 'annual') {
+      const col = row.leave_type === 'casual' ? 'leave_casual_days' : 'leave_annual_days';
+      const { rows: staffRows } = await client.query(
+        `SELECT ${col} AS balance FROM staff_users WHERE id = $1 FOR UPDATE`,
+        [row.staff_user_id]
+      );
+      const balance = Number(staffRows[0]?.balance) || 0;
+      if (balance < Number(row.days)) {
+        const err = new Error(
+          `Not enough ${row.leave_type} balance to approve (${balance} left, ${row.days} needed)`
+        );
+        err.status = 400;
+        throw err;
+      }
+      await client.query(
+        `UPDATE staff_users SET ${col} = ${col} - $1, updated_at = now() WHERE id = $2`,
+        [row.days, row.staff_user_id]
+      );
+    }
+    if (row.leave_type === 'unpaid') {
+      const unpaid = computeUnpaidLeaveDeduction(staff.base_salary);
+      for (const date of workingDatesInRange(await staffDaysOff(client, row.staff_user_id), isoDay(row.start_date), isoDay(row.end_date))) {
+        await insertDeduction(client, [
+          row.staff_user_id,
+          unpaid.amount,
+          'Unpaid leave',
+          date,
+          'other',
+          actorId,
+          null,
+          null,
+          unpaid.daily_rate,
+          unpaid.penalty_type === 'amount' ? null : unpaid.factor,
+        ]);
+      }
+    }
+    if (row.leave_type === 'unpaid_excuse') {
+      const hours = Number(row.hours) || 0;
+      const unpaid = computeUnpaidExcuseDeduction(staff.base_salary, hours);
+      if (unpaid.amount > 0) {
+        await insertDeduction(client, [
+          row.staff_user_id,
+          unpaid.amount,
+          `Unpaid excuse (${row.start_time || ''}–${row.end_time || ''}, ${hours}h)`,
+          row.start_date,
+          'other',
+          actorId,
+          null,
+          null,
+          unpaid.daily_rate,
+          unpaid.hours,
+        ]);
+      }
+    }
+    if (row.leave_type === 'paid_excuse' || row.leave_type === 'early_leave') {
+      const cycle = payrollCycleForDate(row.start_date);
+      const { rows: usedRows } = await client.query(
+        `SELECT COUNT(DISTINCT start_date)::int AS cnt
+         FROM staff_leave_requests
+         WHERE staff_user_id = $1
+           AND leave_type IN ('paid_excuse', 'early_leave')
+           AND status IN ('pending', 'approved')
+           AND start_date >= $2::date
+           AND start_date < $3::date
+           AND id <> $4
+           AND start_date <> $5::date`,
+        [row.staff_user_id, cycle.from, cycle.to, row.id, isoDay(row.start_date)]
+      );
+      const used = Number(usedRows[0]?.cnt) || 0;
+      const allowed = await excuseAllowance(row.staff_user_id, payrollCycleKey(cycle), client);
+      if (used + 1 > allowed) {
+        const err = new Error(
+          `Excuse limit reached (maximum ${allowed} this month, 26th–25th)`
+        );
+        err.status = 400;
+        throw err;
+      }
+    }
+}
+
 router.post('/hr/leave-requests/:id/review', async (req, res, next) => {
   try {
     const updated = await reviewStaffRequest({
@@ -2184,112 +2292,7 @@ router.post('/hr/leave-requests/:id/review', async (req, res, next) => {
       id: req.params.id,
       actor: req.user,
       body: req.body,
-      onApprove: async (client, row, staff) => {
-        const fullDay = !(row.start_time && row.end_time) && !leaveDoesNotAffectAttendance(row.leave_type);
-        if (fullDay) {
-          // One leave per day: refuse if another approved holiday already covers any of these days.
-          const { rows: taken } = await client.query(
-            `SELECT start_date::text AS start_date, end_date::text AS end_date, leave_type FROM staff_leave_requests
-             WHERE staff_user_id = $1 AND status = 'approved' AND id <> $2
-               AND start_date <= $4::date AND end_date >= $3::date
-               AND NOT (start_time IS NOT NULL AND end_time IS NOT NULL)
-             LIMIT 1`,
-            [row.staff_user_id, row.id, row.start_date, row.end_date]
-          );
-          if (taken[0]) {
-            const err = new Error(
-              `These dates already have an approved ${taken[0].leave_type} holiday (${taken[0].start_date} to ${taken[0].end_date}). Reject this duplicate instead.`
-            );
-            err.status = 409;
-            throw err;
-          }
-          // Only working days are charged (requests made before this fix stored calendar days).
-          const daysOff = await staffDaysOff(client, row.staff_user_id);
-          const working = workingDatesInRange(daysOff, isoDay(row.start_date), isoDay(row.end_date)).length;
-          if (working >= 1 && working !== Number(row.days)) {
-            await client.query(`UPDATE staff_leave_requests SET days = $2 WHERE id = $1`, [row.id, working]);
-            row.days = working;
-          }
-        }
-        if (row.leave_type === 'casual' || row.leave_type === 'annual') {
-          const col = row.leave_type === 'casual' ? 'leave_casual_days' : 'leave_annual_days';
-          const { rows: staffRows } = await client.query(
-            `SELECT ${col} AS balance FROM staff_users WHERE id = $1 FOR UPDATE`,
-            [row.staff_user_id]
-          );
-          const balance = Number(staffRows[0]?.balance) || 0;
-          if (balance < Number(row.days)) {
-            const err = new Error(
-              `Not enough ${row.leave_type} balance to approve (${balance} left, ${row.days} needed)`
-            );
-            err.status = 400;
-            throw err;
-          }
-          await client.query(
-            `UPDATE staff_users SET ${col} = ${col} - $1, updated_at = now() WHERE id = $2`,
-            [row.days, row.staff_user_id]
-          );
-        }
-        if (row.leave_type === 'unpaid') {
-          const unpaid = computeUnpaidLeaveDeduction(staff.base_salary);
-          for (const date of workingDatesInRange(await staffDaysOff(client, row.staff_user_id), isoDay(row.start_date), isoDay(row.end_date))) {
-            await insertDeduction(client, [
-              row.staff_user_id,
-              unpaid.amount,
-              'Unpaid leave',
-              date,
-              'other',
-              req.user.id,
-              null,
-              null,
-              unpaid.daily_rate,
-              unpaid.penalty_type === 'amount' ? null : unpaid.factor,
-            ]);
-          }
-        }
-        if (row.leave_type === 'unpaid_excuse') {
-          const hours = Number(row.hours) || 0;
-          const unpaid = computeUnpaidExcuseDeduction(staff.base_salary, hours);
-          if (unpaid.amount > 0) {
-            await insertDeduction(client, [
-              row.staff_user_id,
-              unpaid.amount,
-              `Unpaid excuse (${row.start_time || ''}–${row.end_time || ''}, ${hours}h)`,
-              row.start_date,
-              'other',
-              req.user.id,
-              null,
-              null,
-              unpaid.daily_rate,
-              unpaid.hours,
-            ]);
-          }
-        }
-        if (row.leave_type === 'paid_excuse' || row.leave_type === 'early_leave') {
-          const cycle = payrollCycleForDate(row.start_date);
-          const { rows: usedRows } = await client.query(
-            `SELECT COUNT(DISTINCT start_date)::int AS cnt
-             FROM staff_leave_requests
-             WHERE staff_user_id = $1
-               AND leave_type IN ('paid_excuse', 'early_leave')
-               AND status IN ('pending', 'approved')
-               AND start_date >= $2::date
-               AND start_date < $3::date
-               AND id <> $4
-               AND start_date <> $5::date`,
-            [row.staff_user_id, cycle.from, cycle.to, row.id, isoDay(row.start_date)]
-          );
-          const used = Number(usedRows[0]?.cnt) || 0;
-          const allowed = await excuseAllowance(row.staff_user_id, payrollCycleKey(cycle), client);
-          if (used + 1 > allowed) {
-            const err = new Error(
-              `Excuse limit reached (maximum ${allowed} this month, 26th–25th)`
-            );
-            err.status = 400;
-            throw err;
-          }
-        }
-      },
+      onApprove: (client, row, staff) => leaveApprovalEffects(client, row, staff, req.user.id),
     });
     res.json(updated);
   } catch (e) {
@@ -2534,6 +2537,28 @@ router.post('/hr/loans', async (req, res, next) => {
   }
 });
 
+/** What approving a loan does: books the repayment as a deduction next payroll period. */
+async function loanApprovalEffects(client, row, staff, actorId) {
+    const next = nextPayrollPeriod(cairoParts().date);
+    const inserted = await insertDeduction(client, [
+      row.staff_user_id,
+      row.amount,
+      String(row.reason || 'Salary loan').slice(0, 255),
+      next.deductionDate,
+      'loan',
+      actorId,
+      null,
+      null,
+      dailyRate(staff.base_salary),
+      null,
+    ]);
+    return {
+      deduct_year: next.year,
+      deduct_month: next.month,
+      deduction_id: inserted?.id ?? null,
+    };
+}
+
 router.post('/hr/loans/:id/review', async (req, res, next) => {
   try {
     const updated = await reviewStaffRequest({
@@ -2541,26 +2566,7 @@ router.post('/hr/loans/:id/review', async (req, res, next) => {
       id: req.params.id,
       actor: req.user,
       body: req.body,
-      onApprove: async (client, row, staff) => {
-        const next = nextPayrollPeriod(cairoParts().date);
-        const inserted = await insertDeduction(client, [
-          row.staff_user_id,
-          row.amount,
-          String(row.reason || 'Salary loan').slice(0, 255),
-          next.deductionDate,
-          'loan',
-          req.user.id,
-          null,
-          null,
-          dailyRate(staff.base_salary),
-          null,
-        ]);
-        return {
-          deduct_year: next.year,
-          deduct_month: next.month,
-          deduction_id: inserted?.id ?? null,
-        };
-      },
+      onApprove: (client, row, staff) => loanApprovalEffects(client, row, staff, req.user.id),
     });
     res.json(updated);
   } catch (e) {
@@ -3596,5 +3602,7 @@ router.post(
 
 // Shared with the phone clock-in routes (routes/pms/clock.js).
 router.attendanceHelpers = { upsertAttendanceRecord, loadStaffForHr };
+// Shared with the one-approval catch-up job (jobs/oneApprovalCatchUp.js).
+router.requestApprovalHelpers = { leaveApprovalEffects, loanApprovalEffects };
 
 module.exports = router;
