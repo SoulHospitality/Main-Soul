@@ -44,6 +44,15 @@ describe('staff user delete cleanup', () => {
     );
   });
 
+  it('never clears or deletes ledger references (the ledger is immutable)', () => {
+    assert.equal(classifyStaffFk({ tableName: 'ledger_lines', columnName: 'owner_id', notNull: false, onDelete: 'a' }), 'keep');
+    assert.equal(classifyStaffFk({ tableName: 'ledger_lines', columnName: 'employee_id', notNull: false, onDelete: 'a' }), 'keep');
+    assert.equal(classifyStaffFk({ tableName: 'expenses', columnName: 'owner_id', notNull: false, onDelete: 'a' }), 'null');
+    const wrapped = asStaffDeleteError({ code: '23503', constraint: 'ledger_lines_owner_id_fkey', message: 'fk' });
+    assert.equal(wrapped.status, 409);
+    assert.match(wrapped.message, /accounting ledger/);
+  });
+
   it('quotes safe identifiers and maps FK violations to 409', () => {
     assert.equal(quoteIdent('ops_assigned_to'), '"ops_assigned_to"');
     assert.throws(() => quoteIdent('staff_users; drop table staff_users'));

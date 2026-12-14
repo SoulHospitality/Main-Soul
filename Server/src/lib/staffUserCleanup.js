@@ -27,7 +27,9 @@ function quoteIdent(name) {
   return `"${name}"`;
 }
 
-function classifyStaffFk({ columnName, notNull, onDelete }) {
+function classifyStaffFk({ tableName, columnName, notNull, onDelete }) {
+  // Ledger rows are immutable: their references are never cleared, so the delete is refused instead.
+  if (String(tableName || '').startsWith('ledger_')) return 'keep';
   const del = String(onDelete || 'a');
   if (del === 'c' || del === 'n' || del === 'd') return 'skip';
   if (OWNERSHIP_COLUMNS.has(columnName)) {
@@ -41,7 +43,9 @@ function asStaffDeleteError(err) {
   if (err?.code !== '23503') return err;
   console.error('[pms] staff user delete FK', err.constraint, err.detail);
   const wrapped = new Error(
-    'This account is still linked to other records and cannot be deleted.'
+    String(err.constraint || '').startsWith('ledger_')
+      ? 'This account appears in the accounting ledger, so it cannot be deleted. Keep the account.'
+      : 'This account is still linked to other records and cannot be deleted.'
   );
   wrapped.status = 409;
   wrapped.cause = err;
@@ -54,6 +58,7 @@ async function detachStaffUserReferences(client, targetId, actorId) {
     tableName: row.table_name,
     columnName: row.column_name,
     action: classifyStaffFk({
+      tableName: row.table_name,
       columnName: row.column_name,
       notNull: row.not_null,
       onDelete: row.on_delete,
