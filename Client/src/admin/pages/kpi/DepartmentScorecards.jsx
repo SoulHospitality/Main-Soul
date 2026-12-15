@@ -15,8 +15,10 @@ import {
   Gauge,
   LayoutGrid,
   ListChecks,
+  Pencil,
   Sparkles,
   Table2,
+  Trash2,
   Upload,
   UserPlus,
   Users,
@@ -539,6 +541,242 @@ function WeekEntry({ data, drafts, setDrafts }) {
   );
 }
 
+/* ───────────────────────── HR: edit the checklist ───────────────────────── */
+
+const EMPTY_ITEM = {
+  section: '', label: '', definition: '', data_source: '', direction: '>=', target: '',
+  from_week: 1, to_week: null, weight: 1, basis: '', basis_note: '', frequency: 'weekly',
+};
+const FREQ_LABEL = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };
+
+function itemDraft(item, weeks, section) {
+  if (!item) return { ...EMPTY_ITEM, section: section || '', to_week: weeks };
+  return {
+    section: item.section, label: item.label, definition: item.definition || '', data_source: item.data_source || '',
+    direction: item.direction, target: item.target === null ? '' : String(item.target), from_week: item.from_week,
+    to_week: item.to_week, weight: item.weight, basis: item.basis || '', basis_note: item.basis_note || '', frequency: item.frequency,
+  };
+}
+
+function Field({ label, htmlFor, wide, children, hint }) {
+  return (
+    <div className={wide ? 'sm:col-span-2 lg:col-span-4' : ''}>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-semibold text-gray-600">{label}</label>
+      {children}
+      {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ItemForm({ scorecardId, weeks, item, section, sections, onDone }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState(() => itemDraft(item, weeks, section));
+  const set = (k) => (e) => setF((cur) => ({ ...cur, [k]: e.target.value }));
+  const key = item ? `edit-${item.id}` : `new-${section || 'item'}`;
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { ...f, target: f.target === '' ? null : f.target };
+      return item
+        ? api.patch(`/scorecards/${scorecardId}/items/${item.id}`, body)
+        : api.post(`/scorecards/${scorecardId}/items`, body);
+    },
+    onSuccess: () => {
+      toast.success(item ? 'Item saved' : 'Item added');
+      qc.invalidateQueries({ queryKey: ['scorecard', scorecardId] });
+      qc.invalidateQueries({ queryKey: ['scorecards'] });
+      onDone();
+    },
+    onError: (err) => toast.error(errorText(err, 'Could not save this item')),
+  });
+  const id = (k) => `${key}-${k}`;
+  return (
+    <form
+      className="space-y-3 bg-gray-50 px-4 py-4"
+      onSubmit={(e) => { e.preventDefault(); save.mutate(); }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Item" htmlFor={id('label')} wide>
+          <input id={id('label')} className="input" dir="auto" required maxLength={300} value={f.label} onChange={set('label')} />
+        </Field>
+        <Field label="Definition / formula" htmlFor={id('def')} wide>
+          <input id={id('def')} className="input" dir="auto" maxLength={500} value={f.definition} onChange={set('definition')} placeholder="e.g. 1 = done, %, number of units" />
+        </Field>
+        <Field label="Section" htmlFor={id('section')}>
+          <input id={id('section')} className="input" dir="auto" required maxLength={120} list={id('sections')} value={f.section} onChange={set('section')} />
+          <datalist id={id('sections')}>{sections.map((s) => <option key={s} value={s} />)}</datalist>
+        </Field>
+        <Field label="Data source" htmlFor={id('src')}>
+          <input id={id('src')} className="input" dir="auto" maxLength={200} value={f.data_source} onChange={set('data_source')} />
+        </Field>
+        <Field label="Direction" htmlFor={id('dir')}>
+          <select id={id('dir')} className="input" value={f.direction} onChange={set('direction')}>
+            <option value=">=">≥ at least the target</option>
+            <option value="<=">≤ at most the target</option>
+          </select>
+        </Field>
+        <Field label="Target" htmlFor={id('target')} hint="Shares as a fraction: 0.9 = 90%. Empty = no target yet.">
+          <input id={id('target')} className="input tabular-nums" type="number" step="any" inputMode="decimal" value={f.target} onChange={set('target')} />
+        </Field>
+        <Field label="From week" htmlFor={id('from')}>
+          <input id={id('from')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.from_week} onChange={set('from_week')} />
+        </Field>
+        <Field label="To week" htmlFor={id('to')}>
+          <input id={id('to')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.to_week} onChange={set('to_week')} />
+        </Field>
+        <Field label="Weight" htmlFor={id('weight')}>
+          <select id={id('weight')} className="input" value={f.weight} onChange={set('weight')}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </Field>
+        <Field label="Frequency" htmlFor={id('freq')}>
+          <select id={id('freq')} className="input" value={f.frequency} onChange={set('frequency')}>
+            {Object.entries(FREQ_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Status" htmlFor={id('basis')}>
+          <select id={id('basis')} className="input" value={f.basis} onChange={set('basis')}>
+            <option value="">Not set</option>
+            {Object.entries(BASIS).map(([v, b]) => <option key={v} value={v}>{b.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Target basis" htmlFor={id('note')}>
+          <input id={id('note')} className="input" dir="auto" maxLength={500} value={f.basis_note} onChange={set('basis_note')} placeholder="Where the target comes from" />
+        </Field>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn-secondary btn-sm" onClick={onDone} disabled={save.isPending}>Cancel</button>
+        <button type="submit" className="btn-primary btn-sm" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : item ? 'Save item' : 'Add item'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ScorecardDetails({ scorecard, onDone }) {
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(scorecard.title);
+  const [owner, setOwner] = useState(scorecard.owner_note || '');
+  const save = useMutation({
+    mutationFn: () => api.patch(`/scorecards/${scorecard.id}`, { title, owner_note: owner }),
+    onSuccess: () => {
+      toast.success('Scorecard saved');
+      qc.invalidateQueries({ queryKey: ['scorecard', scorecard.id] });
+      qc.invalidateQueries({ queryKey: ['scorecards'] });
+      onDone();
+    },
+    onError: (err) => toast.error(errorText(err, 'Could not save')),
+  });
+  return (
+    <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Department" htmlFor="sc-title">
+          <input id="sc-title" className="input" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Owner" htmlFor="sc-owner">
+          <input id="sc-owner" className="input" maxLength={500} value={owner} onChange={(e) => setOwner(e.target.value)} />
+        </Field>
+      </div>
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-secondary btn-sm" onClick={onDone} disabled={save.isPending}>Cancel</button>
+        <button type="submit" className="btn-primary btn-sm" disabled={save.isPending || !title.trim()}>{save.isPending ? 'Saving…' : 'Save'}</button>
+      </div>
+    </form>
+  );
+}
+
+function EditItems({ data }) {
+  const qc = useQueryClient();
+  const { scorecard, items } = data;
+  const [open, setOpen] = useState(null); // item id, 'new:<section>' or 'new-section'
+  const sections = useMemo(() => [...new Set(items.map((i) => i.section))], [items]);
+  const remove = useMutation({
+    mutationFn: (item) => api.delete(`/scorecards/${scorecard.id}/items/${item.id}`).then((r) => r.data),
+    onSuccess: (res) => {
+      toast.success(res.hidden ? 'Item removed; its past numbers are kept' : 'Item removed');
+      qc.invalidateQueries({ queryKey: ['scorecard', scorecard.id] });
+      qc.invalidateQueries({ queryKey: ['scorecards'] });
+    },
+    onError: (err) => toast.error(errorText(err, 'Could not remove this item')),
+  });
+  const close = () => setOpen(null);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-gray-500">
+          Changes apply to every week, past ones included, and scores are worked out again. Importing this department’s Excel file again replaces these edits.
+        </p>
+        <button type="button" className="btn-primary btn-sm" onClick={() => setOpen('new-section')}>
+          <ListChecks className="h-4 w-4" aria-hidden="true" /> Add item
+        </button>
+      </div>
+      {open === 'new-section' ? (
+        <section className="card overflow-hidden p-0">
+          <header className="border-b px-4 py-3"><h2 className="font-semibold text-gray-900">New item</h2></header>
+          <ItemForm scorecardId={scorecard.id} weeks={scorecard.weeks} sections={sections} onDone={close} />
+        </section>
+      ) : null}
+      {sections.map((sec) => {
+        const list = items.filter((i) => i.section === sec);
+        return (
+          <section key={sec} className="card overflow-hidden p-0">
+            <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+              <h2 className="font-semibold text-gray-900" dir="auto">{sec}</h2>
+              <span className="flex items-center gap-2">
+                <CountPill n={list.length} />
+                <button type="button" className="text-xs font-medium text-soul-blue hover:underline" onClick={() => setOpen(`new:${sec}`)}>Add to this section</button>
+              </span>
+            </header>
+            <ul className="divide-y">
+              {list.map((item) => (
+                <li key={item.id}>
+                  {open === item.id ? (
+                    <ItemForm scorecardId={scorecard.id} weeks={scorecard.weeks} item={item} sections={sections} onDone={close} />
+                  ) : (
+                    <div className="flex items-start gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium leading-snug text-gray-900" dir="auto">{item.label}</div>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
+                          <span className="font-semibold text-soul-blue">
+                            Target {item.target === null ? 'not set' : `${SIGN[item.direction]} ${fmtNumber(item.target)}`}
+                          </span>
+                          <span>Weeks {item.from_week}–{item.to_week}</span>
+                          <span>Weight {item.weight}</span>
+                          <span>{FREQ_LABEL[item.frequency]}</span>
+                          {BASIS[item.basis] ? <span className={BASIS[item.basis].tone}>{BASIS[item.basis].label}</span> : null}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <button type="button" className="rounded-lg p-2 text-gray-500 hover:bg-soul-blue-50 hover:text-soul-blue" onClick={() => setOpen(item.id)} aria-label={`Edit ${item.label}`} title="Edit">
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-lg p-2 text-gray-500 hover:bg-rose-50 hover:text-rose-700"
+                          disabled={remove.isPending}
+                          onClick={() => window.confirm(`Remove "${item.label}" from this checklist? Numbers already entered for it are kept.`) && remove.mutate(item)}
+                          aria-label={`Remove ${item.label}`}
+                          title="Remove"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+              {open === `new:${sec}` ? (
+                <li><ItemForm scorecardId={scorecard.id} weeks={scorecard.weeks} section={sec} sections={sections} onDone={close} /></li>
+              ) : null}
+            </ul>
+          </section>
+        );
+      })}
+      {!items.length && open !== 'new-section' ? <EmptyState title="This checklist has no items" subtitle="Add the first item." /> : null}
+    </div>
+  );
+}
+
 /* ───────────────────────── all weeks ───────────────────────── */
 
 function AllWeeks({ data, onPickWeek }) {
@@ -616,6 +854,7 @@ function ScorecardView({ id, staff, cards, onOpen, onBack }) {
   const qc = useQueryClient();
   const [week, setWeek] = useState(null);
   const [mode, setMode] = useState('week');
+  const [editingDetails, setEditingDetails] = useState(false);
   const [drafts, setDrafts] = useState({});
   const { data, isLoading, error, isFetching } = useQuery({
     queryKey: ['scorecard', id, week],
@@ -706,15 +945,26 @@ function ScorecardView({ id, staff, cards, onOpen, onBack }) {
         </nav>
       ) : null}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold text-gray-900">{scorecard.title}</h2>
-          {scorecard.owner_note ? <p className="text-sm text-gray-500">{scorecard.owner_note}</p> : null}
+      {editingDetails ? (
+        <ScorecardDetails scorecard={scorecard} onDone={() => setEditingDetails(false)} />
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold text-gray-900">{scorecard.title}</h2>
+            {scorecard.owner_note ? <p className="text-sm text-gray-500">{scorecard.owner_note}</p> : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {data.can_manage ? (
+              <button type="button" className="btn-secondary inline-flex items-center gap-1.5 text-sm" onClick={() => setEditingDetails(true)}>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Rename
+              </button>
+            ) : null}
+            <button type="button" className="btn-secondary inline-flex items-center gap-1.5 text-sm" onClick={exportFile}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export Excel
+            </button>
+          </div>
         </div>
-        <button type="button" className="btn-secondary inline-flex items-center gap-1.5 text-sm" onClick={exportFile}>
-          <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export Excel
-        </button>
-      </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card p-4">
@@ -765,7 +1015,7 @@ function ScorecardView({ id, staff, cards, onOpen, onBack }) {
       {data.can_manage ? <Members scorecard={scorecard} staff={staff} /> : null}
 
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 no-scrollbar sm:w-fit" role="tablist" aria-label="View">
-        {[{ id: 'week', label: 'This week’s numbers', icon: ListChecks }, { id: 'all', label: 'All weeks', icon: Table2 }].map((t) => {
+        {[{ id: 'week', label: 'This week’s numbers', icon: ListChecks }, { id: 'all', label: 'All weeks', icon: Table2 }, data.can_manage ? { id: 'edit', label: 'Edit items', icon: Pencil } : null].filter(Boolean).map((t) => {
           const Icon = t.icon;
           return (
             <button
@@ -803,6 +1053,8 @@ function ScorecardView({ id, staff, cards, onOpen, onBack }) {
             </div>
           ) : null}
         </>
+      ) : mode === 'edit' && data.can_manage ? (
+        <EditItems data={data} />
       ) : (
         <AllWeeks data={data} onPickWeek={goWeek} />
       )}
