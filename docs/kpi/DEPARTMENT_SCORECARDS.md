@@ -32,7 +32,15 @@ HR uploads one or more workbooks with **Import checklists**. Each file creates o
 
 ## Numbers Soul OS suggests
 
-For these items the entry screen shows a "Soul OS" number the head can use or overwrite. The saved entry records whether the Soul OS number was kept or changed (and what Soul OS showed).
+Since Phase 1 (December 2026) Soul OS **saves** these numbers itself: a job (`jobs/kpiScorecardAutoSync.js`) runs one minute after the server starts and then every hour at minute 20 (Cairo time), for the current and the previous week. Rules:
+
+- A number someone typed is never overwritten; the Soul OS number is kept beside it (`auto_value`) so HR can compare.
+- A saved Soul OS number (`source = 'auto'`, no `entered_by`) is never late and is not offered for an HR check.
+- If a feature has no data at all (for example nobody uses guest reviews yet), the item stays blank for the head to fill in rather than showing 0.
+- If the underlying data disappears, the Soul OS row is removed.
+- Items get their measure from their wording on import or on the first job run (`detectAutoSource`); items that already have one keep it.
+
+The table below lists the original measures; the measures added in Phase 1 follow it.
 
 | Department | Item | Soul OS number |
 |---|---|---|
@@ -47,6 +55,37 @@ For these items the entry screen shows a "Soul OS" number the head can use or ov
 | Finance | Guests checked in without full payment | Check-ins in the week (up to today) where the amount paid is below the total and the booking is not marked paid |
 
 "New bookings" means created in the week (Cairo time), not cancelled, and not owner stays. Channels use the same mapping as the channel revenue report (`lib/bookingSources.js`).
+
+### Measures added in Phase 1 (`lib/kpiScorecardAutoExtra.js`)
+
+| Measure | Soul OS number |
+|---|---|
+| Owner leads | New owner leads added in the week |
+| Units signed (Galala, New Cairo, El Gouna, North Coast) | Rental units added by staff in the week, or since week 1 for "cumulative" items (same rule as the personal KPI) |
+| Owner messages within 48 h (all, North Coast, Sokhna/Gouna/Cairo) | Share of owner messages opened in the week and resolved within 48 hours |
+| Units approved (two areas) | Unit inspections approved in the week |
+| Check-ins to unapproved units (two areas) | Guests checked in to a unit whose inspection is not approved |
+| Guest rating (two areas) | Average guest rating given in the week, out of 5 |
+| Guest balances overdue | Unpaid balance after check-out ÷ value of those stays, last 90 days |
+| Deposits refunded within 7 days | Share of security deposits refunded within 7 days of check-out |
+| Cash forecast updated | 1 if updated in the week |
+| Checklists on time (HR) | Share of department checklists complete by Thursday 5 PM |
+| Sample checks / wrong numbers (HR) | Numbers HR checked, and numbers HR marked wrong |
+| CVs screened | Applications accepted or rejected by HR in the week |
+| Candidate source recorded | Share of new applications with a source channel (or headhunted) |
+| Inquiries from ads | New inbox chats that came from an ad |
+| First reply time | Median first reply in the inbox, in working minutes |
+| WhatsApp replies within 5 minutes | Share of WhatsApp chats first answered within 5 working minutes |
+| New listings (all, North Coast) | Units linked to a booking channel in the week |
+| Active brokers | Brokers with a booking in the 30 days to the end of the week |
+| Bookings without deposit | New bookings older than 24 hours with less than 50% paid |
+| Channel and broker recorded | Share of new bookings with the channel, and the broker name for broker bookings |
+
+Areas are matched on the unit's area, city, project, compound and destination; North Coast wins when several match. With the current workbooks, 55 items have a Soul OS measure (17 before Phase 1).
+
+## Done / Not done items
+
+An item whose definition starts with `1 =`, with target 1 and direction `>=`, is a yes/no item. The entry screen shows a one-tap **Done / Not done** switch instead of a number box; it saves 1 or 0. There are 35 such items in the current workbooks.
 
 ## Not included yet
 

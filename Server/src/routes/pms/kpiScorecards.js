@@ -266,7 +266,8 @@ router.get('/scorecards/:id', handle(async (req, res) => {
       note: e.note,
       entered_by: e.entered_by_name,
       entered_at: e.entered_at,
-      late: isLate(card.starts_on, e.week, e.entered_at),
+      // Numbers Soul OS saved on its own are never late.
+      late: e.source === 'auto' && !e.entered_by_name ? false : isLate(card.starts_on, e.week, e.entered_at),
       check_ok: e.check_ok,
       checked_by: e.checked_by_name,
       checked_at: e.checked_at,

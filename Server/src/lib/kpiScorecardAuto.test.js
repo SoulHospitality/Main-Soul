@@ -8,13 +8,17 @@ test('auto sources attach only to the matching department items', () => {
   assert.equal(detectAutoSource('Reservations', 'إشغال الـ 30 يوم الجاية (محجوز فعلاً) لوحدات الجونة'), 'occupancy_gouna');
   assert.equal(detectAutoSource('Reservations', 'إشغال الـ 30 يوم الجاية لوحدات السخنة'), 'occupancy_sokhna');
   assert.equal(detectAutoSource('Reservations', 'حجوزات متسجل عليها القناة (Airbnb / Booking / الموقع / واتساب)'), 'channel_recorded');
-  assert.equal(detectAutoSource('Sales', 'حجوزات متسجل عليها القناة واسم البروكر أو الشركة'), null);
+  assert.equal(detectAutoSource('Sales', 'حجوزات متسجل عليها القناة واسم البروكر أو الشركة'), 'channel_and_broker_recorded');
   assert.equal(detectAutoSource('Sales', 'حجوزات جاية من بروكرز (الموسم)'), 'broker_bookings');
   assert.equal(detectAutoSource('Sales', 'قيمة الحجوزات الجديدة من المبيعات (بروكرز + مباشر + شركات)'), 'sales_value');
   assert.equal(detectAutoSource('Finance', 'ضيوف دخلوا من غير ما يدفعوا الحجز كامل'), 'unpaid_checkins');
   assert.equal(detectAutoSource('Technology', 'حجز مزدوج'), 'double_bookings');
   assert.equal(detectAutoSource('Finance', 'حجز مزدوج'), null);
-  assert.equal(detectAutoSource('Operations – North Coast', 'متوسط تقييم الضيوف (كل المنصات)'), null);
+  assert.equal(detectAutoSource('Operations – North Coast', 'متوسط تقييم الضيوف (كل المنصات)'), 'guest_rating_north_coast');
+  assert.equal(detectAutoSource('Operations – Sokhna & Gouna', 'متوسط تقييم الضيوف (كل المنصات)'), 'guest_rating_sokhna_gouna');
+  assert.equal(detectAutoSource('Acquisition', 'الساحل: إجمالي الموقع (تراكمي)'), 'units_signed_north_coast_total');
+  assert.equal(detectAutoSource('Human Resources – Head of HR', 'أرقام مكتوبة غلط في القوائم (من العينة)'), 'wrong_numbers');
+  assert.equal(detectAutoSource('Marketing (Agency)', 'شكاوى ملاك اتقفلت خلال 48 ساعة'), null);
 });
 
 test('new bookings split by channel; owner stays are left out', () => {

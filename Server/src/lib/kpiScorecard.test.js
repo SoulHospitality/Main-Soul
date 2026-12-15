@@ -138,3 +138,37 @@ test('very long text is refused', () => {
   const { problems } = validateItemInput({ ...good, label: 'x'.repeat(301) }, 26);
   assert.equal(problems.length, 1);
 });
+
+// HR oversight numbers, read from the scorecards themselves.
+const { oversightFor } = require('./kpiScorecardOversight');
+const { median } = require('./kpiScorecardAutoExtra');
+
+test('oversight: a card is on time only when every due item has a number by Thursday 5 PM', () => {
+  const card = (id, items) => ({ starts_on: '2027-01-03', weeks: 26, items });
+  const cards = [
+    card(1, [{ id: 1, from_week: 1, to_week: 26, frequency: 'weekly' }, { id: 2, from_week: 1, to_week: 26, frequency: 'weekly' }]),
+    card(2, [{ id: 3, from_week: 1, to_week: 26, frequency: 'weekly' }]),
+    card(3, [{ id: 4, from_week: 1, to_week: 26, frequency: 'weekly' }]),
+    card(4, [{ id: 5, from_week: 5, to_week: 26, frequency: 'weekly' }]), // nothing due in week 1: not counted
+  ];
+  const entries = new Map([
+    [1, { source: 'manual', entered_at: '2027-01-07T10:00:00Z' }],
+    [2, { source: 'auto', entered_at: '2027-01-09T10:00:00Z' }], // saved by Soul OS after the deadline: still on time
+    [3, { source: 'manual', entered_at: '2027-01-07T16:30:00Z', checked_at: '2027-01-08', check_ok: true }], // 18:30 Cairo: late
+    [4, { source: 'manual', entered_at: '2027-01-06T08:00:00Z', checked_at: '2027-01-08', check_ok: false }],
+  ]);
+  const r = oversightFor(cards, entries, 1);
+  assert.equal(r.onTimeShare, 2 / 3);
+  assert.equal(r.checked, 2);
+  assert.equal(r.wrong, 1);
+});
+
+test('oversight: no due items anywhere means no share', () => {
+  assert.equal(oversightFor([], new Map(), 1).onTimeShare, null);
+});
+
+test('median of first-reply times', () => {
+  assert.equal(median([]), null);
+  assert.equal(median([300, 60, 120]), 120);
+  assert.equal(median([60, 120, 180, 600]), 150);
+});

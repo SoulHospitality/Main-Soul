@@ -17,6 +17,7 @@ const { startChannelSyncJob } = require('./jobs/channelSync');
 const { startGuestCareJobs } = require('./jobs/guestCare');
 const { startDataCleanerJob } = require('./jobs/dataCleaner');
 const { startLedgerReconciliationJob } = require('./jobs/ledgerReconciliation');
+const { startScorecardAutoSyncJob } = require('./jobs/kpiScorecardAutoSync');
 const { startClockShiftEndJob } = require('./lib/clockAutoOut');
 const { startInboxSlaLoop } = require('./lib/inbox/sla');
 const { syncAllUnitListingStatusesOnBoot } = require('./lib/bootUnitStatusSync');
@@ -106,6 +107,7 @@ async function main() {
   if (process.env.DATABASE_URL) startGuestCareJobs();
   if (process.env.DATABASE_URL) startDataCleanerJob();
   if (process.env.DATABASE_URL) startLedgerReconciliationJob();
+  if (process.env.DATABASE_URL) startScorecardAutoSyncJob();
 
   const port = Number(process.env.PORT || 5000);
   server.listen(port, () => {

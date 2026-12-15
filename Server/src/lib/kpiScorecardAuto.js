@@ -17,6 +17,7 @@
  */
 const { normalizeBookingSource, channelReportBucket } = require('./bookingSources');
 const { addDays, weekStart } = require('./kpiScorecard');
+const { EXTRA_SOURCES, EXTRA_RULES, computeExtraValues } = require('./kpiScorecardAutoExtra');
 
 const AUTO_SOURCES = {
   platform_value: 'Value of new bookings from Airbnb, Booking.com and the website',
@@ -29,6 +30,7 @@ const AUTO_SOURCES = {
   unpaid_checkins: 'Guests checked in without the booking fully paid',
   occupancy_gouna: 'El Gouna: next 30 days booked',
   occupancy_sokhna: 'Ain Sokhna: next 30 days booked',
+  ...EXTRA_SOURCES,
 };
 
 const RULES = [
@@ -43,6 +45,7 @@ const RULES = [
   { scorecard: /^sales$/i, item: /^حجوزات من عملاء متكررين/, source: 'repeat_guest_bookings' },
   { scorecard: /^finance$/i, item: /^ضيوف دخلوا من غير ما يدفعوا/, source: 'unpaid_checkins' },
   { scorecard: /^technology$/i, item: /^حجز مزدوج/, source: 'double_bookings' },
+  ...EXTRA_RULES,
 ];
 
 /** Which auto source (if any) an imported item gets. */
@@ -194,6 +197,7 @@ async function computeAutoValues(query, sources, { startsOn, week, today }) {
   for (const key of Object.keys(AREAS)) {
     if (wanted.has(key)) out.set(key, await occupancy(query, AREAS[key], asOf));
   }
+  await computeExtraValues(query, wanted, { startsOn, week, today }, out);
   return out;
 }
 
