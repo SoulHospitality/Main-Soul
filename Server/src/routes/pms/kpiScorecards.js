@@ -28,6 +28,7 @@ const {
   deadlineFor,
   lowStreaks,
   addDays,
+  validateItemInput,
 } = require('../../lib/kpiScorecard');
 const { parseScorecardWorkbook } = require('../../lib/kpiScorecardImport');
 const { AUTO_SOURCES, detectAutoSource, computeAutoValues } = require('../../lib/kpiScorecardAuto');
@@ -483,6 +484,120 @@ router.put('/scorecards/:id/members', handle(async (req, res) => {
     details: { title: card.title, staff_user_ids: ids },
   });
   res.json({ ok: true });
+}));
+
+/* ───────────────────────── HR: edit a scorecard and its items ───────────────────────── */
+
+const TITLE_MAX = 120;
+const OWNER_NOTE_MAX = 500;
+
+router.patch('/scorecards/:id', handle(async (req, res) => {
+  assertManager(req.user);
+  const card = await loadCard(req.params.id);
+  const title = String(req.body?.title ?? card.title).replace(/\s+/g, ' ').trim();
+  const ownerNote = String(req.body?.owner_note ?? card.owner_note ?? '').replace(/\s+/g, ' ').trim() || null;
+  if (!title) throw fail(400, 'The department name is required');
+  if (title.length > TITLE_MAX) throw fail(400, `The department name is too long (max ${TITLE_MAX} characters)`);
+  if (ownerNote && ownerNote.length > OWNER_NOTE_MAX) throw fail(400, `The owner line is too long (max ${OWNER_NOTE_MAX} characters)`);
+  const { rows: clash } = await query('SELECT 1 FROM kpi_scorecards WHERE lower(title) = lower($1) AND id <> $2', [title, card.id]);
+  if (clash.length) throw fail(409, 'Another scorecard already has this name');
+  await query('UPDATE kpi_scorecards SET title = $2, owner_note = $3, updated_at = now() WHERE id = $1', [card.id, title, ownerNote]);
+  await logAudit({
+    userId: req.user.id,
+    action: 'KPI_SCORECARD_UPDATE',
+    entityType: 'kpi_scorecard',
+    entityId: card.id,
+    details: { before: { title: card.title, owner_note: card.owner_note }, after: { title, owner_note: ownerNote } },
+  });
+  res.json({ ok: true, title, owner_note: ownerNote });
+}));
+
+function checkedItem(body, card) {
+  const { item, problems } = validateItemInput(body, card.weeks);
+  if (problems.length) throw fail(400, problems.join('. '));
+  return item;
+}
+
+async function loadCardItem(card, itemId) {
+  const id = positiveInt(itemId);
+  if (!id) throw fail(404, 'Item not found');
+  const { rows } = await query('SELECT * FROM kpi_scorecard_items WHERE id = $1 AND scorecard_id = $2 AND NOT archived', [id, card.id]);
+  if (!rows[0]) throw fail(404, 'Item not found');
+  return normalizeItem(rows[0]);
+}
+
+const ITEM_FIELDS = ['section', 'label', 'definition', 'data_source', 'direction', 'target', 'from_week', 'to_week', 'weight', 'basis', 'basis_note', 'frequency'];
+const pickItem = (row) => Object.fromEntries(ITEM_FIELDS.map((k) => [k, row[k] ?? null]));
+
+router.post('/scorecards/:id/items', handle(async (req, res) => {
+  assertManager(req.user);
+  const card = await loadCard(req.params.id);
+  const item = checkedItem(req.body, card);
+  const { rows } = await query(
+    `INSERT INTO kpi_scorecard_items
+       (scorecard_id, item_no, section, label, definition, data_source, direction, target,
+        from_week, to_week, weight, basis, basis_note, frequency, auto_source)
+     SELECT $1, COALESCE(MAX(item_no), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+     FROM kpi_scorecard_items WHERE scorecard_id = $1
+     RETURNING id, item_no`,
+    [
+      card.id, item.section, item.label, item.definition, item.data_source, item.direction, item.target,
+      item.from_week, item.to_week, item.weight, item.basis, item.basis_note, item.frequency,
+      detectAutoSource(card.title, item.label),
+    ]
+  );
+  await logAudit({
+    userId: req.user.id,
+    action: 'KPI_SCORECARD_ITEM_ADD',
+    entityType: 'kpi_scorecard',
+    entityId: card.id,
+    details: { title: card.title, item_id: rows[0].id, item },
+  });
+  res.status(201).json({ ok: true, id: rows[0].id, item_no: rows[0].item_no });
+}));
+
+router.patch('/scorecards/:id/items/:itemId', handle(async (req, res) => {
+  assertManager(req.user);
+  const card = await loadCard(req.params.id);
+  const before = await loadCardItem(card, req.params.itemId);
+  const item = checkedItem({ ...pickItem(before), ...(req.body || {}) }, card);
+  await query(
+    `UPDATE kpi_scorecard_items SET
+       section = $2, label = $3, definition = $4, data_source = $5, direction = $6, target = $7,
+       from_week = $8, to_week = $9, weight = $10, basis = $11, basis_note = $12, frequency = $13, auto_source = $14
+     WHERE id = $1`,
+    [
+      before.id, item.section, item.label, item.definition, item.data_source, item.direction, item.target,
+      item.from_week, item.to_week, item.weight, item.basis, item.basis_note, item.frequency,
+      detectAutoSource(card.title, item.label),
+    ]
+  );
+  await logAudit({
+    userId: req.user.id,
+    action: 'KPI_SCORECARD_ITEM_UPDATE',
+    entityType: 'kpi_scorecard',
+    entityId: card.id,
+    details: { title: card.title, item_id: before.id, before: pickItem(before), after: item },
+  });
+  res.json({ ok: true });
+}));
+
+router.delete('/scorecards/:id/items/:itemId', handle(async (req, res) => {
+  assertManager(req.user);
+  const card = await loadCard(req.params.id);
+  const item = await loadCardItem(card, req.params.itemId);
+  const { rows: used } = await query('SELECT 1 FROM kpi_scorecard_entries WHERE item_id = $1 LIMIT 1', [item.id]);
+  // An item with numbers is hidden, not deleted, so past weeks keep their history.
+  if (used.length) await query('UPDATE kpi_scorecard_items SET archived = true WHERE id = $1', [item.id]);
+  else await query('DELETE FROM kpi_scorecard_items WHERE id = $1', [item.id]);
+  await logAudit({
+    userId: req.user.id,
+    action: 'KPI_SCORECARD_ITEM_REMOVE',
+    entityType: 'kpi_scorecard',
+    entityId: card.id,
+    details: { title: card.title, item_id: item.id, label: item.label, hidden: used.length > 0 },
+  });
+  res.json({ ok: true, hidden: used.length > 0 });
 }));
 
 /* ───────────────────────── HR: import workbooks ───────────────────────── */

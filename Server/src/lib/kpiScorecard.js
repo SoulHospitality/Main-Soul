@@ -167,7 +167,53 @@ function lowStreaks(scores) {
   return flagged;
 }
 
+const TEXT_LIMITS = { section: 120, label: 300, definition: 500, data_source: 200, basis_note: 500 };
+
+/**
+ * Checks one scorecard item typed in the PMS (add or edit). Same rules as the workbook import.
+ * Returns the cleaned item and a list of problems (empty when it can be saved).
+ */
+function validateItemInput(input, weeks) {
+  const src = input || {};
+  const str = (v) => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim());
+  const int = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+  const rawDir = str(src.direction);
+  const rawTarget = str(src.target).replace(/,/g, '');
+  const item = {
+    section: str(src.section),
+    label: str(src.label),
+    definition: str(src.definition) || null,
+    data_source: str(src.data_source) || null,
+    direction: rawDir === '≥' || rawDir === '>=' ? '>=' : rawDir === '≤' || rawDir === '<=' ? '<=' : null,
+    target: rawTarget === '' ? null : Number(rawTarget),
+    from_week: int(src.from_week),
+    to_week: int(src.to_week),
+    weight: int(src.weight),
+    basis: str(src.basis).toUpperCase() || null,
+    basis_note: str(src.basis_note) || null,
+    frequency: str(src.frequency).toLowerCase(),
+  };
+  const problems = [];
+  if (!item.section) problems.push('Section is required');
+  if (!item.label) problems.push('Item text is required');
+  for (const [key, max] of Object.entries(TEXT_LIMITS)) {
+    if (item[key] && item[key].length > max) problems.push(`${key.replace('_', ' ')} is too long (max ${max} characters)`);
+  }
+  if (!item.direction) problems.push('Direction must be ≥ or ≤');
+  if (item.target !== null && !Number.isFinite(item.target)) problems.push('Target must be a number');
+  if (!Number.isInteger(item.from_week) || !Number.isInteger(item.to_week) || item.from_week < 1 || item.to_week > weeks) {
+    problems.push(`Weeks must be between 1 and ${weeks}`);
+  } else if (item.from_week > item.to_week) {
+    problems.push('From week must be on or before To week');
+  }
+  if (!Number.isInteger(item.weight) || item.weight < 1 || item.weight > 5) problems.push('Weight must be 1 to 5');
+  if (!FREQUENCIES.includes(item.frequency)) problems.push('Frequency must be weekly, monthly or quarterly');
+  if (item.basis && !BASIS_CODES.includes(item.basis)) problems.push('Status must be A, V, C or U');
+  return { item, problems };
+}
+
 module.exports = {
+  validateItemInput,
   DIRECTIONS,
   FREQUENCIES,
   BASIS_CODES,

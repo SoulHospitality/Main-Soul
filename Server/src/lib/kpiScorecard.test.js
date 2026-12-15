@@ -96,3 +96,45 @@ test('a department below 70% two weeks running is flagged from the second week',
   assert.deepEqual(lowStreaks([80, 65, 60, 72, 50, null, 40, 69]), [3, 8]);
   assert.deepEqual(lowStreaks([69.9, 70, 69]), []);
 });
+
+// Items typed in the PMS (add / edit).
+const { validateItemInput } = require('./kpiScorecard');
+
+const good = {
+  section: 'Cash & Banks', label: 'Bank reconciliation done', definition: '1 = done', data_source: 'Books',
+  direction: '≥', target: '1', from_week: 1, to_week: 26, weight: 3, basis: 'v', basis_note: '', frequency: 'Weekly',
+};
+
+test('a complete item is cleaned up and accepted', () => {
+  const { item, problems } = validateItemInput(good, 26);
+  assert.deepEqual(problems, []);
+  assert.equal(item.direction, '>=');
+  assert.equal(item.target, 1);
+  assert.equal(item.basis, 'V');
+  assert.equal(item.basis_note, null);
+  assert.equal(item.frequency, 'weekly');
+});
+
+test('an empty target means no target yet', () => {
+  const { item, problems } = validateItemInput({ ...good, target: '' }, 26);
+  assert.deepEqual(problems, []);
+  assert.equal(item.target, null);
+});
+
+test('missing text, bad direction, weeks, weight and frequency are each reported', () => {
+  const { problems } = validateItemInput(
+    { ...good, section: ' ', label: '', direction: '=', from_week: 5, to_week: 30, weight: 7, frequency: 'daily', basis: 'X', target: 'abc' },
+    26
+  );
+  assert.equal(problems.length, 8);
+});
+
+test('From week after To week is refused', () => {
+  const { problems } = validateItemInput({ ...good, from_week: 10, to_week: 4 }, 26);
+  assert.equal(problems.length, 1);
+});
+
+test('very long text is refused', () => {
+  const { problems } = validateItemInput({ ...good, label: 'x'.repeat(301) }, 26);
+  assert.equal(problems.length, 1);
+});
