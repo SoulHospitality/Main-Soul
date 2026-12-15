@@ -11,7 +11,9 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Star,
+  Sun,
   Target,
   Trash2,
   UserMinus,
@@ -1509,10 +1511,10 @@ export default function Kpi() {
   const me = staff.find((p) => Number(p.id) === Number(user?.id)) || null;
   const showScorecards = Boolean(scorecards.data?.can_manage || scorecards.data?.scorecards?.length);
   const tabs = [
-    me && me.kpis.length ? { id: 'mine', label: 'My day' } : null,
-    canManage || staff.length > 1 ? { id: 'team', label: 'Team' } : null,
-    canManage ? { id: 'manage', label: `Manage KPIs (${grouped.length})` } : null,
-    showScorecards ? { id: 'scorecards', label: 'Department scorecards' } : null,
+    me && me.kpis.length ? { id: 'mine', label: 'My day', icon: Sun } : null,
+    canManage || staff.length > 1 ? { id: 'team', label: 'Team', icon: Users } : null,
+    canManage ? { id: 'manage', label: `Manage KPIs (${grouped.length})`, icon: SlidersHorizontal } : null,
+    showScorecards ? { id: 'scorecards', label: 'Department scorecards', icon: ClipboardList } : null,
   ].filter(Boolean);
   const active = tabs.find((t) => t.id === tab)?.id || tabs[0]?.id || 'mine';
 
@@ -1538,18 +1540,28 @@ export default function Kpi() {
       </div>
 
       {tabs.length > 1 ? (
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium transition sm:flex-none ${active === t.id ? 'bg-white text-soul-blue shadow-sm' : 'text-slate-500 hover:text-soul-blue'}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 no-scrollbar" aria-label="KPI sections">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const on = active === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-current={on ? 'page' : undefined}
+                onClick={() => setTab(t.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                  on
+                    ? 'border-soul-blue bg-soul-blue text-white shadow-sm'
+                    : 'border-gray-200 bg-white text-gray-600 hover:border-soul-blue/40 hover:text-gray-900'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
       ) : null}
 
       {active === 'mine' ? (
