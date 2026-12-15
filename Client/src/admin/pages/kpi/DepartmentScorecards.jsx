@@ -71,6 +71,10 @@ function isRatio(item) {
   const t = Number(item.target);
   return item.target !== null && t > 0 && t <= 1 && /%|÷/.test(`${item.definition || ''} ${item.label}`);
 }
+/** "Done / sent / approved" items: the definition reads "1 = …" and the target is 1. */
+function isYesNo(item) {
+  return /^\s*1\s*=/.test(item.definition || '') && Number(item.target) === 1 && item.direction === '>=';
+}
 function draftPass(item, raw) {
   if (raw === '' || raw === null || raw === undefined || item.target === null) return null;
   const v = Number(raw);
@@ -411,10 +415,13 @@ function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage,
   const ratio = isRatio(item);
   const id = `item-${item.id}`;
   const showSuggestion = suggestion !== undefined && (value === '' || Number(value) !== Number(suggestion));
+  const yesNo = isYesNo(item);
+  const bySoulOs = entry && entry.source === 'auto' && !entry.entered_by;
+  const setValue = (v) => onDraft(item.id, { value: v, note: draft?.note ?? entry?.note ?? '' });
   return (
     <li className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_15rem]">
       <div className="min-w-0">
-        <label htmlFor={id} className="block font-medium leading-snug text-gray-900" dir="auto">{item.label}</label>
+        <label id={`${id}-label`} htmlFor={yesNo ? undefined : id} className="block font-medium leading-snug text-gray-900" dir="auto">{item.label}</label>
         {item.definition ? <p className="mt-1 text-sm text-gray-500" dir="auto">{item.definition}</p> : null}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
           <span className="font-semibold text-soul-blue">
@@ -427,16 +434,44 @@ function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage,
         </div>
         {entry && !dirty ? (
           <p className="mt-2 text-xs text-soul-muted">
-            {entry.source === 'auto' ? 'Soul OS number' : 'Entered'} by {entry.entered_by || 'someone'}
+            {bySoulOs ? (
+              <span className="inline-flex items-center gap-1 font-medium text-soul-blue">
+                <Sparkles className="h-3 w-3" aria-hidden="true" /> Saved by Soul OS · updates every hour; type a number to replace it
+              </span>
+            ) : (
+              <>{entry.source === 'auto' ? 'Soul OS number' : 'Entered'} by {entry.entered_by || 'someone'}</>
+            )}
             {entry.late ? <span className="ml-1 font-semibold text-amber-700">· after Thursday 5 PM</span> : null}
             {entry.source === 'manual' && entry.auto_value !== null ? ` · Soul OS showed ${fmtNumber(entry.auto_value)}` : ''}
             {entry.note ? <span className="block text-soul-blue/80" dir="auto">Note: {entry.note}</span> : null}
           </p>
         ) : null}
-        {canManage && entry && !dirty ? <div className="mt-2"><CheckControl scorecardId={scorecardId} item={item} week={week} entry={entry} /></div> : null}
+        {canManage && entry && !dirty && entry.source !== 'auto' ? <div className="mt-2"><CheckControl scorecardId={scorecardId} item={item} week={week} entry={entry} /></div> : null}
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
+          {yesNo ? (
+            <div className="flex flex-1 gap-1 rounded-xl bg-gray-100 p-1" role="radiogroup" aria-labelledby={`${id}-label`}>
+              {[{ v: '1', label: 'Done' }, { v: '0', label: 'Not done' }].map((o) => {
+                const on = value !== '' && Number(value) === Number(o.v);
+                return (
+                  <button
+                    key={o.v}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={!editable}
+                    onClick={() => setValue(o.v)}
+                    className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
+                      on ? (o.v === '1' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-rose-700 shadow-sm') : 'text-gray-600 hover:bg-white/60'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
           <input
             id={id}
             type="number"
@@ -449,6 +484,7 @@ function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage,
             onChange={(e) => onDraft(item.id, { value: e.target.value, note: draft?.note ?? entry?.note ?? '' })}
             aria-describedby={`${id}-result`}
           />
+          )}
           <span id={`${id}-result`} className="w-20 shrink-0 text-xs font-semibold" aria-live="polite">
             {pass === true ? <span className="text-emerald-700">Met</span> : pass === false ? <span className="text-rose-700">Not met</span> : null}
           </span>
