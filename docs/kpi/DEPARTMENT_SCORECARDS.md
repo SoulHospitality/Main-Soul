@@ -24,11 +24,25 @@ The API is at `/api/pms/scorecards` (not under `/kpi`), so access follows HR's a
 - A department **below 70% two weeks running** is flagged for a correction plan.
 - Shares are entered as fractions, as in the workbooks (0.7 = 70%).
 
-Code: `Server/src/lib/kpiScorecard.js` (rules), `kpiScorecardImport.js` (Excel), `kpiScorecardAuto.js` (Soul OS numbers), `routes/pms/kpiScorecards.js` (API), `Client/src/admin/pages/kpi/DepartmentScorecards.jsx` (page). Migration `192_kpi_department_scorecards.sql`.
+Code: `Server/src/lib/kpiScorecard.js` (rules), `kpiScorecardImport.js` (Excel), `kpiScorecardAuto.js` (Soul OS numbers), `routes/pms/kpiScorecards.js` (API), `Client/src/admin/pages/kpi/DepartmentScorecards.jsx` (page). Migrations `192_kpi_department_scorecards.sql` and `199_kpi_scorecard_item_steps.sql` (targets by week).
 
 ## Import
 
 HR uploads one or more workbooks with **Import checklists**. Each file creates or updates the scorecard with the same department name. Items are matched by their `#`; re-importing updates targets and keeps entered numbers. Items removed from the file are deleted if they have no numbers, otherwise hidden. Weekly numbers typed into the Excel file are not imported. Password- or label-protected files must be saved unprotected first.
+
+## Targets that step up by week (Phase 2)
+
+An item can have **steps**: each step has its own weeks, target and weight (`kpi_scorecard_items.steps`, a JSON list; NULL = one target for all the item's weeks). In a given week the item uses the step that covers it; weeks between steps are not due. Scores, hit rates, pass/fail colours, the hourly job and HR's oversight all use the step for that week.
+
+**Merging repeated rows.** The workbooks list some items several times only to change the target (for example platform booking value 150K → 300K → 700K). Rows are the same item when they share section, direction and frequency, their weeks don't overlap, and their text is the same once notes in brackets are ignored, or one text starts with the other as whole words (at least three). The lowest-numbered row is kept with all the steps; the others are removed (hidden instead if both rows had a number for the same week). Weekly numbers move onto the kept item.
+
+- **On import**, repeated rows are merged automatically. In the current 13 workbooks, 29 rows become 14 items (238 → 223).
+- **Scorecards imported before Phase 2** keep their separate rows until HR presses **Merge them** in *Edit items* (the banner lists the rows), or imports the file again. Re-importing replaces PMS edits, so the button is the way to keep them.
+- Each merge is written to the audit log (`KPI_SCORECARD_ITEMS_MERGE`, or inside `KPI_SCORECARD_IMPORT`) with the old rows and their weekly numbers, so it can be traced and undone by hand.
+- **Edit items** has a *Target by week* editor (*Step up the target over the weeks*, *Add a step*); removing steps back to one returns the item to a single target.
+- **Export** writes one row per step with the same `#`; the import reads a repeated `#` of the same item as its steps.
+
+Only one measure is used by two departments (double bookings: Reservations and Technology). Both items are calculated automatically from the same source since Phase 1, so nothing more was needed there.
 
 ## Numbers Soul OS suggests
 

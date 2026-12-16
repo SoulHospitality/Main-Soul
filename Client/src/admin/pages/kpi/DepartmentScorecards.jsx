@@ -15,10 +15,13 @@ import {
   Gauge,
   LayoutGrid,
   ListChecks,
+  Merge,
   Pencil,
+  Plus,
   Sparkles,
   Table2,
   Trash2,
+  TrendingUp,
   Upload,
   UserPlus,
   Users,
@@ -43,6 +46,16 @@ const BASIS = {
   U: { label: 'No target yet', tone: 'badge-gray', help: 'The target is set after the first weeks of measuring' },
 };
 const SIGN = { '>=': '≥', '<=': '≤' };
+
+/** "≥ 150,000 (W1–8) → 300,000 (W9–17)" for an item whose target steps up over the weeks. */
+function stepsText(item) {
+  if (!item.steps?.length) return null;
+  return `${SIGN[item.direction]} ${item.steps.map((s) => `${s.target === null ? '—' : fmtNumber(s.target)} (W${s.from_week}–${s.to_week})`).join(' → ')}`;
+}
+/** The next step after this week, if the target changes later. */
+function nextStep(item, week) {
+  return item.steps?.find((s) => s.from_week > week) || null;
+}
 
 const numberFmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -427,6 +440,12 @@ function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage,
           <span className="font-semibold text-soul-blue">
             Target {item.target === null ? 'not set' : `${SIGN[item.direction]} ${fmtNumber(item.target)}${ratio ? ` (${Math.round(item.target * 100)}%)` : ''}`}
           </span>
+          {nextStep(item, week) ? (
+            <span className="inline-flex items-center gap-1 text-soul-blue" title={stepsText(item)}>
+              <TrendingUp className="h-3 w-3" aria-hidden="true" />
+              {nextStep(item, week).target === null ? 'No target' : `${SIGN[item.direction]} ${fmtNumber(nextStep(item, week).target)}`} from week {nextStep(item, week).from_week}
+            </span>
+          ) : null}
           <span>Weight {item.weight}</span>
           {item.frequency !== 'weekly' ? <span className="capitalize">{item.frequency}</span> : null}
           {basis ? <span className={basis.tone} title={[basis.help, item.basis_note].filter(Boolean).join(' — ')}>{basis.label}</span> : null}
@@ -581,7 +600,7 @@ function WeekEntry({ data, drafts, setDrafts }) {
 
 const EMPTY_ITEM = {
   section: '', label: '', definition: '', data_source: '', direction: '>=', target: '',
-  from_week: 1, to_week: null, weight: 1, basis: '', basis_note: '', frequency: 'weekly',
+  from_week: 1, to_week: null, weight: 1, basis: '', basis_note: '', frequency: 'weekly', steps: null,
 };
 const FREQ_LABEL = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };
 
@@ -591,6 +610,7 @@ function itemDraft(item, weeks, section) {
     section: item.section, label: item.label, definition: item.definition || '', data_source: item.data_source || '',
     direction: item.direction, target: item.target === null ? '' : String(item.target), from_week: item.from_week,
     to_week: item.to_week, weight: item.weight, basis: item.basis || '', basis_note: item.basis_note || '', frequency: item.frequency,
+    steps: item.steps?.length ? item.steps.map((s) => ({ ...s, target: s.target === null ? '' : String(s.target) })) : null,
   };
 }
 
@@ -609,9 +629,33 @@ function ItemForm({ scorecardId, weeks, item, section, sections, onDone }) {
   const [f, setF] = useState(() => itemDraft(item, weeks, section));
   const set = (k) => (e) => setF((cur) => ({ ...cur, [k]: e.target.value }));
   const key = item ? `edit-${item.id}` : `new-${section || 'item'}`;
+  const stepped = Array.isArray(f.steps) && f.steps.length > 0;
+  const setStep = (i, k) => (e) => setF((cur) => ({ ...cur, steps: cur.steps.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)) }));
+  const startSteps = () => setF((cur) => {
+    const from = Number(cur.from_week) || 1;
+    const to = Number(cur.to_week) || weeks;
+    const mid = Math.min(Math.max(from, Math.floor((from + to) / 2)), to - 1);
+    const first = { from_week: from, to_week: mid, target: cur.target, weight: cur.weight };
+    return { ...cur, steps: to > from ? [first, { from_week: mid + 1, to_week: to, target: cur.target, weight: cur.weight }] : [first] };
+  });
+  const addStep = () => setF((cur) => {
+    const last = cur.steps[cur.steps.length - 1];
+    const from = Math.min((Number(last.to_week) || 0) + 1, weeks);
+    return { ...cur, steps: [...cur.steps, { from_week: from, to_week: weeks, target: last.target, weight: last.weight }] };
+  });
+  const removeStep = (i) => setF((cur) => {
+    const left = cur.steps.filter((_, j) => j !== i);
+    // Back to one target: the remaining step becomes the item's own weeks, target and weight.
+    if (left.length === 1) return { ...cur, ...left[0], steps: null };
+    return { ...cur, steps: left };
+  });
   const save = useMutation({
     mutationFn: () => {
       const body = { ...f, target: f.target === '' ? null : f.target };
+      body.steps = stepped && f.steps.length > 1
+        ? f.steps.map((x) => ({ from_week: x.from_week, to_week: x.to_week, target: x.target === '' ? null : x.target, weight: x.weight }))
+        : null;
+      if (stepped && f.steps.length === 1) Object.assign(body, f.steps[0], { target: f.steps[0].target === '' ? null : f.steps[0].target });
       return item
         ? api.patch(`/scorecards/${scorecardId}/items/${item.id}`, body)
         : api.post(`/scorecards/${scorecardId}/items`, body);
@@ -650,20 +694,66 @@ function ItemForm({ scorecardId, weeks, item, section, sections, onDone }) {
             <option value="<=">≤ at most the target</option>
           </select>
         </Field>
-        <Field label="Target" htmlFor={id('target')} hint="Shares as a fraction: 0.9 = 90%. Empty = no target yet.">
-          <input id={id('target')} className="input tabular-nums" type="number" step="any" inputMode="decimal" value={f.target} onChange={set('target')} />
-        </Field>
-        <Field label="From week" htmlFor={id('from')}>
-          <input id={id('from')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.from_week} onChange={set('from_week')} />
-        </Field>
-        <Field label="To week" htmlFor={id('to')}>
-          <input id={id('to')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.to_week} onChange={set('to_week')} />
-        </Field>
-        <Field label="Weight" htmlFor={id('weight')}>
-          <select id={id('weight')} className="input" value={f.weight} onChange={set('weight')}>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </Field>
+        {stepped ? null : (
+          <>
+            <Field label="Target" htmlFor={id('target')} hint="Shares as a fraction: 0.9 = 90%. Empty = no target yet.">
+              <input id={id('target')} className="input tabular-nums" type="number" step="any" inputMode="decimal" value={f.target} onChange={set('target')} />
+            </Field>
+            <Field label="From week" htmlFor={id('from')}>
+              <input id={id('from')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.from_week} onChange={set('from_week')} />
+            </Field>
+            <Field label="To week" htmlFor={id('to')}>
+              <input id={id('to')} className="input tabular-nums" type="number" min={1} max={weeks} required value={f.to_week} onChange={set('to_week')} />
+            </Field>
+            <Field label="Weight" htmlFor={id('weight')}>
+              <select id={id('weight')} className="input" value={f.weight} onChange={set('weight')}>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </Field>
+          </>
+        )}
+        <div className="sm:col-span-2 lg:col-span-4">
+          {stepped ? (
+            <fieldset className="rounded-xl border border-soul-line bg-white p-3">
+              <legend className="px-1 text-xs font-semibold text-gray-600">Target by week</legend>
+              <p className="mb-2 text-xs text-gray-500">Each step sets the target and weight for its weeks. Weeks between steps are not due. Shares as a fraction: 0.9 = 90%.</p>
+              <div className="space-y-2">
+                {f.steps.map((st, i) => (
+                  <div key={i} className="grid grid-cols-2 items-end gap-2 border-t border-soul-line pt-2 first:border-t-0 first:pt-0 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] sm:border-t-0 sm:pt-0">
+                    <label className="text-xs text-gray-500">
+                      From week
+                      <input className="input mt-1 tabular-nums" type="number" min={1} max={weeks} required value={st.from_week} onChange={setStep(i, 'from_week')} aria-label={`Step ${i + 1} from week`} />
+                    </label>
+                    <label className="text-xs text-gray-500">
+                      To week
+                      <input className="input mt-1 tabular-nums" type="number" min={1} max={weeks} required value={st.to_week} onChange={setStep(i, 'to_week')} aria-label={`Step ${i + 1} to week`} />
+                    </label>
+                    <label className="text-xs text-gray-500">
+                      Target {SIGN[f.direction]}
+                      <input className="input mt-1 tabular-nums" type="number" step="any" inputMode="decimal" value={st.target} onChange={setStep(i, 'target')} aria-label={`Step ${i + 1} target`} />
+                    </label>
+                    <label className="text-xs text-gray-500">
+                      Weight
+                      <select className="input mt-1" value={st.weight} onChange={setStep(i, 'weight')} aria-label={`Step ${i + 1} weight`}>
+                        {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" className="col-span-2 mb-0.5 justify-self-end rounded-lg p-2 text-gray-500 hover:bg-rose-50 hover:text-rose-700 sm:col-span-1" onClick={() => removeStep(i)} aria-label={`Remove step ${i + 1}`} title="Remove step">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-soul-blue hover:underline" onClick={addStep}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add a step
+              </button>
+            </fieldset>
+          ) : (
+            <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-soul-blue hover:underline" onClick={startSteps}>
+              <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Step up the target over the weeks
+            </button>
+          )}
+        </div>
         <Field label="Frequency" htmlFor={id('freq')}>
           <select id={id('freq')} className="input" value={f.frequency} onChange={set('frequency')}>
             {Object.entries(FREQ_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -721,6 +811,46 @@ function ScorecardDetails({ scorecard, onDone }) {
   );
 }
 
+function MergeRepeated({ scorecardId, repeated }) {
+  const qc = useQueryClient();
+  const merge = useMutation({
+    mutationFn: () => api.post(`/scorecards/${scorecardId}/merge-repeated`).then((r) => r.data),
+    onSuccess: (res) => {
+      const n = res.merged.length;
+      toast.success(`Merged into ${n} item${n === 1 ? '' : 's'}; weekly numbers moved with them`);
+      qc.invalidateQueries({ queryKey: ['scorecard', scorecardId] });
+      qc.invalidateQueries({ queryKey: ['scorecards'] });
+    },
+    onError: (err) => toast.error(errorText(err, 'Could not merge these items')),
+  });
+  return (
+    <section className="card border-amber-200 bg-amber-50/60 p-4" aria-labelledby="repeated-title">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <h2 id="repeated-title" className="inline-flex items-center gap-2 font-semibold text-gray-900">
+            <Merge className="h-4 w-4 text-amber-700" aria-hidden="true" />
+            {repeated.length} item{repeated.length === 1 ? ' is' : 's are'} listed more than once, only to change the target
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Merging keeps the first row with a target by week, and moves the weekly numbers already entered onto it. Scores stay the same.
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-gray-700">
+            {repeated.map((r) => (
+              <li key={r.item_no} dir="auto">
+                <span className="tabular-nums text-gray-500">#{r.item_no}</span> {r.label}{' '}
+                <span className="text-xs text-gray-500">(with {r.absorb.map((n) => `#${n}`).join(', ')})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button type="button" className="btn-primary btn-sm" disabled={merge.isPending} onClick={() => merge.mutate()}>
+          {merge.isPending ? 'Merging…' : 'Merge them'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function EditItems({ data }) {
   const qc = useQueryClient();
   const { scorecard, items } = data;
@@ -746,6 +876,7 @@ function EditItems({ data }) {
           <ListChecks className="h-4 w-4" aria-hidden="true" /> Add item
         </button>
       </div>
+      {data.repeated_items?.length ? <MergeRepeated scorecardId={scorecard.id} repeated={data.repeated_items} /> : null}
       {open === 'new-section' ? (
         <section className="card overflow-hidden p-0">
           <header className="border-b px-4 py-3"><h2 className="font-semibold text-gray-900">New item</h2></header>
@@ -773,11 +904,19 @@ function EditItems({ data }) {
                       <div className="min-w-0 flex-1">
                         <div className="font-medium leading-snug text-gray-900" dir="auto">{item.label}</div>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
-                          <span className="font-semibold text-soul-blue">
-                            Target {item.target === null ? 'not set' : `${SIGN[item.direction]} ${fmtNumber(item.target)}`}
-                          </span>
-                          <span>Weeks {item.from_week}–{item.to_week}</span>
-                          <span>Weight {item.weight}</span>
+                          {item.steps?.length ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-soul-blue">
+                              <TrendingUp className="h-3 w-3" aria-hidden="true" /> Target {stepsText(item)}
+                            </span>
+                          ) : (
+                            <>
+                              <span className="font-semibold text-soul-blue">
+                                Target {item.target === null ? 'not set' : `${SIGN[item.direction]} ${fmtNumber(item.target)}`}
+                              </span>
+                              <span>Weeks {item.from_week}–{item.to_week}</span>
+                            </>
+                          )}
+                          <span>Weight {item.steps?.length ? [...new Set(item.steps.map((x) => x.weight))].join(' → ') : item.weight}</span>
                           <span>{FREQ_LABEL[item.frequency]}</span>
                           {BASIS[item.basis] ? <span className={BASIS[item.basis].tone}>{BASIS[item.basis].label}</span> : null}
                         </div>
@@ -851,7 +990,11 @@ function AllWeeks({ data, onPickWeek }) {
                   {/* Table cells ignore max-width; the inner block sets the column width and lets long items wrap. */}
                   <div className="w-[18rem] whitespace-normal leading-snug" dir="auto">{item.label}</div>
                 </td>
-                <td className="text-right tabular-nums">{item.target === null ? '—' : `${SIGN[item.direction]} ${fmtNumber(item.target)}`}</td>
+                <td className="text-right tabular-nums" title={stepsText(item) || undefined}>
+                  {item.steps?.length
+                    ? <span className="whitespace-nowrap">{SIGN[item.direction]} {item.steps.map((x) => (x.target === null ? '—' : fmtNumber(x.target))).join(' → ')}</span>
+                    : item.target === null ? '—' : `${SIGN[item.direction]} ${fmtNumber(item.target)}`}
+                </td>
                 {weeks.map((w) => {
                   const e = entries[item.id]?.[w.week];
                   const isDue = due.has(w.week);
