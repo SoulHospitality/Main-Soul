@@ -84,6 +84,12 @@ async function main() {
       console.error('[boot] one-approval catch-up failed:', err.message);
     }
     try {
+      // One-time: merge repeated scorecard rows and translate the items to English (backup: migration 201).
+      await require('./jobs/scorecardEnglish').runScorecardEnglish();
+    } catch (err) {
+      console.error('[boot] scorecard merge and translation failed:', err.message);
+    }
+    try {
       await syncAllUnitListingStatusesOnBoot();
     } catch (err) {
       console.error('[boot] Unit listing sync failed:', err.message);

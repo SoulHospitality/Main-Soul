@@ -48,12 +48,22 @@ const RULES = [
   ...EXTRA_RULES,
 ];
 
+// Items were written in Arabic and translated (kpiScorecardEnglish.json); an English
+// label is matched through the Arabic text it was translated from.
+const ARABIC_OF = new Map(Object.entries(require('./kpiScorecardEnglish.json')).map(([ar, en]) => [en, ar]).reverse());
+
+function ruleFor(title, label) {
+  const rule = RULES.find((r) => r.scorecard.test(title) && r.item.test(label));
+  return rule ? rule.source : null;
+}
+
 /** Which auto source (if any) an imported item gets. */
 function detectAutoSource(scorecardTitle, itemLabel) {
   const title = String(scorecardTitle || '').trim();
   const label = String(itemLabel || '').trim();
-  const rule = RULES.find((r) => r.scorecard.test(title) && r.item.test(label));
-  return rule ? rule.source : null;
+  const found = ruleFor(title, label);
+  if (found || !ARABIC_OF.has(label)) return found;
+  return ruleFor(title, ARABIC_OF.get(label));
 }
 
 const NOT_A_CHANNEL = new Set(['Manual', 'Excel']);
