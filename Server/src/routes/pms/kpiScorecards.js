@@ -34,6 +34,32 @@ const {
 } = require('../../lib/kpiScorecard');
 const { parseScorecardWorkbook } = require('../../lib/kpiScorecardImport');
 const { AUTO_SOURCES, detectAutoSource, computeAutoValues } = require('../../lib/kpiScorecardAuto');
+const { personMeasureFor, measureByPerson, totalsByPerson } = require('../../lib/kpiMeasures');
+
+/**
+ * Who a shared measure's number is made of this week (the same measure personal KPIs use):
+ * { itemId: [{ staff_id, name, amount }] } for due items backed by a per-person measure.
+ */
+async function peopleBehind(card, items, week) {
+  const out = {};
+  const cache = new Map();
+  for (const item of items) {
+    const pm = personMeasureFor(item.auto_source);
+    if (!pm) continue;
+    const from = pm.sinceStart ? card.starts_on : weekStart(card.starts_on, week);
+    const to = addDays(weekStart(card.starts_on, week), 6);
+    const key = [pm.key, pm.area, from, to].join('|');
+    if (!cache.has(key)) cache.set(key, totalsByPerson(await measureByPerson(query, pm.key, { from, to, area: pm.area })));
+    const totals = cache.get(key);
+    if (totals.length) out[item.id] = totals;
+  }
+  const ids = [...new Set(Object.values(out).flat().map((p) => p.staff_id))];
+  if (!ids.length) return out;
+  const { rows } = await query('SELECT id, full_name FROM staff_users WHERE id = ANY($1::int[])', [ids]);
+  const names = new Map(rows.map((r) => [Number(r.id), r.full_name]));
+  for (const list of Object.values(out)) for (const p of list) p.name = names.get(p.staff_id) || 'Former staff';
+  return out;
+}
 
 const router = express.Router();
 
@@ -336,6 +362,8 @@ router.get('/scorecards/:id', handle(async (req, res) => {
     weeks: scores,
     low_weeks: lowWeeks(scores, current),
     suggestions,
+    // Shared measures: who the number is made of (personal KPIs on the same measure add up to it).
+    people: await peopleBehind(card, items.filter((i) => isDue(i, week, flag)), week),
   });
 }));
 

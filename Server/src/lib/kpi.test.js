@@ -11,11 +11,14 @@ test('progress is the actual result divided by the target', () => {
 test('every manager can set the three KPI types', () => {
   assert.equal(canManageKpi({ role: 'reservations_web' }), false);
   assert.equal(canManageKpi({ role: 'unit_acquisition_manager' }), true);
-  assert.deepEqual(metricsForRole('admin'), ['reservations', 'unit_acquisitions', 'reviews', 'check_ins']);
-  assert.deepEqual(metricsForRole('reservations_manager'), ['reservations', 'unit_acquisitions', 'reviews', 'check_ins']);
+  const all = ['reservations', 'unit_acquisitions', 'reviews', 'check_ins', 'owner_leads', 'units_inspected'];
+  assert.deepEqual(metricsForRole('admin'), all);
+  assert.deepEqual(metricsForRole('reservations_manager'), all);
   assert.deepEqual(measuresForMetric('reservations'), ['count', 'value']);
   assert.deepEqual(measuresForMetric('reviews'), ['average']);
   assert.deepEqual(measuresForMetric('unit_acquisitions'), ['count']);
+  assert.deepEqual(measuresForMetric('owner_leads'), ['count']);
+  assert.deepEqual(measuresForMetric('units_inspected'), ['count']);
 });
 
 test('a daily checklist is the share of the KPI its creator assigned', () => {

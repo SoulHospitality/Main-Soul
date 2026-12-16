@@ -421,4 +421,4 @@ async function computeExtraValues(query, wanted, { startsOn, week, today }, out)
   return out;
 }
 
-module.exports = { EXTRA_SOURCES, EXTRA_RULES, computeExtraValues, median, AREA_PATTERN };
+module.exports = { EXTRA_SOURCES, EXTRA_RULES, computeExtraValues, median, AREA_PATTERN, inArea, CAIRO };

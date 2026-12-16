@@ -3,6 +3,9 @@ const METRIC_LABELS = {
   unit_acquisitions: 'Unit acquisitions',
   reviews: 'Check-in reviews',
   check_ins: 'Check-ins handled',
+  // Shared with the department checklists (lib/kpiMeasures.js).
+  owner_leads: 'Owner leads added',
+  units_inspected: 'Unit inspections approved',
 };
 
 const MEASURE_LABELS = {
@@ -21,7 +24,7 @@ const LINE_MANAGER_ROLES = new Set([
   'finance_manager',
 ]);
 
-const METRICS = ['reservations', 'unit_acquisitions', 'reviews', 'check_ins'];
+const METRICS = ['reservations', 'unit_acquisitions', 'reviews', 'check_ins', 'owner_leads', 'units_inspected'];
 
 /** Results above target still show, but each KPI counts at most 100% towards a person's score. */
 const SCORE_CAP = 100;
@@ -58,7 +61,7 @@ function metricsForRole(role) {
 function measuresForMetric(metric) {
   if (metric === 'reservations') return ['count', 'value'];
   if (metric === 'reviews') return ['average'];
-  if (metric === 'unit_acquisitions' || metric === 'check_ins') return ['count'];
+  if (['unit_acquisitions', 'check_ins', 'owner_leads', 'units_inspected'].includes(metric)) return ['count'];
   return [];
 }
 

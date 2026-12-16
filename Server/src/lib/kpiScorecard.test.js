@@ -316,3 +316,56 @@ describe('targets that step up by week', () => {
     });
   });
 });
+
+describe('one list of measures for personal KPIs and checklists', () => {
+  const { personMeasureFor, totalsByPerson } = require('./kpiMeasures');
+  it('finds the per-person measure behind a checklist item', () => {
+    assert.deepEqual(personMeasureFor('owner_leads'), { key: 'owner_leads', area: null, sinceStart: false });
+    assert.deepEqual(personMeasureFor('units_signed_north_coast'), { key: 'units_signed', area: 'north_coast', sinceStart: false });
+    assert.deepEqual(personMeasureFor('units_signed_new_cairo_total'), { key: 'units_signed', area: 'new_cairo', sinceStart: true });
+    assert.deepEqual(personMeasureFor('units_approved_sokhna_gouna'), { key: 'units_inspected', area: 'sokhna_gouna', sinceStart: false });
+    assert.equal(personMeasureFor('double_bookings'), null);
+    assert.equal(personMeasureFor('units_signed_mars'), null);
+    assert.equal(personMeasureFor(null), null);
+  });
+  it('adds up each person across days, largest first', () => {
+    assert.deepEqual(totalsByPerson([{ staff_id: 2, day: 'a', amount: 1 }, { staff_id: 1, day: 'a', amount: 2 }, { staff_id: 2, day: 'b', amount: 2 }]), [
+      { staff_id: 2, amount: 3 },
+      { staff_id: 1, amount: 2 },
+    ]);
+  });
+});
+
+describe('checklist reminders and the Sunday summary', () => {
+  const { missingReminders, weeklyDigest } = require('./kpiScorecardReminders');
+  const card = (id, title, score, missing, members, failing = []) => ({ id, title, week: 3, score, missing, due: 10, members, failing });
+
+  it('reminds the people on a checklist that still has missing numbers', () => {
+    const r = missingReminders([card(1, 'Sales', 50, 3, [7, 8]), card(2, 'Finance', 90, 0, [9]), card(3, 'HR', null, 4, [])]);
+    assert.equal(r.length, 1);
+    assert.deepEqual(r[0].userIds, [7, 8]);
+    assert.match(r[0].title, /Sales: 3 numbers missing/);
+    assert.match(r[0].message, /week 3.*Thursday 5 PM/i);
+    assert.match(missingReminders([card(1, 'Sales', 50, 1, [7])])[0].title, /1 number missing/);
+  });
+
+  it('summarises last week for the CEO and HR', () => {
+    const d = weeklyDigest([
+      card(1, 'Sales', 55, 2, [], [{ label: 'حجوزات من بروكرز', hit_rate: 0, weight: 3 }, { label: 'Broker contracts', hit_rate: 0.5, weight: 1 }]),
+      card(2, 'Finance', 90, 0, [], [{ label: 'Bank reconciliation', hit_rate: 0.2, weight: 2 }]),
+      card(3, 'HR', 64, 1, [], []),
+      card(4, 'Tech', null, 5, [], []),
+    ]);
+    assert.match(d.title, /last week/i);
+    assert.match(d.message, /Average 70% across 3 departments/);
+    assert.match(d.message, /Below 70%: Sales 55%, HR 64%/);
+    assert.match(d.message, /Missing numbers: 8 in 3 departments/);
+    assert.match(d.message, /Weakest items: Sales – حجوزات من بروكرز \(0%\); Finance – Bank reconciliation \(20%\); Sales – Broker contracts \(50%\)/);
+  });
+
+  it('says so when nothing was entered', () => {
+    const d = weeklyDigest([card(1, 'Sales', null, 0, [])]);
+    assert.match(d.message, /No department has a score/);
+    assert.equal(weeklyDigest([]), null);
+  });
+});

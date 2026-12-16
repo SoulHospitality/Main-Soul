@@ -1,6 +1,7 @@
 const express = require('express');
 const { query, pool } = require('../../config/db');
 const { logAudit } = require('../../lib/audit');
+const { measureByPerson } = require('../../lib/kpiMeasures');
 const { sqlStaffManagedBy } = require('../../lib/staffManagers');
 const {
   METRIC_LABELS,
@@ -182,6 +183,16 @@ async function progressFor(metric, measure, staffIds, from, to) {
       const amount = Number(row.amount) || 0;
       totals.set(staffId, (totals.get(staffId) || 0) + amount);
       daily.set(`${staffId}|${row.day}`, amount);
+    }
+    return { totals, daily };
+  }
+
+  // Measures shared with the department checklists: one definition in lib/kpiMeasures.js.
+  if (metric === 'owner_leads' || metric === 'units_inspected') {
+    const rows = await measureByPerson(query, metric, { from, to, staffIds });
+    for (const row of rows) {
+      totals.set(row.staff_id, (totals.get(row.staff_id) || 0) + row.amount);
+      daily.set(`${row.staff_id}|${row.day}`, row.amount);
     }
     return { totals, daily };
   }

@@ -13,6 +13,40 @@ const cron = require('node-cron');
 const { query: dbQuery } = require('../config/db');
 const { weekForDate, weekStart, weekFlag, isDue } = require('../lib/kpiScorecard');
 const { detectAutoSource, computeAutoValues } = require('../lib/kpiScorecardAuto');
+const { missingReminders, weeklyDigest, loadChecklistWeek } = require('../lib/kpiScorecardReminders');
+
+/** Roles that get the Sunday summary: the CEO account (admin) and HR. */
+const DIGEST_ROLES = ['admin', 'hr', 'hr_supervisor'];
+
+function defaultNotify(args) {
+  // Loaded here so the job's tests can run without the notification service.
+  return require('../services/pmsNotifications').notifyStaff(args);
+}
+
+/** Wednesday: remind the people on each checklist that still has numbers missing this week. */
+async function runChecklistReminders({ query = dbQuery, today = cairoToday(), notify = defaultNotify } = {}) {
+  const reminders = missingReminders(await loadChecklistWeek(query, today, 0));
+  for (const r of reminders) {
+    await notify({
+      userIds: r.userIds,
+      type: 'kpi_scorecard_missing',
+      title: r.title,
+      message: r.message,
+      entity_type: 'kpi_scorecard',
+      entity_id: r.card.id,
+      dedupeSameDay: true,
+    });
+  }
+  return { sent: reminders.length };
+}
+
+/** Sunday: summary of the week that just ended for the CEO and HR. */
+async function runChecklistDigest({ query = dbQuery, today = cairoToday(), notify = defaultNotify } = {}) {
+  const digest = weeklyDigest(await loadChecklistWeek(query, today, -1));
+  if (!digest) return { sent: 0 };
+  await notify({ roles: DIGEST_ROLES, type: 'kpi_scorecard_digest', title: digest.title, message: digest.message, entity_type: 'kpi_scorecard' });
+  return { sent: 1, ...digest };
+}
 
 function cairoToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -104,6 +138,13 @@ function startScorecardAutoSyncJob() {
       .catch((err) => console.error('[scorecard-auto] failed:', err.message));
   setTimeout(() => run('startup'), 60_000).unref?.();
   cron.schedule('20 * * * *', () => run('hourly'), { timezone: 'Africa/Cairo' });
+  // Wednesday 12:00: missing numbers. Sunday 09:00: last week's summary. (After the hourly save at :20 the day before.)
+  cron.schedule('0 12 * * 3', () => {
+    runChecklistReminders().then((r) => console.log('[scorecard-reminders]', JSON.stringify(r))).catch((err) => console.error('[scorecard-reminders] failed:', err.message));
+  }, { timezone: 'Africa/Cairo' });
+  cron.schedule('0 9 * * 0', () => {
+    runChecklistDigest().then((r) => console.log('[scorecard-digest] sent', r.sent)).catch((err) => console.error('[scorecard-digest] failed:', err.message));
+  }, { timezone: 'Africa/Cairo' });
 }
 
-module.exports = { runScorecardAutoSync, startScorecardAutoSyncJob };
+module.exports = { runScorecardAutoSync, runChecklistReminders, runChecklistDigest, startScorecardAutoSyncJob };
