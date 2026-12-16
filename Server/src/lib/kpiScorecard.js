@@ -223,10 +223,21 @@ function normalizeSteps(raw, weeks) {
   return { list, steps: list.length >= 2 ? list : null, problems };
 }
 
-/** Same item for merging: brackets ("(الموسم)", "(تراكمي)") and spacing don't make a different item. */
-function sameItemKey(item) {
-  const label = String(item.label || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-  return [String(item.section || '').trim().toLowerCase(), label, item.direction, item.frequency].join('|');
+/** Item text for matching: brackets ("(الموسم)", "(تراكمي)") and spacing don't make a different item. */
+function matchLabel(item) {
+  return String(item.label || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Rows can only be the same item within one section, direction and frequency. */
+function bucketKey(item) {
+  return [String(item.section || '').trim().toLowerCase(), item.direction, item.frequency].join('|');
+}
+
+/** One label is the other, or starts with it as whole words ("… الجديدة" and "… الجديدة الأسبوع ده"), at least 3 words. */
+const MIN_STEM_WORDS = 3;
+function sameLabel(stem, label) {
+  if (stem === label) return true;
+  return stem.split(' ').length >= MIN_STEM_WORDS && label.startsWith(`${stem} `);
 }
 
 function windowsOf(item) {
@@ -241,14 +252,26 @@ function windowsOf(item) {
  * Returns one plan per group: keep the lowest-numbered row with all the steps, absorb the others.
  */
 function mergeRepeatedItems(items) {
-  const groups = new Map();
+  const buckets = new Map();
   for (const item of items) {
-    const key = sameItemKey(item);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item);
+    const key = bucketKey(item);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+  // Within a bucket, shorter labels first, so each group's stem is its shortest label.
+  const groups = [];
+  for (const bucket of buckets.values()) {
+    const clusters = [];
+    for (const item of [...bucket].sort((a, b) => matchLabel(a).length - matchLabel(b).length || a.item_no - b.item_no)) {
+      const label = matchLabel(item);
+      const found = clusters.find((c) => sameLabel(c.stem, label));
+      if (found) found.items.push(item);
+      else clusters.push({ stem: label, items: [item] });
+    }
+    groups.push(...clusters.map((c) => c.items));
   }
   const plans = [];
-  for (const group of groups.values()) {
+  for (const group of groups) {
     if (group.length < 2) continue;
     const steps = group.flatMap(windowsOf).sort((a, b) => a.from_week - b.from_week);
     if (steps.some((x, i) => i > 0 && x.from_week <= steps[i - 1].to_week)) continue;

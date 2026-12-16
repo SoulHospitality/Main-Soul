@@ -275,6 +275,21 @@ describe('targets that step up by week', () => {
       assert.equal(plan[0].keep.item_no, 3);
     });
 
+    it('treats a label that starts with the other one (whole words) as the same item', () => {
+      const plan = mergeRepeatedItems([
+        row(5, 'متوسط وقت أول رد على استفسارات المنصات والموقع (8 ص – 12 بالليل)', 1, 12, 15, { direction: '<=' }),
+        row(6, 'متوسط وقت أول رد (بعد تشغيل النظام الموحد)', 13, 26, 5, { direction: '<=' }),
+        row(14, 'نصيب المنصات والموقع من قيمة الحجوزات الجديدة الأسبوع ده', 1, 13, 0.1),
+        row(15, 'نصيب المنصات والموقع من قيمة الحجوزات الجديدة', 14, 26, 0.15),
+      ]);
+      assert.deepEqual(plan.map((p) => [p.keep.item_no, p.absorb.map((a) => a.item_no)]), [[5, [6]], [14, [15]]]);
+    });
+
+    it('does not match on a short or partial-word start', () => {
+      assert.equal(mergeRepeatedItems([row(1, 'Units signed', 1, 9, 1), row(2, 'Units signed in Galala', 10, 20, 2)]).length, 0);
+      assert.equal(mergeRepeatedItems([row(1, 'New units listed online', 1, 9, 1), row(2, 'New units listed onlineX', 10, 20, 2)]).length, 0);
+    });
+
     it('keeps different weights per step and allows a gap', () => {
       const plan = mergeRepeatedItems([
         row(2, 'وحدات جديدة', 1, 4, 13, { weight: 2 }),
