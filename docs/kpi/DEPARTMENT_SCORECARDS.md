@@ -118,3 +118,12 @@ An item whose definition starts with `1 =`, with target 1 and direction `>=`, is
 - The mobile app (website first).
 - Pay: the 60% checklist / 40% KPI variable-pay formula is not calculated.
 - `Reservation Checklist.xlsx` (protected; needs an unprotected copy).
+
+## English text and the one-time merge (2026-12-16)
+
+- The checklist workbooks are in Arabic. `Server/src/lib/kpiScorecardEnglish.json` maps every Arabic label, definition, data source and basis note in them (550 texts) to English. Only exact matches are translated, so text typed in Soul OS is never changed.
+- Imports translate known Arabic text on the way in, so re-importing the Arabic workbooks keeps the scorecards in English.
+- Auto numbers still attach to English labels: `detectAutoSource` falls back to the Arabic text a label was translated from.
+- One-time start-up job `src/jobs/scorecardEnglish.js` (`one_time_jobs` name `scorecard_merge_translate_2026_12_16`): for every scorecard it merges repeated rows (same as "Merge them") and translates the items. Its result (merged groups, translated items, items still in Arabic) is in `one_time_jobs.result`.
+- Backups: migration 201 copies all items and weekly numbers to `backup_20261216_scorecard_items` / `_entries`; the audit log keeps each old row (`KPI_SCORECARD_ITEMS_MERGE`) and the Arabic text (`KPI_SCORECARD_ITEMS_TRANSLATE`).
+- `normalizeItem` and `mergeRepeatedInCard` moved to `src/lib/kpiScorecardMerge.js`.
