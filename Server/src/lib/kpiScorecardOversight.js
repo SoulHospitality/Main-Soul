@@ -38,7 +38,7 @@ function oversightFor(cards, entriesByItem, week) {
 async function loadScorecardWeekStatus(query, week) {
   const { rows: cardRows } = await query('SELECT id, starts_on::text AS starts_on, weeks FROM kpi_scorecards');
   const { rows: itemRows } = await query(
-    'SELECT id, scorecard_id, from_week, to_week, frequency FROM kpi_scorecard_items WHERE NOT archived'
+    'SELECT id, scorecard_id, from_week, to_week, frequency, steps FROM kpi_scorecard_items WHERE NOT archived'
   );
   const { rows: entryRows } = await query(
     'SELECT item_id, source, entered_at, checked_at, check_ok FROM kpi_scorecard_entries WHERE week = $1',
@@ -49,7 +49,7 @@ async function loadScorecardWeekStatus(query, week) {
     weeks: Number(c.weeks),
     items: itemRows
       .filter((i) => i.scorecard_id === c.id)
-      .map((i) => ({ id: i.id, from_week: Number(i.from_week), to_week: Number(i.to_week), frequency: i.frequency })),
+      .map((i) => ({ id: i.id, from_week: Number(i.from_week), to_week: Number(i.to_week), frequency: i.frequency, steps: i.steps })),
   }));
   return oversightFor(cards, new Map(entryRows.map((e) => [e.item_id, e])), Number(week));
 }

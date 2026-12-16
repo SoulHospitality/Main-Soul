@@ -81,3 +81,39 @@ test('lists every bad row instead of importing part of the file', async () => {
 test('a file that is not an xlsx gives a clear message', async () => {
   await assert.rejects(parseScorecardWorkbook(Buffer.from('not a workbook'), { today: TODAY }), /Could not open this file/);
 });
+
+test('a repeated # for the same item is read as a target that steps up (the PMS export writes it this way)', async () => {
+  const buf = await workbook({
+    rows: [
+      [16, 'Cash & Banks', 'قيمة الحجوزات', '', '', '≥', 150000, 1, 8, 2, 'A', '', 'Weekly'],
+      [16, 'Cash & Banks', 'قيمة الحجوزات', '', '', '≥', 300000, 9, 17, 3, 'A', '', 'Weekly'],
+      [17, 'Cash & Banks', 'تاني', '', '', '≥', 1, 1, 26, 1, 'A', '', 'Weekly'],
+    ],
+  });
+  const r = await parseScorecardWorkbook(buf, { today: TODAY });
+  assert.equal(r.items.length, 2);
+  const item = r.items[0];
+  assert.deepEqual([item.from_week, item.to_week, item.target, item.weight], [1, 17, 150000, 2]);
+  assert.deepEqual(item.steps, [
+    { from_week: 1, to_week: 8, target: 150000, weight: 2 },
+    { from_week: 9, to_week: 17, target: 300000, weight: 3 },
+  ]);
+  assert.equal(r.items[1].steps, undefined);
+});
+
+test('a repeated # for a different item, or overlapping weeks, is still an error', async () => {
+  const other = await workbook({
+    rows: [
+      [1, 'A', 'one', '', '', '≥', 1, 1, 8, 1, 'A', '', 'Weekly'],
+      [1, 'A', 'two', '', '', '≥', 2, 9, 26, 1, 'A', '', 'Weekly'],
+    ],
+  });
+  await assert.rejects(parseScorecardWorkbook(other, { today: TODAY }), /Item 1 .*number used twice/);
+  const overlap = await workbook({
+    rows: [
+      [1, 'A', 'one', '', '', '≥', 1, 1, 9, 1, 'A', '', 'Weekly'],
+      [1, 'A', 'one', '', '', '≥', 2, 9, 26, 1, 'A', '', 'Weekly'],
+    ],
+  });
+  await assert.rejects(parseScorecardWorkbook(overlap, { today: TODAY }), /overlap/i);
+});

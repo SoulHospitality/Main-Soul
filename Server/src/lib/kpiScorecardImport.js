@@ -9,7 +9,7 @@
  * Pure parsing: no database. Weekly numbers in the sheet are not imported.
  */
 const ExcelJS = require('exceljs');
-const { weekFlag, FREQUENCIES, BASIS_CODES } = require('./kpiScorecard');
+const { weekFlag, FREQUENCIES, BASIS_CODES, normalizeSteps } = require('./kpiScorecard');
 
 function plain(v) {
   if (v == null) return null;
@@ -117,6 +117,7 @@ function parseSheet(ws, { today } = {}) {
 
   const items = [];
   const errors = [];
+  const steppedRows = new Map();
   for (let n = headerRow + 1; n <= ws.rowCount; n += 1) {
     const row = ws.getRow(n);
     const no = num(row.getCell(col.no).value);
@@ -147,9 +148,24 @@ function parseSheet(ws, { today } = {}) {
     if (!Number.isInteger(item.weight) || item.weight < 1 || item.weight > 5) problems.push('weight must be 1–5');
     if (!FREQUENCIES.includes(item.frequency)) problems.push('frequency must be Weekly, Monthly or Quarterly');
     if (item.basis && !BASIS_CODES.includes(item.basis)) problems.push('status must be A, V, C or U');
-    if (items.some((i) => i.item_no === no)) problems.push('number used twice');
+    // The same # again for the same item is the next step of its target (how the PMS export writes it).
+    const earlier = items.find((i) => i.item_no === no);
+    const sameItem = earlier && ['section', 'label', 'direction', 'frequency'].every((k) => earlier[k] === item[k]);
+    if (earlier && !sameItem) problems.push('number used twice');
     if (problems.length) errors.push(`Item ${no} (row ${n}): ${problems.join('; ')}`);
-    else items.push(item);
+    else if (earlier) {
+      if (!steppedRows.has(no)) steppedRows.set(no, [{ from_week: earlier.from_week, to_week: earlier.to_week, target: earlier.target, weight: earlier.weight }]);
+      steppedRows.get(no).push({ from_week: item.from_week, to_week: item.to_week, target: item.target, weight: item.weight });
+    } else items.push(item);
+  }
+  for (const [no, raw] of steppedRows) {
+    const { list, steps, problems } = normalizeSteps(raw, weeks);
+    if (problems.length) {
+      errors.push(`Item ${no}: ${problems.join('; ')}`);
+      continue;
+    }
+    const item = items.find((i) => i.item_no === no);
+    Object.assign(item, { from_week: list[0].from_week, to_week: list[list.length - 1].to_week, target: list[0].target, weight: list[0].weight, steps });
   }
   if (errors.length) throw badFile(`Fix these rows and import again:\n${errors.join('\n')}`);
   if (!items.length) throw badFile('No items found under the header row');

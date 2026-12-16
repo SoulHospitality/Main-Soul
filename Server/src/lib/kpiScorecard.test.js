@@ -172,3 +172,132 @@ test('median of first-reply times', () => {
   assert.equal(median([300, 60, 120]), 120);
   assert.equal(median([60, 120, 180, 600]), 150);
 });
+
+const { describe, it } = require('node:test');
+
+describe('targets that step up by week', () => {
+  const { stepAt, itemAtWeek, mergeRepeatedItems, normalizeSteps } = require('./kpiScorecard');
+  const stepped = {
+    id: 1, section: 'S', direction: '>=', frequency: 'weekly', target: 159, weight: 3, from_week: 1, to_week: 21,
+    steps: [
+      { from_week: 1, to_week: 4, target: 13, weight: 3 },
+      { from_week: 14, to_week: 21, target: 33, weight: 2 },
+    ],
+  };
+
+  it('uses the step that covers the week, and is not due in a gap', () => {
+    assert.deepEqual(stepAt(stepped, 2), { target: 13, weight: 3 });
+    assert.deepEqual(stepAt(stepped, 14), { target: 33, weight: 2 });
+    assert.equal(stepAt(stepped, 8), null);
+    assert.equal(isDue(stepped, 8, 0), false);
+    assert.equal(isDue(stepped, 21, 0), true);
+    assert.equal(isDue(stepped, 22, 0), false);
+    assert.equal(itemAtWeek(stepped, 15).target, 33);
+    assert.equal(itemAtWeek(stepped, 9), null);
+  });
+
+  it('items without steps keep their own weeks, target and weight', () => {
+    const plain = { id: 2, from_week: 3, to_week: 5, target: 10, weight: 2, frequency: 'weekly' };
+    assert.deepEqual(stepAt(plain, 4), { target: 10, weight: 2 });
+    assert.equal(stepAt(plain, 6), null);
+    assert.deepEqual(stepAt({ ...plain, steps: [] }, 4), { target: 10, weight: 2 });
+  });
+
+  it('scores each week against that week\'s target and weight', () => {
+    // Week 2: 20 ≥ 13 passes with weight 3. Week 15: 20 < 33 fails with weight 2.
+    const w2 = scoreWeek([stepped], new Map([[1, 20]]), 2, 0);
+    assert.equal(w2.passed, 3);
+    assert.equal(w2.counted, 3);
+    const w15 = scoreWeek([stepped], new Map([[1, 20]]), 15, 0);
+    assert.equal(w15.passed, 0);
+    assert.equal(w15.counted, 2);
+    assert.equal(scoreWeek([stepped], new Map([[1, 20]]), 8, 0).due, 0);
+  });
+
+  it('hit rate judges each week by its own step', () => {
+    const startsOn = '2026-01-04';
+    assert.equal(hitRate(stepped, new Map([[2, 20], [15, 40], [16, 20]]), startsOn), 2 / 3);
+  });
+
+  it('cleans steps: sorted, one step means none, overlaps and bad weeks refused', () => {
+    assert.deepEqual(normalizeSteps([{ from_week: 9, to_week: 26, target: '0.9', weight: 3 }, { from_week: 1, to_week: 8, target: 0.7, weight: 3 }], 26).steps, [
+      { from_week: 1, to_week: 8, target: 0.7, weight: 3 },
+      { from_week: 9, to_week: 26, target: 0.9, weight: 3 },
+    ]);
+    assert.equal(normalizeSteps([{ from_week: 1, to_week: 8, target: 1, weight: 1 }], 26).steps, null);
+    assert.equal(normalizeSteps(null, 26).steps, null);
+    assert.ok(normalizeSteps([{ from_week: 1, to_week: 9, target: 1, weight: 1 }, { from_week: 9, to_week: 12, target: 2, weight: 1 }], 26).problems.length);
+    assert.ok(normalizeSteps([{ from_week: 1, to_week: 30, target: 1, weight: 1 }, { from_week: 31, to_week: 32, target: 2, weight: 1 }], 26).problems.length);
+    assert.ok(normalizeSteps([{ from_week: 1, to_week: 2, target: 1, weight: 9 }, { from_week: 3, to_week: 4, target: 2, weight: 1 }], 26).problems.length);
+    assert.ok(normalizeSteps([{ from_week: 1, to_week: 2, target: 'x', weight: 1 }, { from_week: 3, to_week: 4, target: 2, weight: 1 }], 26).problems.length);
+  });
+
+  it('validates an item typed with steps and takes its weeks from them', () => {
+    const { item, problems } = validateItemInput({
+      section: 'S', label: 'L', direction: '>=', frequency: 'weekly', basis: 'A', weight: 1, from_week: 1, to_week: 1, target: 1,
+      steps: [{ from_week: 1, to_week: 8, target: 150000, weight: 2 }, { from_week: 9, to_week: 17, target: 300000, weight: 2 }],
+    }, 26);
+    assert.deepEqual(problems, []);
+    assert.equal(item.from_week, 1);
+    assert.equal(item.to_week, 17);
+    assert.equal(item.target, 150000);
+    assert.equal(item.weight, 2);
+    assert.equal(item.steps.length, 2);
+    const bad = validateItemInput({ section: 'S', label: 'L', direction: '>=', frequency: 'weekly', weight: 1, from_week: 1, to_week: 2,
+      steps: [{ from_week: 1, to_week: 5, target: 1, weight: 1 }, { from_week: 4, to_week: 6, target: 2, weight: 1 }] }, 26);
+    assert.ok(bad.problems.some((p) => /overlap/i.test(p)));
+  });
+
+  describe('merging rows that repeat only to change the target', () => {
+    const row = (item_no, label, from_week, to_week, target, extra = {}) => ({
+      id: item_no * 10, item_no, section: 'Revenue', label, direction: '>=', frequency: 'weekly', from_week, to_week, target, weight: 2, steps: null, ...extra,
+    });
+
+    it('folds repeated rows into the lowest-numbered one, with a step each', () => {
+      const plan = mergeRepeatedItems([
+        row(16, 'قيمة الحجوزات الجديدة', 1, 8, 150000),
+        row(17, 'قيمة الحجوزات الجديدة', 9, 17, 300000),
+        row(18, 'قيمة الحجوزات الجديدة', 18, 26, 700000),
+        row(19, 'شيء تاني', 1, 26, 5),
+      ]);
+      assert.equal(plan.length, 1);
+      assert.equal(plan[0].keep.item_no, 16);
+      assert.deepEqual(plan[0].absorb.map((i) => i.item_no), [17, 18]);
+      assert.deepEqual(plan[0].steps.map((s) => [s.from_week, s.to_week, s.target]), [[1, 8, 150000], [9, 17, 300000], [18, 26, 700000]]);
+    });
+
+    it('treats a note in brackets as the same item', () => {
+      const plan = mergeRepeatedItems([
+        row(3, 'حجوزات جاية من بروكرز', 1, 17, 2),
+        row(4, 'حجوزات جاية من بروكرز (الموسم)', 18, 26, 8),
+      ]);
+      assert.equal(plan.length, 1);
+      assert.equal(plan[0].keep.item_no, 3);
+    });
+
+    it('keeps different weights per step and allows a gap', () => {
+      const plan = mergeRepeatedItems([
+        row(2, 'وحدات جديدة', 1, 4, 13, { weight: 2 }),
+        row(3, 'وحدات جديدة', 14, 21, 33, { weight: 3 }),
+      ]);
+      assert.deepEqual(plan[0].steps, [
+        { from_week: 1, to_week: 4, target: 13, weight: 2 },
+        { from_week: 14, to_week: 21, target: 33, weight: 3 },
+      ]);
+    });
+
+    it('leaves rows alone when weeks overlap, or the direction, frequency or section differs', () => {
+      assert.equal(mergeRepeatedItems([row(1, 'A', 1, 10, 1), row(2, 'A', 10, 20, 2)]).length, 0);
+      assert.equal(mergeRepeatedItems([row(1, 'A', 1, 9, 1), row(2, 'A', 10, 20, 2, { direction: '<=' })]).length, 0);
+      assert.equal(mergeRepeatedItems([row(1, 'A', 1, 9, 1), row(2, 'A', 10, 20, 2, { frequency: 'monthly' })]).length, 0);
+      assert.equal(mergeRepeatedItems([row(1, 'A', 1, 9, 1), row(2, 'A', 10, 20, 2, { section: 'Other' })]).length, 0);
+    });
+
+    it('adds a new row to an item that already has steps, and does nothing the second time', () => {
+      const merged = row(16, 'B', 1, 17, 150000, { steps: [{ from_week: 1, to_week: 8, target: 150000, weight: 2 }, { from_week: 9, to_week: 17, target: 300000, weight: 2 }] });
+      const plan = mergeRepeatedItems([merged, row(18, 'B', 18, 26, 700000)]);
+      assert.equal(plan[0].steps.length, 3);
+      assert.equal(mergeRepeatedItems([{ ...merged, steps: plan[0].steps, to_week: 26 }]).length, 0);
+    });
+  });
+});

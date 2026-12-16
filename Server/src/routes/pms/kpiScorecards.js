@@ -20,6 +20,8 @@ const {
   weekForDate,
   weekFlag,
   isDue,
+  itemAtWeek,
+  mergeRepeatedItems,
   hasNumber,
   passes,
   scoreWeek,
@@ -89,6 +91,7 @@ function normalizeItem(row) {
     to_week: Number(row.to_week),
     weight: Number(row.weight),
     item_no: Number(row.item_no),
+    steps: Array.isArray(row.steps) && row.steps.length ? row.steps : null,
   };
 }
 
@@ -260,7 +263,7 @@ router.get('/scorecards/:id', handle(async (req, res) => {
     entryMap[e.item_id][e.week] = {
       value: e.value,
       // null when the item was not due that week or has no target yet.
-      pass: isDue(item, e.week, weekFlag(card.starts_on, e.week)) ? passes(item, e.value) : null,
+      pass: isDue(item, e.week, weekFlag(card.starts_on, e.week)) ? passes(itemAtWeek(item, e.week), e.value) : null,
       source: e.source,
       auto_value: e.auto_value,
       note: e.note,
@@ -304,6 +307,10 @@ router.get('/scorecards/:id', handle(async (req, res) => {
     due_item_ids: items.filter((i) => isDue(i, week, flag)).map((i) => i.id),
     // Every week each item is due in (for the all-weeks sheet).
     due_weeks: Object.fromEntries(items.map((i) => [i.id, scores.filter((w) => isDue(i, w.week, w.flag)).map((w) => w.week)])),
+    // Rows that repeat an item only to change its target, which HR can merge into one item.
+    repeated_items: canManage(req.user)
+      ? mergeRepeatedItems(items).map((p) => ({ item_no: p.keep.item_no, label: p.keep.label, absorb: p.absorb.map((a) => a.item_no) }))
+      : [],
     items: items.map((i) => ({
       id: i.id,
       item_no: i.item_no,
@@ -312,10 +319,12 @@ router.get('/scorecards/:id', handle(async (req, res) => {
       definition: i.definition,
       data_source: i.data_source,
       direction: i.direction,
-      target: i.target,
+      // The target and weight for the week shown; steps lists them all when they change over the weeks.
+      target: (itemAtWeek(i, week) || i).target,
       from_week: i.from_week,
       to_week: i.to_week,
-      weight: i.weight,
+      weight: (itemAtWeek(i, week) || i).weight,
+      steps: i.steps,
       basis: i.basis,
       basis_note: i.basis_note,
       frequency: i.frequency,
@@ -527,7 +536,8 @@ async function loadCardItem(card, itemId) {
   return normalizeItem(rows[0]);
 }
 
-const ITEM_FIELDS = ['section', 'label', 'definition', 'data_source', 'direction', 'target', 'from_week', 'to_week', 'weight', 'basis', 'basis_note', 'frequency'];
+const ITEM_FIELDS = ['section', 'label', 'definition', 'data_source', 'direction', 'target', 'from_week', 'to_week', 'weight', 'basis', 'basis_note', 'frequency', 'steps'];
+const stepsJson = (steps) => (steps && steps.length ? JSON.stringify(steps) : null);
 const pickItem = (row) => Object.fromEntries(ITEM_FIELDS.map((k) => [k, row[k] ?? null]));
 
 router.post('/scorecards/:id/items', handle(async (req, res) => {
@@ -537,14 +547,14 @@ router.post('/scorecards/:id/items', handle(async (req, res) => {
   const { rows } = await query(
     `INSERT INTO kpi_scorecard_items
        (scorecard_id, item_no, section, label, definition, data_source, direction, target,
-        from_week, to_week, weight, basis, basis_note, frequency, auto_source)
-     SELECT $1, COALESCE(MAX(item_no), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+        from_week, to_week, weight, basis, basis_note, frequency, auto_source, steps)
+     SELECT $1, COALESCE(MAX(item_no), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb
      FROM kpi_scorecard_items WHERE scorecard_id = $1
      RETURNING id, item_no`,
     [
       card.id, item.section, item.label, item.definition, item.data_source, item.direction, item.target,
       item.from_week, item.to_week, item.weight, item.basis, item.basis_note, item.frequency,
-      detectAutoSource(card.title, item.label),
+      detectAutoSource(card.title, item.label), stepsJson(item.steps),
     ]
   );
   await logAudit({
@@ -565,12 +575,13 @@ router.patch('/scorecards/:id/items/:itemId', handle(async (req, res) => {
   await query(
     `UPDATE kpi_scorecard_items SET
        section = $2, label = $3, definition = $4, data_source = $5, direction = $6, target = $7,
-       from_week = $8, to_week = $9, weight = $10, basis = $11, basis_note = $12, frequency = $13, auto_source = $14
+       from_week = $8, to_week = $9, weight = $10, basis = $11, basis_note = $12, frequency = $13, auto_source = $14,
+       steps = $15::jsonb
      WHERE id = $1`,
     [
       before.id, item.section, item.label, item.definition, item.data_source, item.direction, item.target,
       item.from_week, item.to_week, item.weight, item.basis, item.basis_note, item.frequency,
-      detectAutoSource(card.title, item.label),
+      detectAutoSource(card.title, item.label), stepsJson(item.steps),
     ]
   );
   await logAudit({
@@ -599,6 +610,73 @@ router.delete('/scorecards/:id/items/:itemId', handle(async (req, res) => {
     details: { title: card.title, item_id: item.id, label: item.label, hidden: used.length > 0 },
   });
   res.json({ ok: true, hidden: used.length > 0 });
+}));
+
+/* ───────────────────────── HR: merge items that repeat only to change their target ───────────────────────── */
+
+/**
+ * Inside a transaction: folds each group of repeated rows into its lowest-numbered row, which gets the
+ * targets by week. Weekly numbers move with it (a week the kept row already has stays on the old row,
+ * which is then hidden, not deleted). Returns what changed, including the old rows and their numbers.
+ */
+async function mergeRepeatedInCard(client, cardId) {
+  const { rows } = await client.query(
+    'SELECT * FROM kpi_scorecard_items WHERE scorecard_id = $1 AND NOT archived ORDER BY item_no FOR UPDATE',
+    [cardId]
+  );
+  const merged = [];
+  for (const plan of mergeRepeatedItems(rows.map(normalizeItem))) {
+    const before = [];
+    let moved = 0;
+    for (const old of plan.absorb) {
+      const { rows: entries } = await client.query('SELECT * FROM kpi_scorecard_entries WHERE item_id = $1 ORDER BY week', [old.id]);
+      before.push({ item: old, entries });
+      const { rowCount } = await client.query(
+        `UPDATE kpi_scorecard_entries SET item_id = $1
+         WHERE item_id = $2 AND week NOT IN (SELECT week FROM kpi_scorecard_entries WHERE item_id = $1)`,
+        [plan.keep.id, old.id]
+      );
+      moved += rowCount;
+      const { rows: left } = await client.query('SELECT 1 FROM kpi_scorecard_entries WHERE item_id = $1 LIMIT 1', [old.id]);
+      if (left.length) await client.query('UPDATE kpi_scorecard_items SET archived = true WHERE id = $1', [old.id]);
+      else await client.query('DELETE FROM kpi_scorecard_items WHERE id = $1', [old.id]);
+    }
+    const { steps } = plan;
+    await client.query(
+      'UPDATE kpi_scorecard_items SET steps = $2::jsonb, from_week = $3, to_week = $4, target = $5, weight = $6 WHERE id = $1',
+      [plan.keep.id, JSON.stringify(steps), steps[0].from_week, steps[steps.length - 1].to_week, steps[0].target, steps[0].weight]
+    );
+    merged.push({ item_id: plan.keep.id, item_no: plan.keep.item_no, label: plan.keep.label, absorbed: plan.absorb.map((a) => a.item_no), moved, steps, before });
+  }
+  return merged;
+}
+
+router.post('/scorecards/:id/merge-repeated', handle(async (req, res) => {
+  assertManager(req.user);
+  const card = await loadCard(req.params.id);
+  const client = await pool.connect();
+  let merged;
+  try {
+    await client.query('BEGIN');
+    merged = await mergeRepeatedInCard(client, card.id);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+  if (merged.length) {
+    await logAudit({
+      userId: req.user.id,
+      action: 'KPI_SCORECARD_ITEMS_MERGE',
+      entityType: 'kpi_scorecard',
+      entityId: card.id,
+      // The old rows and their numbers are kept here so a merge can be traced and undone by hand.
+      details: { title: card.title, merged },
+    });
+  }
+  res.json({ ok: true, merged: merged.map(({ item_no, label, absorbed, moved, steps }) => ({ item_no, label, absorbed, moved, steps })) });
 }));
 
 /* ───────────────────────── HR: import workbooks ───────────────────────── */
@@ -644,19 +722,19 @@ async function importOne(parsed, userId) {
       const { rows } = await client.query(
         `INSERT INTO kpi_scorecard_items
            (scorecard_id, item_no, section, label, definition, data_source, direction, target,
-            from_week, to_week, weight, basis, basis_note, frequency, auto_source, archived)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,false)
+            from_week, to_week, weight, basis, basis_note, frequency, auto_source, steps, archived)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,false)
          ON CONFLICT (scorecard_id, item_no) DO UPDATE SET
            section = EXCLUDED.section, label = EXCLUDED.label, definition = EXCLUDED.definition,
            data_source = EXCLUDED.data_source, direction = EXCLUDED.direction, target = EXCLUDED.target,
            from_week = EXCLUDED.from_week, to_week = EXCLUDED.to_week, weight = EXCLUDED.weight,
            basis = EXCLUDED.basis, basis_note = EXCLUDED.basis_note, frequency = EXCLUDED.frequency,
-           auto_source = EXCLUDED.auto_source, archived = false
+           auto_source = EXCLUDED.auto_source, steps = EXCLUDED.steps, archived = false
          RETURNING (xmax = 0) AS inserted`,
         [
           card.id, item.item_no, item.section, item.label, item.definition, item.data_source, item.direction,
           item.target, item.from_week, item.to_week, item.weight, item.basis, item.basis_note, item.frequency,
-          detectAutoSource(parsed.title, item.label),
+          detectAutoSource(parsed.title, item.label), stepsJson(item.steps),
         ]
       );
       if (rows[0].inserted) added += 1;
@@ -676,8 +754,10 @@ async function importOne(parsed, userId) {
        WHERE scorecard_id = $1 AND NOT (item_no = ANY($2::int[])) AND NOT archived`,
       [card.id, keep]
     );
+    // Rows that repeat an item only to change its target become one item with a target by week.
+    const merged = await mergeRepeatedInCard(client, card.id);
     await client.query('COMMIT');
-    return { id: card.id, title: card.title, created, added, updated, removed, archived };
+    return { id: card.id, title: card.title, created, added, updated, removed, archived, merged };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -702,11 +782,14 @@ router.post(
     const files = req.files || [];
     if (!files.length) throw fail(400, 'Choose one or more checklist workbooks (.xlsx)');
     const results = [];
+    const mergedDetails = [];
     for (const file of files) {
       try {
         const parsed = await parseScorecardWorkbook(file.buffer);
         const r = await importOne(parsed, req.user.id);
-        results.push({ file: file.originalname, ok: true, items: parsed.items.length, ...r });
+        // The response gives a short summary; the audit entry keeps the old rows and their numbers.
+        if (r.merged.length) mergedDetails.push({ title: r.title, merged: r.merged });
+        results.push({ file: file.originalname, ok: true, items: parsed.items.length, ...r, merged: r.merged.map(({ item_no, label, absorbed, moved }) => ({ item_no, label, absorbed, moved })) });
       } catch (err) {
         if (!err.status) console.error('[scorecards import]', err);
         results.push({ file: file.originalname, ok: false, error: err.status ? err.message : 'Could not import this file' });
@@ -716,7 +799,10 @@ router.post(
       userId: req.user.id,
       action: 'KPI_SCORECARD_IMPORT',
       entityType: 'kpi_scorecard',
-      details: { files: results.map(({ file, ok, title, added, updated, removed, archived, error }) => ({ file, ok, title, added, updated, removed, archived, error })) },
+      details: {
+        files: results.map(({ file, ok, title, added, updated, removed, archived, merged, error }) => ({ file, ok, title, added, updated, removed, archived, merged: merged?.length || 0, error })),
+        merged: mergedDetails,
+      },
     });
     res.json({ results });
   })
@@ -777,16 +863,22 @@ router.get('/scorecards/:id/export', handle(async (req, res) => {
       ws.addRow([null, section]).font = { bold: true };
     }
     const values = byItem.get(item.id) || new Map();
-    const row = ws.addRow([
-      item.item_no, item.section, item.label, item.definition, item.data_source, DIRECTION_SIGN[item.direction],
-      item.target, item.from_week, item.to_week, item.weight, item.basis, item.basis_note, FREQUENCY_LABEL[item.frequency],
-      ...scores.map((w) => (values.has(w.week) ? values.get(w.week) : null)),
-      hitRate(item, values, card.starts_on),
-    ]);
-    scores.forEach((w, i) => {
-      const ok = passes(item, values.get(w.week));
-      if (ok === null || !isDue(item, w.week, w.flag)) return;
-      row.getCell(fixed.length + 1 + i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ok ? 'FFD9F2E3' : 'FFFADBD8' } };
+    // A target that steps up is written as one row per step with the same # (the import reads it back).
+    const parts = item.steps || [{ from_week: item.from_week, to_week: item.to_week, target: item.target, weight: item.weight }];
+    parts.forEach((part, p) => {
+      const inPart = (week) => week >= part.from_week && week <= part.to_week;
+      const row = ws.addRow([
+        item.item_no, item.section, item.label, item.definition, item.data_source, DIRECTION_SIGN[item.direction],
+        part.target, part.from_week, part.to_week, part.weight, item.basis, item.basis_note, FREQUENCY_LABEL[item.frequency],
+        ...scores.map((w) => (inPart(w.week) && values.has(w.week) ? values.get(w.week) : null)),
+        p === 0 ? hitRate(item, values, card.starts_on) : null,
+      ]);
+      scores.forEach((w, i) => {
+        if (!inPart(w.week) || !isDue(item, w.week, w.flag)) return;
+        const ok = passes(itemAtWeek(item, w.week), values.get(w.week));
+        if (ok === null) return;
+        row.getCell(fixed.length + 1 + i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ok ? 'FFD9F2E3' : 'FFFADBD8' } };
+      });
     });
   }
   const sections = [...new Set(items.map((i) => i.section))];

@@ -53,8 +53,30 @@ function weekFlag(startsOn, week) {
   return month % 3 === 0 ? 2 : 1;
 }
 
+/** An item's steps (targets that change by week), or null when it has one target for all its weeks. */
+function itemSteps(item) {
+  return Array.isArray(item?.steps) && item.steps.length ? item.steps : null;
+}
+
+/** The target and weight that apply in a week, or null when the item does not run that week. */
+function stepAt(item, week) {
+  const w = Number(week);
+  const steps = itemSteps(item);
+  if (!steps) return w >= Number(item.from_week) && w <= Number(item.to_week) ? { target: item.target, weight: item.weight } : null;
+  const step = steps.find((x) => w >= Number(x.from_week) && w <= Number(x.to_week));
+  if (!step) return null;
+  const target = step.target === null || step.target === undefined || step.target === '' ? null : Number(step.target);
+  return { target, weight: Number(step.weight) || Number(item.weight) || 1 };
+}
+
+/** The item as it stands in a week (that week's target and weight), or null when it does not run. */
+function itemAtWeek(item, week) {
+  const step = stepAt(item, week);
+  return step ? { ...item, target: step.target, weight: step.weight } : null;
+}
+
 function isDue(item, week, flag) {
-  if (week < item.from_week || week > item.to_week) return false;
+  if (!stepAt(item, week)) return false;
   if (item.frequency === 'monthly') return flag >= 1;
   if (item.frequency === 'quarterly') return flag === 2;
   return true;
@@ -92,10 +114,11 @@ function scoreWeek(items, values, week, flag) {
     due += 1;
     const value = values.get(item.id);
     if (!hasNumber(value)) missing += 1;
-    const ok = passes(item, value);
+    const at = itemAtWeek(item, week);
+    const ok = passes(at, value);
     if (!bySection.has(item.section)) bySection.set(item.section, { section: item.section, passed: 0, counted: 0 });
     if (ok === null) continue;
-    const weight = Number(item.weight) || 1;
+    const weight = Number(at.weight) || 1;
     const s = bySection.get(item.section);
     s.counted += weight;
     counted += weight;
@@ -120,7 +143,7 @@ function hitRate(item, valuesByWeek, startsOn) {
   let counted = 0;
   for (const [week, value] of valuesByWeek) {
     if (!isDue(item, week, weekFlag(startsOn, week))) continue;
-    const ok = passes(item, value);
+    const ok = passes(itemAtWeek(item, week), value);
     if (ok === null) continue;
     counted += 1;
     if (ok) hits += 1;
@@ -167,6 +190,74 @@ function lowStreaks(scores) {
   return flagged;
 }
 
+const MAX_STEPS = 12;
+
+/**
+ * Cleans a list of steps ({ from_week, to_week, target, weight }) typed in the PMS or read from a file.
+ * Returns the sorted list, steps (null when fewer than two: one target for all weeks) and problems.
+ */
+function normalizeSteps(raw, weeks) {
+  if (raw === null || raw === undefined || raw === '') return { list: [], steps: null, problems: [] };
+  if (!Array.isArray(raw)) return { list: [], steps: null, problems: ['Targets by week must be a list'] };
+  if (raw.length > MAX_STEPS) return { list: [], steps: null, problems: [`At most ${MAX_STEPS} target steps`] };
+  const problems = [];
+  const list = raw.map((x, i) => {
+    const n = i + 1;
+    const from = Number(x?.from_week);
+    const to = Number(x?.to_week);
+    const rawTarget = x?.target === null || x?.target === undefined ? '' : String(x.target).replace(/,/g, '').trim();
+    const target = rawTarget === '' ? null : Number(rawTarget);
+    const weight = Number(x?.weight);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > weeks || from > to) {
+      problems.push(`Step ${n}: weeks must be between 1 and ${weeks}, From ≤ To`);
+    }
+    if (target !== null && !Number.isFinite(target)) problems.push(`Step ${n}: target must be a number`);
+    if (!Number.isInteger(weight) || weight < 1 || weight > 5) problems.push(`Step ${n}: weight must be 1 to 5`);
+    return { from_week: from, to_week: to, target, weight };
+  });
+  list.sort((a, b) => a.from_week - b.from_week);
+  for (let i = 1; i < list.length; i += 1) {
+    if (list[i].from_week <= list[i - 1].to_week) problems.push(`Steps overlap: weeks ${list[i - 1].from_week}–${list[i - 1].to_week} and ${list[i].from_week}–${list[i].to_week}`);
+  }
+  if (problems.length) return { list: [], steps: null, problems };
+  return { list, steps: list.length >= 2 ? list : null, problems };
+}
+
+/** Same item for merging: brackets ("(الموسم)", "(تراكمي)") and spacing don't make a different item. */
+function sameItemKey(item) {
+  const label = String(item.label || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  return [String(item.section || '').trim().toLowerCase(), label, item.direction, item.frequency].join('|');
+}
+
+function windowsOf(item) {
+  const steps = itemSteps(item);
+  if (steps) return steps.map((x) => ({ from_week: Number(x.from_week), to_week: Number(x.to_week), target: x.target === null || x.target === undefined ? null : Number(x.target), weight: Number(x.weight) }));
+  return [{ from_week: Number(item.from_week), to_week: Number(item.to_week), target: item.target === null || item.target === undefined ? null : Number(item.target), weight: Number(item.weight) }];
+}
+
+/**
+ * Rows of one scorecard that repeat an item only to change its target over the weeks
+ * (same section, text, direction and frequency; weeks that don't overlap).
+ * Returns one plan per group: keep the lowest-numbered row with all the steps, absorb the others.
+ */
+function mergeRepeatedItems(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = sameItemKey(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const plans = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const steps = group.flatMap(windowsOf).sort((a, b) => a.from_week - b.from_week);
+    if (steps.some((x, i) => i > 0 && x.from_week <= steps[i - 1].to_week)) continue;
+    const sorted = [...group].sort((a, b) => a.item_no - b.item_no);
+    plans.push({ keep: sorted[0], absorb: sorted.slice(1), steps });
+  }
+  return plans;
+}
+
 const TEXT_LIMITS = { section: 120, label: 300, definition: 500, data_source: 200, basis_note: 500 };
 
 /**
@@ -192,8 +283,20 @@ function validateItemInput(input, weeks) {
     basis: str(src.basis).toUpperCase() || null,
     basis_note: str(src.basis_note) || null,
     frequency: str(src.frequency).toLowerCase(),
+    steps: null,
   };
   const problems = [];
+  // Targets by week: the item's weeks, first target and first weight come from the steps.
+  const stepped = normalizeSteps(src.steps, weeks);
+  problems.push(...stepped.problems);
+  if (stepped.list.length) {
+    const first = stepped.list[0];
+    item.from_week = first.from_week;
+    item.to_week = stepped.list[stepped.list.length - 1].to_week;
+    item.target = first.target;
+    item.weight = first.weight;
+    item.steps = stepped.steps;
+  }
   if (!item.section) problems.push('Section is required');
   if (!item.label) problems.push('Item text is required');
   for (const [key, max] of Object.entries(TEXT_LIMITS)) {
@@ -224,6 +327,11 @@ module.exports = {
   weekForDate,
   weekFlag,
   isDue,
+  itemSteps,
+  stepAt,
+  itemAtWeek,
+  normalizeSteps,
+  mergeRepeatedItems,
   hasNumber,
   passes,
   scoreWeek,

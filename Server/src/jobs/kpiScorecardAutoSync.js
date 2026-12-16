@@ -70,7 +70,7 @@ async function runScorecardAutoSync({ query = dbQuery, today = cairoToday() } = 
   const sourcesSet = await backfillSources(query);
   const { rows: cards } = await query('SELECT id, title, starts_on::text AS starts_on, weeks FROM kpi_scorecards');
   const { rows: itemRows } = await query(
-    `SELECT id, scorecard_id, from_week, to_week, frequency, auto_source FROM kpi_scorecard_items
+    `SELECT id, scorecard_id, from_week, to_week, frequency, steps, auto_source FROM kpi_scorecard_items
      WHERE NOT archived AND auto_source IS NOT NULL`
   );
   let saved = 0;
