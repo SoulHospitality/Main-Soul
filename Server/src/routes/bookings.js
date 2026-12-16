@@ -413,7 +413,7 @@ router.post('/:id/housekeeping-request', authGuest, async (req, res, next) => {
 router.get('/card-sessions/:merchantOrderId', authGuest, async (req, res, next) => {
   try {
     const { sessionStatusFor } = require('../lib/cardReturn');
-    const { rows } = await query('SELECT merchant_order_id, status, booking_id, payload FROM card_checkout_sessions WHERE merchant_order_id = $1', [
+    const { rows } = await query('SELECT merchant_order_id, status, booking_id, amount_cents, payload FROM card_checkout_sessions WHERE merchant_order_id = $1', [
       String(req.params.merchantOrderId),
     ]);
     const view = sessionStatusFor(rows[0], req.guest);

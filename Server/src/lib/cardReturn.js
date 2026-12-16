@@ -32,7 +32,11 @@ function sessionStatusFor(session, guest) {
   const owns = (p.user_id && String(p.user_id) === String(guest.id)) || (email && String(p.guest_email || '').trim().toLowerCase() === email);
   if (!owns) return null;
   const status = ['pending', 'paid', 'failed'].includes(session.status) ? session.status : 'pending';
-  return { status, booking_id: status === 'paid' ? session.booking_id ?? null : null };
+  const view = { status, booking_id: status === 'paid' ? session.booking_id ?? null : null };
+  // The amount Paymob charged, for the website's Purchase conversion event; only once the webhook confirmed it.
+  const cents = Number(session.amount_cents);
+  if (status === 'paid' && session.amount_cents != null && Number.isFinite(cents) && cents > 0) view.amount_egp = cents / 100;
+  return view;
 }
 
 module.exports = { APP_RETURN_URL, callbackRedirect, sessionStatusFor };

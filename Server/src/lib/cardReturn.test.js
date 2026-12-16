@@ -36,4 +36,10 @@ describe('Paymob return to the mobile app', () => {
     assert.deepEqual(sessionStatusFor({ status: 'pending', booking_id: null, payload: { user_id: 'g1' } }, mine), { status: 'pending', booking_id: null });
     assert.deepEqual(sessionStatusFor({ status: 'weird', booking_id: 5, payload: { user_id: 'g1' } }, mine), { status: 'pending', booking_id: null });
   });
+  it('gives the amount actually paid only once the webhook marked it paid', () => {
+    const mine = { id: 'g1', email: 'g@x.co' };
+    assert.deepEqual(sessionStatusFor({ status: 'paid', booking_id: 9, amount_cents: 1250050, payload: { user_id: 'g1' } }, mine), { status: 'paid', booking_id: 9, amount_egp: 12500.5 });
+    assert.deepEqual(sessionStatusFor({ status: 'pending', booking_id: null, amount_cents: 1250050, payload: { user_id: 'g1' } }, mine), { status: 'pending', booking_id: null });
+    assert.deepEqual(sessionStatusFor({ status: 'paid', booking_id: 9, amount_cents: null, payload: { user_id: 'g1' } }, mine), { status: 'paid', booking_id: 9 });
+  });
 });
