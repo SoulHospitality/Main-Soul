@@ -8,6 +8,7 @@ import BookingRequestSuccess from '../components/booking/BookingRequestSuccess';
 import api, { createBookingCheckout } from '../api/http';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
+import { rememberPaymobOrder, trackLead } from '../lib/metaPixel';
 
 const money = (n) => `EGP ${Number(n || 0).toLocaleString('en-US')}`;
 
@@ -149,9 +150,12 @@ export default function PaymentPage() {
       identityDocuments.forEach((file) => payload.append('id_photos', file));
 
       const data = await createBookingCheckout(payload);
+      // Booking request accepted: Meta Lead with the booking total (no guest details).
+      trackLead(finalTotalAmount);
 
       if (selectedMethod === 'paymob_card' && !coveredByPoints) {
         if (data.redirectToPaymob && data.checkoutUrl) {
+          rememberPaymobOrder(data.merchantOrderId);
           window.location.assign(data.checkoutUrl);
           return;
         }

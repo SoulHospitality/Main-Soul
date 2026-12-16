@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
@@ -8,6 +8,7 @@ import WhatsAppFAB from './components/layout/WhatsAppFAB';
 import ChatWidget from './components/layout/ChatWidget';
 import WebsiteEntryPopup from './components/WebsiteEntryPopup';
 import OfferPopup from './components/OfferPopup';
+import { trackPageView } from './lib/metaPixel';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
@@ -48,6 +49,20 @@ function SiteOnly({ children }) {
   return pathname.startsWith('/portfolio') ? null : children;
 }
 
+/** index.html sends the first PageView; this sends one for every later page the guest opens. */
+function PixelPageViews() {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    trackPageView();
+  }, [pathname]);
+  return null;
+}
+
 function GuestNotFound() {
   return <Navigate to="/" replace />;
 }
@@ -56,6 +71,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <PixelPageViews />
         <LocaleProvider>
           <CurrencyProvider>
             <Suspense fallback={<RouteFallback />}>
