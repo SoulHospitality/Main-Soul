@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import {
   BarChart3,
   CalendarCheck,
+  ClipboardCheck,
   CheckSquare,
   ChevronRight,
   ClipboardList,
@@ -17,6 +18,7 @@ import {
   Target,
   Trash2,
   UserMinus,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import api from '../api/axios';
@@ -26,7 +28,8 @@ import Modal from '../components/ui/Modal';
 import { ROLE_LABELS } from '../utils/permissions';
 import { useAuth } from '../context/AuthContext';
 import { currency } from '../utils/formatters';
-import DepartmentScorecards, { useScorecardList } from './kpi/DepartmentScorecards';
+import DepartmentScorecards, { MyChecklists, useScorecardList } from './kpi/DepartmentScorecards';
+import { useSearchParams } from 'react-router-dom';
 
 /* ───────────────────────── vocabulary & helpers ───────────────────────── */
 
@@ -43,6 +46,9 @@ const METRIC_INFO = {
   unit_acquisitions: { icon: Target, help: 'Units this person adds to the system in the period.' },
   reviews: { icon: Star, help: 'Average guest review for stays this person checked in. Needs at least 3 reviews to judge.' },
   check_ins: { icon: CheckSquare, help: 'Check-ins this person hands over to guests in the period.' },
+  // Shared with the department checklists: the checklist item shows each person's share.
+  owner_leads: { icon: UserPlus, help: 'New owner leads this person adds to Soul OS in the period. Adds up into the Acquisition checklist.' },
+  units_inspected: { icon: ClipboardCheck, help: 'Units this person inspected whose inspection was approved in the period. Adds up into the Operations checklists.' },
 };
 
 const STATUS_STYLES = {
@@ -87,6 +93,8 @@ function formatTarget(kpi) {
   if (kpi.measure === 'value') return currency(kpi.target_value);
   if (kpi.metric === 'unit_acquisitions') return `${kpi.target_value} units`;
   if (kpi.metric === 'check_ins') return `${kpi.target_value} check-ins`;
+  if (kpi.metric === 'owner_leads') return `${kpi.target_value} owner leads`;
+  if (kpi.metric === 'units_inspected') return `${kpi.target_value} inspections`;
   return `${kpi.target_value} reservations`;
 }
 
@@ -1496,7 +1504,10 @@ export default function Kpi() {
     queryKey: ['kpi'],
     queryFn: () => api.get('/kpi').then((r) => r.data),
   });
-  const [tab, setTab] = useState(null);
+  // A notification can open a department: /admin/kpi?tab=scorecards&open=<id>.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => params.get('tab'));
+  const [openCard, setOpenCard] = useState(() => Number(params.get('open')) || null);
   const [wizard, setWizard] = useState(false);
   const [editing, setEditing] = useState(null);
   const [checklistFor, setChecklistFor] = useState(null);
@@ -1510,8 +1521,13 @@ export default function Kpi() {
   const canManage = Boolean(data.can_manage);
   const me = staff.find((p) => Number(p.id) === Number(user?.id)) || null;
   const showScorecards = Boolean(scorecards.data?.can_manage || scorecards.data?.scorecards?.length);
+  const myCards = (scorecards.data?.scorecards || []).filter((c) => c.members?.some((m) => Number(m.id) === Number(user?.id)));
+  const openChecklist = (id) => {
+    setOpenCard(id);
+    setTab('scorecards');
+  };
   const tabs = [
-    me && me.kpis.length ? { id: 'mine', label: 'My day', icon: Sun } : null,
+    (me && me.kpis.length) || myCards.length ? { id: 'mine', label: 'My day', icon: Sun } : null,
     canManage || staff.length > 1 ? { id: 'team', label: 'Team', icon: Users } : null,
     canManage ? { id: 'manage', label: `Manage KPIs (${grouped.length})`, icon: SlidersHorizontal } : null,
     showScorecards ? { id: 'scorecards', label: 'Department scorecards', icon: ClipboardList } : null,
@@ -1565,7 +1581,12 @@ export default function Kpi() {
       ) : null}
 
       {active === 'mine' ? (
-        <MyDay me={me} today={data.today} canManage={canManage} onEdit={setEditing} onChecklist={setChecklistFor} grouped={grouped} />
+        <div className="space-y-6">
+          <MyChecklists cards={myCards} onOpen={openChecklist} />
+          {me && me.kpis.length ? (
+            <MyDay me={me} today={data.today} canManage={canManage} onEdit={setEditing} onChecklist={setChecklistFor} grouped={grouped} />
+          ) : null}
+        </div>
       ) : null}
       {active === 'team' ? (
         <TeamView staff={staff} statuses={data.statuses} today={data.today} canManage={canManage} onEdit={setEditing} onChecklist={setChecklistFor} grouped={grouped} />
@@ -1573,7 +1594,7 @@ export default function Kpi() {
       {active === 'manage' ? (
         <ManageView grouped={grouped} today={data.today} canManage={canManage} onEdit={setEditing} onChecklist={setChecklistFor} />
       ) : null}
-      {active === 'scorecards' ? <DepartmentScorecards /> : null}
+      {active === 'scorecards' ? <DepartmentScorecards key={openCard || 'all'} initialOpenId={openCard} /> : null}
 
       {wizard ? <NewKpiWizard data={data} onClose={() => setWizard(false)} /> : null}
       {editing ? <EditKpiModal kpi={editing} today={data.today} onClose={() => setEditing(null)} /> : null}

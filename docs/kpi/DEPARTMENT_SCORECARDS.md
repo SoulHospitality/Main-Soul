@@ -44,6 +44,18 @@ An item can have **steps**: each step has its own weeks, target and weight (`kpi
 
 Only one measure is used by two departments (double bookings: Reservations and Technology). Both items are calculated automatically from the same source since Phase 1, so nothing more was needed there.
 
+## One list of measures, My day and reminders (Phase 3)
+
+- **Shared measures** (`Server/src/lib/kpiMeasures.js`): one definition for measures that record who did the work: owner leads added (`acquisition_leads.created_by`), units signed (`units.created_by_staff`, rental units, by area) and unit inspections approved (`unit_inspections.assigned_to`, by area).
+  - Personal KPIs can use **Owner leads added** and **Unit inspections approved** (migration `200_kpi_shared_measures.sql` widens the allowed KPI types).
+  - A checklist item backed by one of these measures shows **By person: …** for the week. The department number is the sum over everyone, so personal KPIs add up into it.
+- **My day** (web KPI page) lists the department checklists the person is assigned to: this week's score, how many numbers are missing, and a tap opens the checklist. It shows even for people with no personal KPIs.
+- **Reminders** (`lib/kpiScorecardReminders.js`, scheduled in `jobs/kpiScorecardAutoSync.js`, Cairo time):
+  - **Wednesday 12:00:** everyone assigned to a checklist with numbers still missing for the week gets a notification in the PMS and on the staff app (once per day per checklist).
+  - **Sunday 09:00:** the CEO (admin) and HR get last week's summary: average score, departments below 70%, missing numbers, and the 3 weakest items (missed last week, lowest hit rate).
+  - The notification opens `/admin/kpi?tab=scorecards&open=<id>`.
+- **Not built:** the monthly variable-pay sheet (60% checklist + 40% KPIs) waits for HR to approve the policy. The mobile app has no KPI screens; the reminders reach phones as notifications.
+
 ## Numbers Soul OS suggests
 
 Since Phase 1 (December 2026) Soul OS **saves** these numbers itself: a job (`jobs/kpiScorecardAutoSync.js`) runs one minute after the server starts and then every hour at minute 20 (Cairo time), for the current and the previous week. Rules:

@@ -420,7 +420,7 @@ function CheckControl({ scorecardId, item, week, entry }) {
 
 /* ───────────────────────── weekly entry ───────────────────────── */
 
-function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage, scorecardId, week }) {
+function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage, scorecardId, week, people }) {
   const value = draft !== undefined ? draft.value : entry ? String(entry.value) : '';
   const dirty = draft !== undefined;
   const pass = dirty ? draftPass(item, value) : entry ? entry.pass : null;
@@ -451,6 +451,17 @@ function ItemRow({ item, entry, draft, onDraft, suggestion, editable, canManage,
           {basis ? <span className={basis.tone} title={[basis.help, item.basis_note].filter(Boolean).join(' — ')}>{basis.label}</span> : null}
           {item.data_source ? <span dir="auto">Source: {item.data_source}</span> : null}
         </div>
+        {people?.length ? (
+          <p className="mt-1.5 inline-flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500" title="The same measure as the personal KPIs: each person's share of this week's number">
+            <Users className="h-3 w-3 text-gray-400" aria-hidden="true" />
+            <span className="font-medium text-gray-600">By person:</span>
+            {people.map((p, i) => (
+              <span key={p.staff_id}>
+                {p.name} <span className="font-semibold tabular-nums text-gray-700">{fmtNumber(p.amount)}</span>{i < people.length - 1 ? ' ·' : ''}
+              </span>
+            ))}
+          </p>
+        ) : null}
         {entry && !dirty ? (
           <p className="mt-2 text-xs text-soul-muted">
             {bySoulOs ? (
@@ -586,6 +597,7 @@ function WeekEntry({ data, drafts, setDrafts }) {
                   canManage={canManage}
                   scorecardId={scorecard.id}
                   week={week}
+                  people={data.people?.[item.id]}
                 />
               ))}
             </ul>
@@ -1251,9 +1263,27 @@ export function useScorecardList() {
   });
 }
 
-export default function DepartmentScorecards() {
+/** "My day": the department checklists this person enters numbers for. */
+export function MyChecklists({ cards, onOpen }) {
+  if (!cards.length) return null;
+  return (
+    <section aria-labelledby="my-checklists-title" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="my-checklists-title" className="inline-flex items-center gap-2 font-semibold text-gray-900">
+          <ClipboardList className="h-4 w-4 text-gray-400" aria-hidden="true" /> My department checklist{cards.length === 1 ? '' : 's'}
+        </h2>
+        <p className="text-xs text-gray-500">Numbers for the week are due Thursday 5 PM.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((c) => <DepartmentCard key={c.id} card={c} onOpen={onOpen} />)}
+      </div>
+    </section>
+  );
+}
+
+export default function DepartmentScorecards({ initialOpenId = null }) {
   const { data, isLoading, error } = useScorecardList();
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpenId);
   if (isLoading) return <LoadingSpinner />;
   if (error) return <EmptyState title={errorText(error, 'Could not load the department scorecards')} />;
 

@@ -29,6 +29,8 @@ export const NOTIFICATION_ICONS = {
   owner_comment: '💬',
   owner_comment_reply: '💬',
   unit_inspection: '🔍',
+  kpi_scorecard_missing: '📋',
+  kpi_scorecard_digest: '📊',
   default: '🔔',
 };
 
@@ -48,6 +50,9 @@ export function notificationHref(n) {
   if (n.entity_type === 'owner_comment') {
     if (n.type === 'owner_comment_reply') return '/admin/owner/comments';
     return `/admin/owner-comments${n.entity_id ? `?thread=${n.entity_id}` : ''}`;
+  }
+  if (n.entity_type === 'kpi_scorecard') {
+    return `/admin/kpi?tab=scorecards${n.entity_id ? `&open=${n.entity_id}` : ''}`;
   }
   if (n.entity_type === 'unit_inspection') {
     if (n.type === 'owner_unit_inspection') return '/admin/owner/inspections';

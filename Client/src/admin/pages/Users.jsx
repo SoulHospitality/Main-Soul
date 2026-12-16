@@ -863,6 +863,8 @@ function StaffKpiAmounts({ form, setForm }) {
               <option value="unit_acquisitions">Unit acquisitions</option>
               <option value="reviews">Check-in reviews</option>
               <option value="check_ins">Check-ins handled</option>
+              <option value="owner_leads">Owner leads added</option>
+              <option value="units_inspected">Unit inspections approved</option>
             </select>
           </div>
           {kpi.metric === 'reservations' ? (
@@ -876,7 +878,7 @@ function StaffKpiAmounts({ form, setForm }) {
           ) : null}
           <div>
             <label className="label">
-              {kpi.metric === 'reviews' ? 'Target average' : kpi.measure === 'value' ? 'Target value (EGP)' : kpi.metric === 'unit_acquisitions' ? 'Units to add' : 'Number of reservations'}
+              {kpi.metric === 'reviews' ? 'Target average' : kpi.measure === 'value' ? 'Target value (EGP)' : kpi.metric === 'unit_acquisitions' ? 'Units to add' : kpi.metric === 'owner_leads' ? 'Owner leads to add' : kpi.metric === 'units_inspected' ? 'Inspections approved' : kpi.metric === 'check_ins' ? 'Check-ins to hand over' : 'Number of reservations'}
             </label>
             <input
               className="input"
@@ -1210,7 +1212,7 @@ export default function Users() {
           kpis: kpis.map((kpi) => ({
             id: kpi.id,
             metric: kpi.metric,
-            measure: kpi.metric === 'reviews' ? 'average' : kpi.metric === 'unit_acquisitions' ? 'count' : kpi.measure,
+            measure: kpi.metric === 'reviews' ? 'average' : kpi.metric === 'reservations' ? kpi.measure : 'count',
             target_value: Number(kpi.target_value),
             starts_on: kpi.starts_on,
             deadline: kpi.deadline,
